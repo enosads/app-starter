@@ -32,7 +32,7 @@ class ReadCache(private val directory: File) {
         json.decodeFromString<Notes>(File(directory, NOTES_FILE).readText())
     }.getOrNull()?.takeIf { it.version == VERSION && isFresh(it.savedAt, OffsetDateTime.now()) }
 
-    /** O cursor **não** atravessa o disco: sem rede não aparece "carregar mais". */
+    /** O cursor **não** atravessa o disco: sem rede não aparece "Load more". */
     fun store(notes: List<Note>, savedAt: OffsetDateTime = OffsetDateTime.now()) {
         runCatching {
             directory.mkdirs()

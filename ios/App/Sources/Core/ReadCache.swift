@@ -42,7 +42,7 @@ actor ReadCache {
     }
 
     /// O cursor **não** atravessa o disco: ele é posição numa lista que o servidor segura.
-    /// O efeito é que, sem rede, não aparece "carregar mais".
+    /// O efeito é que, sem rede, não aparece "Load more".
     func store(notes: [Note], savedAt: Date = Date()) {
         guard let directory,
               let data = try? JSONEncoder.api.encode(

@@ -60,7 +60,7 @@ func (s *Server) catalog() (testnotebook.Catalog, error) {
 // RecordTestDeclarations grava a primeira vez que este banco viu cada
 // declaração de `touched/` embutida no binário. Roda na subida: como o deploy
 // sai do merge, a hora gravada é a hora em que a mudança chegou, e marca
-// anterior a ela num caso declarado vira "a retestar". Falhar aqui não derruba
+// anterior a ela num caso declarado vira "to retest". Falhar aqui não derruba
 // o servidor — o notebook só deixa de saber o que retestar.
 func (s *Server) RecordTestDeclarations(ctx context.Context) error {
 	ds, err := testnotebook.Declarations()

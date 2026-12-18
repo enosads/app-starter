@@ -19,7 +19,7 @@ primary_region = "gru"
 
   # O remetente tem de ser do domínio verificado no Resend. Sem isto vale o
   # padrão do código, que só entrega na caixa do dono da conta.
-  # EMAIL_FROM = "Starter <nao-responda@mail.example.com>"
+  # EMAIL_FROM = "Starter <no-reply@mail.example.com>"
 
 [http_service]
   internal_port = 8080

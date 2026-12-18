@@ -64,7 +64,7 @@ e não revoga permissão nem desliga a rota.
 ## Telas
 
 As regras estão na [ADR 08](adr/08-ui.md). Em uma linha: tarefa com começo e fim é folha; lugar a que se volta é
-tela; "Cancelar" desfaz, "Fechar" não; botão só de ícone tem rótulo.
+tela; "Cancel" desfaz, "Close" não; botão só de ícone tem rótulo.
 
 ## Git e documentação
 

@@ -245,7 +245,7 @@ type caseView struct {
 	Needs               []string
 	// Missing são as permissões que o caso pede e a conta não tem, já com o
 	// rótulo da tela. O caso continua na lista: o painel de cobertura não pode
-	// ganhar buraco calado, e quem não pode fazer marca "não consegui testar".
+	// ganhar buraco calado, e quem não pode fazer marca "I could not test it".
 	Missing       []string
 	Technical     bool
 	Marks         []markView
@@ -359,7 +359,7 @@ func (s *Server) notebookHome(w http.ResponseWriter, r *http.Request) {
 	}
 	data := notebookHomeData{
 		Title: "Test notebook", Name: userIn(ctx).Name, Runs: []testRunJSON{},
-		Error: r.URL.Query().Get("error"), Default: "Pass of " + monthName(time.Now()),
+		Error: r.URL.Query().Get("error"), Default: monthName(time.Now()) + " pass",
 	}
 	for _, row := range rows {
 		j := testRunRowJSON(sqlc.TestRun{
@@ -546,7 +546,7 @@ func isStatus(err error, status int) bool {
 }
 
 // runState junta o que as duas leituras da rodada (a página e o relatório)
-// precisam: a rodada, as marcas com o "a retestar" já decidido, e o catálogo.
+// precisam: a rodada, as marcas com o "to retest" já decidido, e o catálogo.
 type runState struct {
 	catalog testnotebook.Catalog
 	run     *testRunDetailOutput

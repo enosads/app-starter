@@ -14,15 +14,15 @@ Perder o arquivo volta ao comportamento de antes: tela vazia sem rede. Por isso 
 ## 2. Disco primeiro, rede por cima
 
 O retrato aparece na hora e a rede o substitui. Se a rede falhar, uma **faixa** diz que aquilo é o que a pessoa viu, e
-quando: "Sem conexão — mostrando o que você viu hoje às 19h". Com algo na tela, a faixa toma o lugar da linha de erro.
+quando: "No connection — showing what you saw today at 19:00". Com algo na tela, a faixa toma o lugar da linha de erro.
 
-"Sem conexão" só quando o pedido não saiu do aparelho. Servidor que demora é "Não foi possível atualizar": dizer que falta
+"No connection" só quando o pedido não saiu do aparelho. Servidor que demora é "Could not refresh": dizer que falta
 internet a quem está com sinal cheio é mentir sobre o que se sabe.
 
 ## 3. As regras pequenas
 
 - **Validade de 7 dias, em valor absoluto.** Data no futuro é relógio que andou para trás, e seria servida para sempre.
-- **O cursor não vai para o disco.** Ele é posição numa lista que o servidor segura. Sem rede, não há "carregar mais".
+- **O cursor não vai para o disco.** Ele é posição numa lista que o servidor segura. Sem rede, não há "Load more".
 - **Gravação atômica.** App morto no meio da escrita não deixa arquivo pela metade.
 - **Há um número de versão do formato.** Subi-lo descarta o guardado, o que é mais barato que migrar.
 

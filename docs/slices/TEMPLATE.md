@@ -13,7 +13,7 @@ O problema, do ponto de vista de quem usa. Duas ou três frases.
 | Backend | migração, rotas, permissão |
 | iOS | telas |
 | Android | as mesmas telas |
-| Caderno | os casos novos |
+| Notebook | os casos novos |
 
 ## O que fica de fora
 
@@ -28,7 +28,7 @@ As pequenas, aqui mesmo. A que tem alternativa descartada e custo para voltar at
 1. Requisito no [`01-requirements.md`](../01-requirements.md), com número novo.
 2. Migração, queries, handler, teste e smoke.
 3. iOS e Android, com os testes de paridade verdes.
-4. Casos no caderno e o arquivo em `backend/testnotebook/touched/`.
+4. Casos no notebook e o arquivo em `backend/testnotebook/touched/`.
 5. Roadmap, `04` e pendências.
 
 ## Sabotagens

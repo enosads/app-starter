@@ -14,7 +14,7 @@ só existe com credencial.
 - [ ] `make smoke` (o servidor não sobe sozinho: `make be-run` antes)
 - [ ] conferido no aparelho, quando a mudança é visível
 
-## O que retestar no caderno
+## O que retestar no notebook
 
 <!--
 Se a mudança é visível para quem usa o app, acrescente um YAML em

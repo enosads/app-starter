@@ -9,5 +9,5 @@ internal fun repoFile(path: String): String {
         .map { File(it, path) }
         .firstOrNull { it.isFile }
         ?.readText()
-        ?: error("não achei $path subindo a partir de $start: este teste só roda dentro do monorepo")
+        ?: error("could not find $path going up from $start: this test only runs inside the monorepo")
 }

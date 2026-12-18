@@ -46,15 +46,15 @@ func (e *spy) count() int {
 // primeira vez que isso apareceria seria num incidente de verdade, sem ninguém
 // para notar que o segundo canal não saiu.
 func TestBrokenChannelDoesNotSilenceTheOther(t *testing.T) {
-	broken := &spy{err: errors.New("cota estourada")}
+	broken := &spy{err: errors.New("quota exceeded")}
 	good := &spy{}
 	m := alert.MultiNotifier{Channels: []alert.Notifier{broken, good}}
 
 	if err := m.Notify(context.Background(), alert.Incident{Key: "x", Title: "t"}); err != nil {
-		t.Fatalf("entregar a um canal já é entregar, mas veio erro: %v", err)
+		t.Fatalf("delivering to one channel counts as delivered, but got an error: %v", err)
 	}
 	if good.count() != 1 {
-		t.Errorf("o canal bom recebeu %d incidentes, esperava 1", good.count())
+		t.Errorf("the healthy channel received %d incidents, want 1", good.count())
 	}
 }
 
@@ -62,15 +62,15 @@ func TestBrokenChannelDoesNotSilenceTheOther(t *testing.T) {
 // chamou precisa saber, senão o silêncio vira sucesso.
 func TestAllChannelsDownReturnsError(t *testing.T) {
 	m := alert.MultiNotifier{Channels: []alert.Notifier{
-		&spy{err: errors.New("um")},
-		&spy{err: errors.New("dois")},
+		&spy{err: errors.New("one")},
+		&spy{err: errors.New("two")},
 	}}
 	err := m.Notify(context.Background(), alert.Incident{Key: "x"})
 	if err == nil {
-		t.Fatal("nenhum canal aceitou e mesmo assim não veio erro")
+		t.Fatal("no channel accepted it and there was still no error")
 	}
-	if !strings.Contains(err.Error(), "um") || !strings.Contains(err.Error(), "dois") {
-		t.Errorf("os dois erros deviam aparecer juntos, veio: %v", err)
+	if !strings.Contains(err.Error(), "one") || !strings.Contains(err.Error(), "two") {
+		t.Errorf("both errors should appear together, got: %v", err)
 	}
 }
 
@@ -82,17 +82,17 @@ func TestIncidentDoesNotRepeatInWindow(t *testing.T) {
 	th := alert.NewThrottled(e, 15*time.Minute)
 	th.Now = func() time.Time { return clock }
 
-	inc := alert.Incident{Key: "pool.saturado", Title: "pool saturado", Severity: alert.Critical}
+	inc := alert.Incident{Key: "pool.saturated", Title: "pool saturated", Severity: alert.Critical}
 	for i := 0; i < 40; i++ {
 		if err := th.Notify(context.Background(), inc); err != nil {
-			t.Fatalf("passada %d: %v", i, err)
+			t.Fatalf("pass %d: %v", i, err)
 		}
 		clock = clock.Add(30 * time.Second)
 	}
 	// Quinze minutos de janela contra quarenta leituras de 30 s (vinte minutos de
 	// relógio): cabe a primeira e mais uma, ao cruzar a janela.
 	if e.count() != 2 {
-		t.Errorf("o mesmo incidente saiu %d vezes em 20 min de leituras, esperava 2", e.count())
+		t.Errorf("the same incident went out %d times in 20 min of readings, want 2", e.count())
 	}
 }
 
@@ -104,13 +104,13 @@ func TestIncidentReturnsAfterWindow(t *testing.T) {
 	th := alert.NewThrottled(e, 15*time.Minute)
 	th.Now = func() time.Time { return clock }
 
-	inc := alert.Incident{Key: "db.fora", Title: "banco fora"}
+	inc := alert.Incident{Key: "db.fora", Title: "database down"}
 	_ = th.Notify(context.Background(), inc)
 	clock = clock.Add(16 * time.Minute)
 	_ = th.Notify(context.Background(), inc)
 
 	if e.count() != 2 {
-		t.Errorf("depois da janela o incidente devia voltar a avisar; saiu %d vez(es)", e.count())
+		t.Errorf("after the window the incident should alert again; it went out %d time(s)", e.count())
 	}
 }
 
@@ -120,19 +120,19 @@ func TestResolvedOnlyGoesOutIfWasOpen(t *testing.T) {
 	e := &spy{}
 	th := alert.NewThrottled(e, time.Minute)
 
-	end := alert.Incident{Key: "worker.mudo", Title: "worker voltou", Resolved: true}
+	end := alert.Incident{Key: "worker.silent", Title: "worker is back", Resolved: true}
 	_ = th.Notify(context.Background(), end)
 	if e.count() != 0 {
-		t.Fatalf("resolvido sem abertura saiu mesmo assim (%d)", e.count())
+		t.Fatalf("a resolution with no open incident went out anyway (%d)", e.count())
 	}
 
-	_ = th.Notify(context.Background(), alert.Incident{Key: "worker.mudo", Title: "worker mudo"})
+	_ = th.Notify(context.Background(), alert.Incident{Key: "worker.silent", Title: "worker silent"})
 	_ = th.Notify(context.Background(), end)
 	if e.count() != 2 {
-		t.Errorf("abertura + resolvido deviam ser 2 mensagens, foram %d", e.count())
+		t.Errorf("open + resolved should be 2 messages, got %d", e.count())
 	}
 	if len(th.OpenKeys()) != 0 {
-		t.Errorf("depois do resolvido a chave devia sair da lista de abertos: %v", th.OpenKeys())
+		t.Errorf("after the resolution the key should leave the open list: %v", th.OpenKeys())
 	}
 }
 
@@ -158,29 +158,29 @@ func TestPushoverSendsWhatTheContractAsks(t *testing.T) {
 	n.HTTP.Transport = detour{target: srv.URL, base: srv.Client().Transport}
 
 	err := n.Notify(context.Background(), alert.Incident{
-		Key: "db.fora", Title: "banco fora", Body: "ping falhou", Severity: alert.Critical,
+		Key: "db.fora", Title: "database down", Body: "ping failed", Severity: alert.Critical,
 	})
 	if err != nil {
 		t.Fatalf("pushover: %v", err)
 	}
-	if got := received.Get("title"); got != "[prod] banco fora" {
-		t.Errorf("título = %q, esperava o ambiente na frente", got)
+	if got := received.Get("title"); got != "[prod] database down" {
+		t.Errorf("title = %q, want the environment in front", got)
 	}
 	if got := received.Get("priority"); got != "1" {
-		t.Errorf("prioridade de incidente grave = %q, esperava 1 (fura o silêncio)", got)
+		t.Errorf("critical incident priority = %q, want 1 (breaks through quiet hours)", got)
 	}
 	if received.Get("token") != "tok" || received.Get("user") != "usr" {
-		t.Errorf("credenciais não foram no formulário: %v", received)
+		t.Errorf("credentials were missing from the form: %v", received)
 	}
 
 	_ = n.Notify(context.Background(), alert.Incident{
-		Key: "db.fora", Title: "banco voltou", Severity: alert.Critical, Resolved: true,
+		Key: "db.fora", Title: "database is back", Severity: alert.Critical, Resolved: true,
 	})
 	if got := received.Get("priority"); got != "0" {
-		t.Errorf("recuperação = prioridade %q, e ela nunca deve furar o silêncio", got)
+		t.Errorf("recovery = priority %q, and it must never break through quiet hours", got)
 	}
-	if got := received.Get("title"); !strings.HasPrefix(got, "[prod] resolvido: ") {
-		t.Errorf("título de recuperação = %q", got)
+	if got := received.Get("title"); !strings.HasPrefix(got, "[prod] resolved: ") {
+		t.Errorf("recovery title = %q", got)
 	}
 }
 
@@ -193,13 +193,13 @@ func TestPushoverExplainsTheRefusal(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	n := alert.NewPushover("tok", "errado", "prod")
+	n := alert.NewPushover("tok", "wrong", "prod")
 	n.HTTP = srv.Client()
 	n.HTTP.Transport = detour{target: srv.URL, base: srv.Client().Transport}
 
 	err := n.Notify(context.Background(), alert.Incident{Key: "x", Title: "t"})
 	if err == nil || !strings.Contains(err.Error(), "not a valid user") {
-		t.Errorf("o motivo da recusa devia vir no erro, veio: %v", err)
+		t.Errorf("the rejection reason should be in the error, got: %v", err)
 	}
 }
 
@@ -228,20 +228,20 @@ func TestEphemeralDoesNotOpenIncident(t *testing.T) {
 	e := &spy{}
 	th := alert.NewThrottled(e, alert.DefaultCooldown)
 
-	boot := alert.Incident{Key: "processo.boot", Title: "subiu", Ephemeral: true}
+	boot := alert.Incident{Key: "process.boot", Title: "started", Ephemeral: true}
 	if err := th.Notify(context.Background(), boot); err != nil {
-		t.Fatalf("efêmero devolveu erro: %v", err)
+		t.Fatalf("ephemeral returned an error: %v", err)
 	}
 	if len(th.OpenKeys()) != 0 {
-		t.Errorf("o efêmero abriu incidente: %v", th.OpenKeys())
+		t.Errorf("the ephemeral opened an incident: %v", th.OpenKeys())
 	}
 
 	// E não entra no cooldown: dois boots seguidos são dois boots.
 	if err := th.Notify(context.Background(), boot); err != nil {
-		t.Fatalf("segundo efêmero devolveu erro: %v", err)
+		t.Fatalf("second ephemeral returned an error: %v", err)
 	}
 	if e.count() != 2 {
-		t.Errorf("o efêmero passou %d vezes, esperava 2", e.count())
+		t.Errorf("the ephemeral went through %d times, want 2", e.count())
 	}
 }
 
@@ -259,28 +259,28 @@ func TestBrokenChannelLeavesLogTrace(t *testing.T) {
 	var buf bytes.Buffer
 	m := alert.MultiNotifier{
 		Channels: []alert.Notifier{
-			&spy{err: errors.New("pushover recusou por cota (429)")},
+			&spy{err: errors.New("pushover rejected it for quota (429)")},
 			&spy{},
 		},
 		Log: slog.New(slog.NewTextHandler(&buf, &slog.HandlerOptions{Level: slog.LevelWarn})),
 	}
 
 	if err := m.Notify(context.Background(), alert.Incident{Key: "db.fora", Title: "t"}); err != nil {
-		t.Fatalf("um canal aceitou, não devia vir erro: %v", err)
+		t.Fatalf("one channel accepted it, there should be no error: %v", err)
 	}
 
 	saida := buf.String()
 	if saida == "" {
-		t.Fatal("o canal recusou e o log ficou vazio: a falha do alarme é invisível")
+		t.Fatal("the channel rejected it and the log is empty: the alert failure is invisible")
 	}
 	if !strings.Contains(saida, "db.fora") {
-		t.Errorf("o rastro não diz de qual incidente se trata: %s", saida)
+		t.Errorf("the trace does not say which incident it is about: %s", saida)
 	}
 	if !strings.Contains(saida, "429") {
-		t.Errorf("o rastro não diz por que o canal recusou: %s", saida)
+		t.Errorf("the trace does not say why the channel rejected it: %s", saida)
 	}
 	if strings.Contains(saida, "level=ERROR") {
-		t.Error("recusa de canal como ERROR fecha o laço com o escalador do health")
+		t.Error("a channel rejection logged as ERROR closes the loop with the health escalator")
 	}
 }
 
@@ -311,16 +311,16 @@ func TestPushoverNeverSendsBlankMessage(t *testing.T) {
 	n.HTTP.Transport = detour{target: srv.URL, base: srv.Client().Transport}
 
 	err := n.Notify(context.Background(), alert.Incident{
-		Key: "worker.mudo.0x5a000044", Title: "o worker lembrete voltou a bater",
+		Key: "worker.silent.0x5a000044", Title: "the reminder worker is beating again",
 		Severity: alert.Warning, Resolved: true,
 	})
 	if err != nil {
-		t.Fatalf("incidente sem corpo tinha de chegar assim mesmo: %v", err)
+		t.Fatalf("an incident with no body should still get through: %v", err)
 	}
 	if got := received.Get("message"); strings.TrimSpace(got) == "" {
-		t.Error("mensagem foi em branco — o Pushover recusa com 400")
+		t.Error("the message went out blank — Pushover rejects that with 400")
 	}
-	if got := received.Get("message"); got != "o worker lembrete voltou a bater" {
-		t.Errorf("sem corpo, a mensagem é o título; veio %q", got)
+	if got := received.Get("message"); got != "the reminder worker is beating again" {
+		t.Errorf("with no body, the message is the title; got %q", got)
 	}
 }

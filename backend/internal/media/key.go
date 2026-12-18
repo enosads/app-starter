@@ -28,10 +28,10 @@ import (
 // job existir: por ora isto não custa tabela nem ida ao banco.
 
 var (
-	ErrKeyInvalid = errors.New("mídia inválida")
-	ErrKeyExpired = errors.New("mídia expirada")
+	ErrKeyInvalid = errors.New("invalid media")
+	ErrKeyExpired = errors.New("expired media")
 	// ErrKeyForeign é o caso que interessa: assinatura boa, dono errado.
-	ErrKeyForeign = errors.New("mídia enviada por outra conta")
+	ErrKeyForeign = errors.New("media uploaded by another account")
 )
 
 // Signer assina e confere as chaves. Os dois drivers embutem um.

@@ -1,5 +1,5 @@
 feature: account
-title: Conta e acesso
+title: Account and access
 order: 1
 paths:
   - "ios/App/Sources/Features/Account/**"
@@ -14,49 +14,49 @@ paths:
   - "backend/internal/authz/**"
 cases:
   - id: account.sign-up
-    title: Criar conta pelo app
+    title: Create an account in the app
     platforms: [ios, android]
     audience: everyone
     requirements: [RF-01]
     steps:
-      - Sem conta, abra a aba Perfil e toque em Entrar.
-      - Toque em Criar conta, preencha nome, e-mail e senha e confirme.
+      - With no account, open the Profile tab and tap Sign in.
+      - Tap Create account, fill in name, email and password, and confirm.
     expected: >-
-      A conta entra direto, sem passo de confirmação, e o Perfil mostra o seu nome.
+      The account is signed in right away, with no confirmation step, and Profile shows your name.
 
   - id: account.wrong-password
-    title: Senha errada explica o que houve
+    title: A wrong password explains what happened
     platforms: [ios, android]
     audience: everyone
     requirements: [RF-02]
     steps:
-      - Saia da conta, toque em Entrar e digite o e-mail certo com a senha errada.
+      - Sign out, tap Sign in and type the right email with the wrong password.
     expected: >-
-      Aparece "e-mail ou senha incorretos". A tela continua aberta, com o e-mail preenchido.
+      "wrong email or password" appears. The screen stays open, with the email filled in.
 
   - id: account.expired-session
-    title: Sessão encerrada pede login sem esvaziar a tela
+    title: An ended session asks for sign-in without emptying the screen
     platforms: [ios, android]
     audience: technical
     needs: [two-devices]
     requirements: [RF-02]
     steps:
-      - Entre com a mesma conta em dois aparelhos.
-      - No primeiro, troque a senha (Perfil → Trocar senha).
-      - No segundo, espere 15 minutos e puxe a lista de avisos para atualizar.
+      - Sign in with the same account on two devices.
+      - On the first one, change the password (Profile → Change password).
+      - On the second one, wait 15 minutes and pull the notes list to refresh.
     expected: >-
-      No segundo aparelho a folha de login sobe por cima da tela, dizendo que a sessão expirou. Os
-      avisos continuam visíveis atrás dela.
+      On the second device the sign-in sheet comes up over the screen, saying the session expired. The
+      notes stay visible behind it.
 
   - id: account.delete
-    title: Excluir a conta
+    title: Delete the account
     platforms: [ios, android]
     audience: everyone
     needs: [second-account]
     requirements: [RF-05]
     steps:
-      - Com uma conta que você pode perder, vá em Perfil → Excluir conta.
-      - Digite a senha e confirme.
-      - Tente entrar de novo com o mesmo e-mail e senha.
+      - With an account you can afford to lose, go to Profile → Delete account.
+      - Type the password and confirm.
+      - Try to sign in again with the same email and password.
     expected: >-
-      O app volta a ficar sem conta, e a tentativa de entrar responde "e-mail ou senha incorretos".
+      The app goes back to having no account, and signing in answers "wrong email or password".

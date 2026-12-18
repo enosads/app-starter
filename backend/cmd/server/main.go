@@ -33,11 +33,11 @@ var version = "dev"
 func main() {
 	cfg, err := config.Load()
 	if err != nil {
-		slog.Error("configuração inválida", "err", err)
+		slog.Error("invalid configuration", "err", err)
 		os.Exit(1)
 	}
 	if err := run(cfg); err != nil {
-		slog.Error("o servidor não subiu", "err", err)
+		slog.Error("the server did not start", "err", err)
 		os.Exit(1)
 	}
 }
@@ -55,13 +55,13 @@ func run(cfg config.Config) error {
 		if err := sentry.Init(sentry.ClientOptions{
 			Dsn: cfg.SentryDSN, Environment: cfg.Env, Release: version,
 		}); err != nil {
-			log.Warn("sentry não inicializou", "err", err)
+			log.Warn("sentry did not initialize", "err", err)
 		}
 		defer sentry.Flush(2 * time.Second)
 	}
 
 	if cfg.MigrateOnStart {
-		log.Info("aplicando migrations")
+		log.Info("applying migrations")
 		if err := db.Migrate(cfg.DatabaseURL); err != nil {
 			return err
 		}
@@ -80,7 +80,7 @@ func run(cfg config.Config) error {
 	if cfg.MailConfigured() {
 		mailer = mail.NewResend(cfg.ResendAPIKey, cfg.EmailFrom)
 	} else if cfg.Env == "prod" {
-		log.Warn("RESEND_API_KEY ausente em prod: a redefinição de senha responde 503")
+		log.Warn("RESEND_API_KEY missing in prod: password reset returns 503")
 	}
 
 	// O alarme (ADR 02). A ordem dos canais é a da urgência; o log é o último
@@ -97,7 +97,7 @@ func run(cfg config.Config) error {
 	}
 	channels = append(channels, alert.LogNotifier{Log: log})
 	if cfg.Env == "prod" && !cfg.AlertConfigured() {
-		log.Warn("sem PUSHOVER_TOKEN/PUSHOVER_USER nem ALERT_EMAIL_TO: em prod o incidente só vai para o log")
+		log.Warn("no PUSHOVER_TOKEN/PUSHOVER_USER and no ALERT_EMAIL_TO: in prod incidents only go to the log")
 	}
 	notifier := alert.NewThrottled(alert.MultiNotifier{Channels: channels, Log: log}, alert.DefaultCooldown)
 
@@ -123,13 +123,13 @@ func run(cfg config.Config) error {
 	// ganha vigilância de graça. **Só registre no monitor o que de fato sobe**:
 	// vigiar quem nunca vai bater põe o `/readyz` em 503 permanente.
 	db.OnLockDone = mon.Beat
-	mon.RegisterWorker(cleanup.LockKey, "limpeza de sessões", 3*time.Hour)
+	mon.RegisterWorker(cleanup.LockKey, "session cleanup", 3*time.Hour)
 	cleanup.NewWorker(pool, log).Start(ctx, time.Hour)
 
 	if catalog, err := testnotebook.Load(); !cfg.TestFixConfigured() {
-		log.Info("sem GITHUB_DISPATCH_TOKEN e GITHUB_REPO: o conserto automático do caderno está desligado")
+		log.Info("no GITHUB_DISPATCH_TOKEN and GITHUB_REPO: the notebook auto-fix is off")
 	} else if err != nil {
-		log.Error("catálogo do caderno não carregou: o conserto automático fica desligado", "err", err)
+		log.Error("the notebook catalog did not load: the auto-fix stays off", "err", err)
 	} else {
 		testfix.NewWorker(queries, pool, log,
 			ghdispatch.GitHub{Repo: cfg.GitHubRepo, Token: cfg.GitHubDispatchToken},
@@ -137,7 +137,7 @@ func run(cfg config.Config) error {
 				k, ok := catalog.Case(id)
 				return k.Title, ok
 			}).Start(ctx, 5*time.Minute)
-		mon.RegisterWorker(testfix.LockKey, "fila do conserto do caderno", 20*time.Minute)
+		mon.RegisterWorker(testfix.LockKey, "notebook auto-fix queue", 20*time.Minute)
 	}
 	mon.Start(ctx)
 
@@ -152,7 +152,7 @@ func run(cfg config.Config) error {
 		}
 	} else {
 		if cfg.Env == "prod" {
-			log.Warn("R2_* ausente em prod: o envio de fotos responde 503")
+			log.Warn("R2_* missing in prod: photo upload returns 503")
 			mediaEnabled = false
 		}
 		storage = media.NewDev(cfg.PublicBaseURL, cfg.MediaSigningKey)
@@ -160,7 +160,7 @@ func run(cfg config.Config) error {
 
 	devMode := cfg.Env != "prod"
 	if devMode {
-		log.Warn("modo de desenvolvimento: rate limit relaxado e rotas /v1/dev/* expostas — nunca use em produção",
+		log.Warn("development mode: relaxed rate limit and /v1/dev/* routes exposed — never use in production",
 			"env", cfg.Env)
 	}
 
@@ -184,9 +184,9 @@ func run(cfg config.Config) error {
 		Health:               mon,
 	})
 	// A hora em que cada declaração de reteste chegou (ADR 03). Falhar não
-	// derruba a subida: o caderno só deixa de saber o que pedir de novo.
+	// derruba a subida: o notebook só deixa de saber o que pedir de novo.
 	if err := server.RecordTestDeclarations(ctx); err != nil {
-		log.Warn("declarações de reteste do caderno não gravaram", "erro", err)
+		log.Warn("notebook retest declarations were not saved", "error", err)
 	}
 
 	httpServer := &http.Server{
@@ -196,7 +196,7 @@ func run(cfg config.Config) error {
 	}
 	failed := make(chan error, 1)
 	go func() {
-		log.Info("servidor no ar", "port", cfg.Port, "env", cfg.Env, "version", version)
+		log.Info("server is up", "port", cfg.Port, "env", cfg.Env, "version", version)
 		if err := httpServer.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			failed <- err
 		}
@@ -207,7 +207,7 @@ func run(cfg config.Config) error {
 		return err
 	case <-ctx.Done():
 	}
-	log.Info("desligando...")
+	log.Info("shutting down...")
 	shutdownCtx, cancelShutdown := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancelShutdown()
 	return httpServer.Shutdown(shutdownCtx)

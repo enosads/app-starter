@@ -15,7 +15,7 @@ extension Error {
     }
 
     /// A frase deste erro para a tela, ou `nil` quando a tela deve calar.
-    func screenPhrase(fallback: String = "Não foi possível concluir. Tente de novo.") -> String? {
+    func screenPhrase(fallback: String = "Could not finish. Try again.") -> String? {
         if isCancellation { return nil }
         if let ours = self as? UserFacingError, let phrase = ours.errorDescription { return phrase }
         return fallback

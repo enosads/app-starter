@@ -37,7 +37,7 @@ final class NotesModel {
                 nextCursor = nil
                 notice = CacheNotice(offline: error as? APIError == .offline, savedAt: snapshot.savedAt)
             } else {
-                self.error = error.screenPhrase(fallback: "Não foi possível carregar os avisos.")
+                self.error = error.screenPhrase(fallback: "Could not load the notes.")
             }
         }
     }
@@ -51,7 +51,7 @@ final class NotesModel {
             nextCursor = page.nextCursor
         } catch {
             nextCursor = cursor
-            self.error = error.screenPhrase(fallback: "Não foi possível carregar mais avisos.")
+            self.error = error.screenPhrase(fallback: "Could not load more notes.")
         }
     }
 
@@ -67,7 +67,7 @@ final class NotesModel {
             notes.removeAll { $0.id == note.id }
             await cache.store(notes: notes)
         } catch {
-            self.error = error.screenPhrase(fallback: "Não foi possível apagar o aviso.")
+            self.error = error.screenPhrase(fallback: "Could not delete the note.")
         }
     }
 }

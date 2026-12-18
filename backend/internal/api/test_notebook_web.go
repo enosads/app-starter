@@ -1,15 +1,15 @@
 package api
 
-// A página do caderno de testes (ADR 03), em
-// `/app/testes`. HTML gerado aqui, **sem uma linha de JavaScript**, com a CSP
+// A página do test notebook (ADR 03), em
+// `/app/tests`. HTML gerado aqui, **sem uma linha de JavaScript**, com a CSP
 // do web_base.go: o tutorial recolhível é `<details>`, e cada marca é um
 // formulário de verdade.
 //
 // A entrada é pela conta do app: o app pede um código de uso único
-// (`POST /v1/test-notebook/sign-in-code`) e abre `/app/testes/entrar?codigo=…`;
-// aqui o código vira um cookie assinado, `HttpOnly`, `Path=/app/testes`, que
-// dura um dia. A permissão **Testes** é conferida a cada pedido, então tirá-la
-// tira o caderno na hora, mesmo com o cookie no navegador.
+// (`POST /v1/test-notebook/sign-in-code`) e abre `/app/tests/enter?code=…`;
+// aqui o código vira um cookie assinado, `HttpOnly`, `Path=/app/tests`, que
+// dura um dia. A permissão **Tests** é conferida a cada pedido, então tirá-la
+// tira o notebook na hora, mesmo com o cookie no navegador.
 
 import (
 	"bytes"
@@ -41,7 +41,7 @@ import (
 )
 
 const (
-	notebookPath       = "/app/testes"
+	notebookPath       = "/app/tests"
 	notebookCookie     = "test_notebook"
 	notebookSessionTTL = 24 * time.Hour
 )
@@ -49,14 +49,14 @@ const (
 // testNotebookWebRoutes registra as páginas. Recebe o limite de leitura das
 // páginas públicas: a entrada troca código, e código se adivinha por força.
 func (s *Server) testNotebookWebRoutes(r chi.Router, read func(http.Handler) http.Handler) {
-	r.With(read).Get(notebookPath+"/entrar", s.notebookSignIn)
-	r.With(read).Get(notebookPath+"/sair", s.notebookSignOut)
+	r.With(read).Get(notebookPath+"/enter", s.notebookSignIn)
+	r.With(read).Get(notebookPath+"/leave", s.notebookSignOut)
 	r.With(read).Get(notebookPath, s.notebookHome)
-	r.With(read).Get(notebookPath+"/rodadas/{id}", s.notebookRunPage)
-	r.With(read).Get(notebookPath+"/rodadas/{id}/relatorio", s.notebookRunReport)
-	r.With(read).Post(notebookPath+"/rodadas", s.notebookCreateRun)
-	r.With(read).Post(notebookPath+"/rodadas/{id}/marcar", s.notebookMark)
-	r.With(read).Post(notebookPath+"/rodadas/{id}/fechar", s.notebookCloseRun)
+	r.With(read).Get(notebookPath+"/runs/{id}", s.notebookRunPage)
+	r.With(read).Get(notebookPath+"/runs/{id}/report", s.notebookRunReport)
+	r.With(read).Post(notebookPath+"/runs", s.notebookCreateRun)
+	r.With(read).Post(notebookPath+"/runs/{id}/mark", s.notebookMark)
+	r.With(read).Post(notebookPath+"/runs/{id}/close", s.notebookCloseRun)
 }
 
 // --- a sessão do site ---
@@ -108,14 +108,14 @@ func (s *Server) setNotebookCookie(w http.ResponseWriter, value string, maxAge i
 	http.SetCookie(w, &http.Cookie{
 		Name: notebookCookie, Value: value, Path: notebookPath, MaxAge: maxAge,
 		HttpOnly: true, Secure: strings.HasPrefix(s.publicBaseURL, "https://"),
-		// Lax, e não Strict: quem abre o link do caderno pelo WhatsApp chega
+		// Lax, e não Strict: quem abre o link do notebook pelo WhatsApp chega
 		// por navegação de outro site e precisa levar o cookie. O POST de outro
 		// site, que é o que o Lax não manda, ainda passa pelo `sameOrigin`.
 		SameSite: http.SameSiteLaxMode,
 	})
 }
 
-// notebookActor devolve quem está no caderno, já com a permissão conferida.
+// notebookActor devolve quem está no notebook, já com a permissão conferida.
 // `ok` falso quer dizer que a página de "entre pelo app" já foi escrita.
 func (s *Server) notebookActor(w http.ResponseWriter, r *http.Request) (context.Context, authz.Actor, bool) {
 	c, err := r.Cookie(notebookCookie)
@@ -137,8 +137,8 @@ func (s *Server) notebookActor(w http.ResponseWriter, r *http.Request) (context.
 	actor, err := s.authz.ActorFor(ctx, u)
 	if err != nil || !actor.CanTest() {
 		s.notebookPage(w, http.StatusForbidden, "notebook-message", notebookMessage{
-			Title: "Sem a permissão Testes", Message: "Esta conta não tem a permissão Testes.",
-			Detail: "Peça a quem administra o app para concedê-la.",
+			Title: "Missing the Tests permission", Message: "This account does not have the Tests permission.",
+			Detail: "Ask an app admin to grant it.",
 		})
 		return nil, authz.Actor{}, false
 	}
@@ -147,8 +147,8 @@ func (s *Server) notebookActor(w http.ResponseWriter, r *http.Request) (context.
 
 func (s *Server) notebookOutside(w http.ResponseWriter) {
 	s.notebookPage(w, http.StatusUnauthorized, "notebook-message", notebookMessage{
-		Title: "Entre pelo app", Message: "O caderno de testes abre pelo app.",
-		Detail: "No app, vá em Perfil → Caderno de testes. O link que ele abre vale por 60 segundos e uma vez só.",
+		Title: "Enter from the app", Message: "The test notebook opens from the app.",
+		Detail: "In the app, go to Profile → Test notebook. The link it opens is valid for 60 seconds and only once.",
 	})
 }
 
@@ -168,16 +168,16 @@ func sameOrigin(r *http.Request) bool {
 }
 
 func (s *Server) notebookSignIn(w http.ResponseWriter, r *http.Request) {
-	code := r.URL.Query().Get("codigo")
+	code := r.URL.Query().Get("code")
 	sum := sha256.Sum256([]byte(code))
 	userID, err := s.q.ConsumeTestSignInCode(r.Context(), sum[:])
 	if code == "" || err != nil {
 		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-			s.log.Error("código do caderno não trocou", "erro", err)
+			s.log.Error("the notebook code was not exchanged", "error", err)
 		}
 		s.notebookPage(w, http.StatusUnauthorized, "notebook-message", notebookMessage{
-			Title: "Link vencido", Message: "Este link já foi usado ou passou do prazo.",
-			Detail: "Abra o caderno de novo pelo app: Perfil → Caderno de testes.",
+			Title: "Expired link", Message: "This link was already used or has expired.",
+			Detail: "Open the notebook again from the app: Profile → Test notebook.",
 		})
 		return
 	}
@@ -189,7 +189,7 @@ func (s *Server) notebookSignIn(w http.ResponseWriter, r *http.Request) {
 func (s *Server) notebookSignOut(w http.ResponseWriter, r *http.Request) {
 	s.setNotebookCookie(w, "", -1)
 	s.notebookPage(w, http.StatusOK, "notebook-message", notebookMessage{
-		Title: "Você saiu", Message: "Você saiu do caderno de testes neste navegador.",
+		Title: "You left", Message: "You left the test notebook in this browser.",
 	})
 }
 
@@ -285,8 +285,8 @@ type notebookRunData struct {
 var (
 	platformLabels = map[string]string{"ios": "iPhone", "android": "Android", "web": "Web"}
 	statusLabels   = map[string]string{
-		"passed": "Aprovado", "failed": "Erro", "blocked": "Bloqueado",
-		"case_issue": "Caso a revisar",
+		"passed": "Passed", "failed": "Failed", "blocked": "Blocked",
+		"case_issue": "Case to review",
 	}
 )
 
@@ -310,25 +310,25 @@ func missingPermissions(actor authz.Actor, needs []string) []string {
 // needLabel traduz o que o caso precisa para a frase que o testador entende.
 func needLabel(n string) string {
 	if role, ok := strings.CutPrefix(n, "permission:"); ok {
-		return "a permissão " + roleLabel(role)
+		return "the permission " + roleLabel(role)
 	}
 	switch n {
 	case "physical-device":
-		return "um aparelho de verdade (não o simulador)"
+		return "a real device (not the simulator)"
 	case "two-devices":
-		return "dois aparelhos"
+		return "two devices"
 	case "second-account":
-		return "uma segunda conta"
+		return "a second account"
 	case "push":
-		return "as notificações ligadas"
+		return "notifications turned on"
 	case "production":
-		return "o app de produção"
+		return "the production app"
 	case "homolog":
-		return "o ambiente de homologação"
+		return "the staging environment"
 	case "next-day":
-		return "voltar no dia seguinte"
+		return "coming back the next day"
 	case "set-up-first":
-		return "preparar os dados antes (veja os passos)"
+		return "preparing the data first (see the steps)"
 	}
 	return n
 }
@@ -336,11 +336,11 @@ func needLabel(n string) string {
 func roleLabel(role string) string {
 	switch role {
 	case "admin":
-		return "Administrar"
+		return "Admin"
 	case "publish":
-		return "Publicar"
+		return "Publish"
 	case "tests":
-		return "Testes"
+		return "Tests"
 	}
 	return role
 }
@@ -358,8 +358,8 @@ func (s *Server) notebookHome(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	data := notebookHomeData{
-		Title: "Caderno de testes", Name: userIn(ctx).Name, Runs: []testRunJSON{},
-		Error: r.URL.Query().Get("erro"), Default: "Passada de " + monthName(time.Now()),
+		Title: "Test notebook", Name: userIn(ctx).Name, Runs: []testRunJSON{},
+		Error: r.URL.Query().Get("error"), Default: "Pass of " + monthName(time.Now()),
 	}
 	for _, row := range rows {
 		j := testRunRowJSON(sqlc.TestRun{
@@ -374,15 +374,15 @@ func (s *Server) notebookHome(w http.ResponseWriter, r *http.Request) {
 
 func monthName(t time.Time) string {
 	months := []string{
-		"janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho",
-		"agosto", "setembro", "outubro", "novembro", "dezembro",
+		"January", "February", "March", "April", "May", "June", "July",
+		"August", "September", "October", "November", "December",
 	}
-	return fmt.Sprintf("%s de %d", months[t.Month()-1], t.Year())
+	return fmt.Sprintf("%s %d", months[t.Month()-1], t.Year())
 }
 
 func (s *Server) notebookCreateRun(w http.ResponseWriter, r *http.Request) {
 	if !sameOrigin(r) {
-		http.Error(w, "origem recusada", http.StatusForbidden)
+		http.Error(w, "origin refused", http.StatusForbidden)
 		return
 	}
 	ctx, _, ok := s.notebookActor(w, r)
@@ -395,15 +395,15 @@ func (s *Server) notebookCreateRun(w http.ResponseWriter, r *http.Request) {
 	in.Body.AndroidBuild = r.FormValue("android_build")
 	run, err := s.createTestRun(ctx, in)
 	if err != nil {
-		s.redirectSeeOther(w, r, notebookPath+"?erro="+url.QueryEscape(errorDetail(err)))
+		s.redirectSeeOther(w, r, notebookPath+"?error="+url.QueryEscape(errorDetail(err)))
 		return
 	}
-	s.redirectSeeOther(w, r, notebookPath+"/rodadas/"+run.Body.ID)
+	s.redirectSeeOther(w, r, notebookPath+"/runs/"+run.Body.ID)
 }
 
 func (s *Server) notebookCloseRun(w http.ResponseWriter, r *http.Request) {
 	if !sameOrigin(r) {
-		http.Error(w, "origem recusada", http.StatusForbidden)
+		http.Error(w, "origin refused", http.StatusForbidden)
 		return
 	}
 	ctx, _, ok := s.notebookActor(w, r)
@@ -415,18 +415,18 @@ func (s *Server) notebookCloseRun(w http.ResponseWriter, r *http.Request) {
 		s.notebookFailure(w, err)
 		return
 	}
-	s.redirectSeeOther(w, r, notebookPath+"/rodadas/"+id)
+	s.redirectSeeOther(w, r, notebookPath+"/runs/"+id)
 }
 
 func (s *Server) notebookMark(w http.ResponseWriter, r *http.Request) {
 	if !sameOrigin(r) {
-		http.Error(w, "origem recusada", http.StatusForbidden)
+		http.Error(w, "origin refused", http.StatusForbidden)
 		return
 	}
 	// Até três fotos de 10 MB, com folga para o resto do formulário.
 	r.Body = http.MaxBytesReader(w, r.Body, maxTestPhotos*media.MaxImageBytes+(1<<20))
 	if err := r.ParseMultipartForm(4 << 20); err != nil && !errors.Is(err, http.ErrNotMultipart) {
-		http.Error(w, "formulário grande demais: até três fotos de 10 MB", http.StatusRequestEntityTooLarge)
+		http.Error(w, "form too large: up to three 10 MB photos", http.StatusRequestEntityTooLarge)
 		return
 	}
 	ctx, actor, ok := s.notebookActor(w, r)
@@ -439,9 +439,9 @@ func (s *Server) notebookMark(w http.ResponseWriter, r *http.Request) {
 	in.Body.Platform = r.FormValue("platform")
 	in.Body.Status = r.FormValue("status")
 	in.Body.Comment = r.FormValue("comment")
-	back := url.Values{"aba": {r.FormValue("feature")}, "plataforma": {in.Body.Platform}}
+	back := url.Values{"tab": {r.FormValue("feature")}, "platform": {in.Body.Platform}}
 	if r.FormValue("retest") == "1" {
-		back.Set("filtro", "retestar")
+		back.Set("filter", "retest")
 	}
 	// Foto nova substitui as da marca anterior; nenhuma foto mantém as que já
 	// estavam (`nil`). O upload é aqui, no servidor, porque a página não tem
@@ -459,22 +459,22 @@ func (s *Server) notebookMark(w http.ResponseWriter, r *http.Request) {
 			s.notebookFailure(w, err)
 			return
 		}
-		back.Set("erro", errorDetail(err))
-		back.Set("caso", in.Body.CaseID)
+		back.Set("error", errorDetail(err))
+		back.Set("case", in.Body.CaseID)
 	} else {
-		back.Set("salvo", in.Body.CaseID)
+		back.Set("saved", in.Body.CaseID)
 	}
-	s.redirectSeeOther(w, r, notebookPath+"/rodadas/"+id+"?"+back.Encode()+"#"+in.Body.CaseID)
+	s.redirectSeeOther(w, r, notebookPath+"/runs/"+id+"?"+back.Encode()+"#"+in.Body.CaseID)
 }
 
 // uploadTestPhotos sobe os prints pelo mesmo `Storage` do resto do app: pede o
 // presign e faz o PUT daqui. O tipo vem dos bytes, não do nome do arquivo.
 func (s *Server) uploadTestPhotos(ctx context.Context, userID uuid.UUID, files []*multipart.FileHeader) ([]string, error) {
 	if !s.mediaEnabled {
-		return nil, errorf(http.StatusUnprocessableEntity, "media_unavailable", "o envio de fotos está indisponível agora; marque sem a foto")
+		return nil, errorf(http.StatusUnprocessableEntity, "media_unavailable", "photo upload is unavailable right now; mark it without the photo")
 	}
 	if len(files) > maxTestPhotos {
-		return nil, errorf(http.StatusUnprocessableEntity, "too_many_photos", "até três fotos por marca")
+		return nil, errorf(http.StatusUnprocessableEntity, "too_many_photos", "up to three photos per mark")
 	}
 	urls := []string{}
 	for _, fh := range files {
@@ -488,11 +488,11 @@ func (s *Server) uploadTestPhotos(ctx context.Context, userID uuid.UUID, files [
 			return nil, err
 		}
 		if len(data) > media.MaxImageBytes {
-			return nil, errorf(http.StatusUnprocessableEntity, "photo_too_big", "cada foto vai até 10 MB")
+			return nil, errorf(http.StatusUnprocessableEntity, "photo_too_big", "each photo can be up to 10 MB")
 		}
 		kind := http.DetectContentType(data)
 		if _, ok := media.ExtensionFor(kind); !ok || !strings.HasPrefix(kind, "image/") {
-			return nil, errorf(http.StatusUnprocessableEntity, "invalid_photo", "a foto precisa ser JPEG, PNG ou parecida")
+			return nil, errorf(http.StatusUnprocessableEntity, "invalid_photo", "the photo must be a JPEG, PNG or similar")
 		}
 		up, err := s.media.Presign(ctx, media.Request{
 			Prefix: media.PrefixTests, ContentType: kind,
@@ -512,7 +512,7 @@ func (s *Server) uploadTestPhotos(ctx context.Context, userID uuid.UUID, files [
 		}
 		_ = res.Body.Close()
 		if res.StatusCode/100 != 2 {
-			return nil, fmt.Errorf("upload da foto respondeu %d", res.StatusCode)
+			return nil, fmt.Errorf("photo upload returned %d", res.StatusCode)
 		}
 		urls = append(urls, up.PublicURL)
 	}
@@ -520,7 +520,7 @@ func (s *Server) uploadTestPhotos(ctx context.Context, userID uuid.UUID, files [
 }
 
 // notebookCSP é a CSP das páginas públicas mais as imagens do armazenamento:
-// o print do erro é a única coisa que o caderno busca de fora.
+// o print do erro é a única coisa que o notebook busca de fora.
 func (s *Server) notebookCSP() string {
 	if s.media == nil {
 		return publicPageCSP
@@ -537,7 +537,7 @@ func errorDetail(err error) string {
 	if errors.As(err, &m) {
 		return m.Detail
 	}
-	return "não deu para salvar"
+	return "could not save"
 }
 
 func isStatus(err error, status int) bool {
@@ -574,7 +574,7 @@ func (s *Server) notebookRunPage(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		if isStatus(err, http.StatusNotFound) {
 			s.notebookPage(w, http.StatusNotFound, "notebook-message", notebookMessage{
-				Title: "Rodada não encontrada", Message: "Esta rodada não existe.",
+				Title: "Run not found", Message: "This run does not exist.",
 			})
 			return
 		}
@@ -582,21 +582,21 @@ func (s *Server) notebookRunPage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	q := r.URL.Query()
-	platform := q.Get("plataforma")
+	platform := q.Get("platform")
 	if platformLabels[platform] == "" {
 		platform = "ios"
 	}
-	feature := q.Get("aba")
+	feature := q.Get("tab")
 	if !slices.ContainsFunc(st.catalog.Features, func(f testnotebook.Feature) bool { return f.Feature == feature }) {
 		feature = st.catalog.Features[0].Feature
 	}
-	onlyRetest := q.Get("filtro") == "retestar"
-	base := notebookPath + "/rodadas/" + id
+	onlyRetest := q.Get("filter") == "retest"
+	base := notebookPath + "/runs/" + id
 
 	link := func(feature, platform string, retest bool) string {
-		v := url.Values{"aba": {feature}, "plataforma": {platform}}
+		v := url.Values{"tab": {feature}, "platform": {platform}}
 		if retest {
-			v.Set("filtro", "retestar")
+			v.Set("filter", "retest")
 		}
 		return base + "?" + v.Encode()
 	}
@@ -623,14 +623,14 @@ func (s *Server) notebookRunPage(w http.ResponseWriter, r *http.Request) {
 			})
 		}
 	} else {
-		s.log.Warn("caderno: veredito anterior", "err", err)
+		s.log.Warn("notebook: previous verdict", "err", err)
 	}
 
 	data := notebookRunData{
 		Title: st.run.Body.Run.Name, Run: st.run.Body.Run, Closed: st.run.Body.Run.ClosedAt != nil,
 		Platform: platform, PlatformLabel: platformLabels[platform], Feature: feature,
 		OnlyRetest: onlyRetest, ToggleRetest: link(feature, platform, !onlyRetest),
-		ReportURL: base + "/relatorio", PanelPlatforms: []string{"iPhone", "Android", "Web"},
+		ReportURL: base + "/report", PanelPlatforms: []string{"iPhone", "Android", "Web"},
 	}
 	for _, p := range []string{"ios", "android", "web"} {
 		data.Platforms = append(data.Platforms, platformLink{
@@ -691,7 +691,7 @@ func (s *Server) notebookRunPage(w http.ResponseWriter, r *http.Request) {
 			}
 			cv := caseView{
 				ID: k.ID, Title: k.Title, Expected: k.Expected, Steps: k.Steps,
-				Technical: k.Audience == testnotebook.AudienceTechnical, Action: base + "/marcar",
+				Technical: k.Audience == testnotebook.AudienceTechnical, Action: base + "/mark",
 				Platform: platform, Feature: feature, Retest: onlyRetest,
 			}
 			for _, n := range k.Needs {
@@ -707,9 +707,9 @@ func (s *Server) notebookRunPage(w http.ResponseWriter, r *http.Request) {
 				}
 				switch m.Retest {
 				case "changed":
-					mv.Retest = "o caso mudou depois desta marca"
+					mv.Retest = "the case changed after this mark"
 				case "touched":
-					mv.Retest = "o app mudou aqui depois desta marca (" + strings.TrimSuffix(m.RetestBy, ".yaml") + ")"
+					mv.Retest = "the app changed here after this mark (" + strings.TrimSuffix(m.RetestBy, ".yaml") + ")"
 				}
 				retest = retest || m.Retest != ""
 				if mv.Mine {
@@ -720,10 +720,10 @@ func (s *Server) notebookRunPage(w http.ResponseWriter, r *http.Request) {
 			if onlyRetest && !retest {
 				continue
 			}
-			if q.Get("caso") == k.ID {
-				cv.Error = q.Get("erro")
+			if q.Get("case") == k.ID {
+				cv.Error = q.Get("error")
 			}
-			cv.Saved = q.Get("salvo") == k.ID && cv.Error == ""
+			cv.Saved = q.Get("saved") == k.ID && cv.Error == ""
 			data.CaseCount++
 			if cv.MyStatus != "" {
 				data.MarkedByMe++
@@ -753,14 +753,14 @@ func (s *Server) notebookRunReport(w http.ResponseWriter, r *http.Request) {
 	if run.IosBuild != "" || run.AndroidBuild != "" {
 		fmt.Fprintf(&b, "Builds: iOS %s · Android %s\n\n", orDash(run.IosBuild), orDash(run.AndroidBuild))
 	}
-	fmt.Fprintf(&b, "Aprovados %d · erros %d · bloqueados %d · casos a revisar %d\n",
+	fmt.Fprintf(&b, "Passed %d · failed %d · blocked %d · cases to review %d\n",
 		run.Passed, run.Failed, run.Blocked, run.CaseIssues)
 	// "Casos a revisar" é o que se corrige no YAML de `backend/testnotebook/cases/`,
 	// e não no app: vem por último, com o próprio título.
 	for _, status := range []string{"failed", "blocked", "case_issue"} {
 		heading := map[string]string{
-			"failed": "Erros", "blocked": "Bloqueados",
-			"case_issue": "Casos a revisar (o problema é o caso, não o app)",
+			"failed": "Failed", "blocked": "Blocked",
+			"case_issue": "Cases to review (the problem is the case, not the app)",
 		}[status]
 		wrote := false
 		for _, m := range st.run.Body.Results {
@@ -777,7 +777,7 @@ func (s *Server) notebookRunReport(w http.ResponseWriter, r *http.Request) {
 			}
 			fmt.Fprintf(&b, "\n- **%s** (`%s`, %s, %s)", title, m.CaseID, platformLabels[m.Platform], m.TesterName)
 			if m.Retest != "" {
-				b.WriteString(" — a retestar")
+				b.WriteString(" — to retest")
 			}
 			if m.Comment != "" {
 				fmt.Fprintf(&b, "\n  %s", strings.ReplaceAll(m.Comment, "\n", "\n  "))
@@ -798,17 +798,17 @@ func orDash(s string) string {
 }
 
 func (s *Server) notebookFailure(w http.ResponseWriter, err error) {
-	s.log.Error("página do caderno falhou", "erro", err)
+	s.log.Error("the notebook page failed", "error", err)
 	s.notebookPage(w, http.StatusInternalServerError, "notebook-message", notebookMessage{
-		Title: "Algo deu errado", Message: "Não deu para abrir o caderno agora.", Detail: "Tente de novo em instantes.",
+		Title: "Something went wrong", Message: "Could not open the notebook right now.", Detail: "Try again in a moment.",
 	})
 }
 
 func (s *Server) notebookPage(w http.ResponseWriter, status int, name string, data any) {
 	var buf strings.Builder
 	if err := notebookTemplates.ExecuteTemplate(&buf, name, data); err != nil {
-		s.log.Error("não deu para desenhar o caderno", "pagina", name, "err", err)
-		http.Error(w, "erro ao montar a página", http.StatusInternalServerError)
+		s.log.Error("could not render the notebook", "page", name, "err", err)
+		http.Error(w, "error building the page", http.StatusInternalServerError)
 		return
 	}
 	setPublicPageHeaders(w, s.notebookCSP())
@@ -818,94 +818,94 @@ func (s *Server) notebookPage(w http.ResponseWriter, status int, name string, da
 
 // --- os gabaritos ---
 
-// notebookStyle acrescenta à folha das páginas públicas o que o caderno tem a
+// notebookStyle acrescenta à folha das páginas públicas o que o notebook tem a
 // mais: a página é mais larga (o painel é uma tabela), e há abas e selos.
 const notebookStyle = `
 header, main, footer { max-width: 46rem; }
 /* A cor da marca em texto e em fundo. Trocou a marca? Confira o contraste do texto:
    4,5:1 nos dois temas. O amarelo do "bloqueado" é sinal, e não marca. */
-:root { --marca-texto: #1f5fbf; --marca-fundo: rgba(31,95,191,.12); --aviso: #b8860b; }
-@media (prefers-color-scheme: dark) { :root { --marca-texto: #8ab8ff; --marca-fundo: rgba(138,184,255,.16); } }
-a, header p { color: var(--marca-texto); }
+:root { --brand-text: #1f5fbf; --brand-bg: rgba(31,95,191,.12); --warning: #b8860b; }
+@media (prefers-color-scheme: dark) { :root { --brand-text: #8ab8ff; --brand-bg: rgba(138,184,255,.16); } }
+a, header p { color: var(--brand-text); }
 /* A plataforma é uma escolha só, e pesa mais que as abas: controle segmentado escuro. */
-nav.plataformas { display: flex; border: 1px solid var(--borda); border-radius: 10px; overflow: hidden;
+nav.platforms { display: flex; border: 1px solid var(--border); border-radius: 10px; overflow: hidden;
                   margin: .4rem 0 1rem; }
-nav.plataformas a { flex: 1; text-align: center; padding: .55rem .4rem; text-decoration: none;
-                    color: var(--tinta); font-weight: 600; }
-nav.plataformas a + a { border-left: 1px solid var(--borda); }
-nav.plataformas a.atual { background: var(--tinta); color: var(--papel); }
+nav.platforms a { flex: 1; text-align: center; padding: .55rem .4rem; text-decoration: none;
+                    color: var(--ink); font-weight: 600; }
+nav.platforms a + a { border-left: 1px solid var(--border); }
+nav.platforms a.current { background: var(--ink); color: var(--surface); }
 /* As abas: discretas, e a atual só tingida. */
-nav.abas { display: flex; flex-wrap: wrap; gap: .3rem; margin: .5rem 0 1rem; }
-nav.abas a { padding: .25rem .6rem; border: 1px solid var(--borda); border-radius: 999px;
-             text-decoration: none; font-size: .82rem; color: var(--fraco); }
-nav.abas a.atual { background: var(--marca-fundo); border-color: var(--marca-texto);
-                   color: var(--marca-texto); font-weight: 700; }
-table.painel { border-collapse: collapse; width: 100%; font-size: .85rem; margin: .5rem 0 1rem; }
-table.painel th, table.painel td { border-bottom: 1px solid var(--borda); padding: .3rem .4rem; text-align: left; }
-table.painel td.n { text-align: center; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.caso { border: 1px solid var(--borda); border-radius: 12px; padding: .9rem 1rem; margin: 0 0 1rem; }
-.caso h3 { font-size: 1rem; margin: 0 0 .4rem; }
-.selo { display: inline-block; font-size: .75rem; font-weight: 700; padding: .1rem .45rem;
-        border-radius: 999px; border: 1px solid var(--borda); margin-right: .3rem; }
-.selo.passed { background: rgba(46,125,50,.15); border-color: #2e7d32; }
-.selo.failed { background: rgba(170,51,51,.15); border-color: var(--erro); }
-.selo.blocked { background: rgba(184,134,11,.15); border-color: var(--aviso); }
-.selo.retestar { border-style: dashed; }
-.selo.case_issue { background: transparent; border-style: dotted; }
+nav.tabs { display: flex; flex-wrap: wrap; gap: .3rem; margin: .5rem 0 1rem; }
+nav.tabs a { padding: .25rem .6rem; border: 1px solid var(--border); border-radius: 999px;
+             text-decoration: none; font-size: .82rem; color: var(--muted); }
+nav.tabs a.current { background: var(--brand-bg); border-color: var(--brand-text);
+                   color: var(--brand-text); font-weight: 700; }
+table.board { border-collapse: collapse; width: 100%; font-size: .85rem; margin: .5rem 0 1rem; }
+table.board th, table.board td { border-bottom: 1px solid var(--border); padding: .3rem .4rem; text-align: left; }
+table.board td.n { text-align: center; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.case { border: 1px solid var(--border); border-radius: 12px; padding: .9rem 1rem; margin: 0 0 1rem; }
+.case h3 { font-size: 1rem; margin: 0 0 .4rem; }
+.badge { display: inline-block; font-size: .75rem; font-weight: 700; padding: .1rem .45rem;
+        border-radius: 999px; border: 1px solid var(--border); margin-right: .3rem; }
+.badge.passed { background: rgba(46,125,50,.15); border-color: #2e7d32; }
+.badge.failed { background: rgba(170,51,51,.15); border-color: var(--error); }
+.badge.blocked { background: rgba(184,134,11,.15); border-color: var(--warning); }
+.badge.retest { border-style: dashed; }
+.badge.case_issue { background: transparent; border-style: dotted; }
 details { margin: .4rem 0 .6rem; }
 summary { cursor: pointer; font-weight: 600; }
 ol { margin: .4rem 0 .6rem; padding-left: 1.3rem; }
 /* O cartão diz a minha marca de longe: a faixa à esquerda e o selo no canto. */
-.cabeca { display: flex; justify-content: space-between; align-items: flex-start; gap: .6rem; }
-.cabeca .selo { margin: .1rem 0 0; white-space: nowrap; }
-.selo.pendente { color: var(--fraco); }
-.caso.st-passed { border-left: 6px solid #2e7d32; }
-.caso.st-failed { border-left: 6px solid var(--erro); }
-.caso.st-blocked { border-left: 6px solid var(--aviso); }
-.caso.st-case_issue { border-left: 6px dotted var(--fraco); }
-.caso { scroll-margin-top: 1rem; }
-.caso.salvo { box-shadow: 0 0 0 3px rgba(46,125,50,.35); }
-.caso.sem-permissao { border-style: dashed; }
-.selo.sem-permissao { background: rgba(184,134,11,.15); border-color: var(--aviso); margin-right: .4rem; }
-.aviso-permissao { font-size: .9rem; margin: 0 0 .5rem; }
-.aviso-salvo { background: rgba(46,125,50,.12); border: 1px solid #2e7d32; border-radius: 8px;
+.head { display: flex; justify-content: space-between; align-items: flex-start; gap: .6rem; }
+.head .badge { margin: .1rem 0 0; white-space: nowrap; }
+.badge.pending { color: var(--muted); }
+.case.st-passed { border-left: 6px solid #2e7d32; }
+.case.st-failed { border-left: 6px solid var(--error); }
+.case.st-blocked { border-left: 6px solid var(--warning); }
+.case.st-case_issue { border-left: 6px dotted var(--muted); }
+.case { scroll-margin-top: 1rem; }
+.case.saved { box-shadow: 0 0 0 3px rgba(46,125,50,.35); }
+.case.no-permission { border-style: dashed; }
+.badge.no-permission { background: rgba(184,134,11,.15); border-color: var(--warning); margin-right: .4rem; }
+.permission-note { font-size: .9rem; margin: 0 0 .5rem; }
+.saved-note { background: rgba(46,125,50,.12); border: 1px solid #2e7d32; border-radius: 8px;
                padding: .55rem .75rem; margin: .4rem 0 .6rem; font-size: .92rem; }
-.progresso { display: flex; align-items: center; gap: .6rem; font-size: .9rem; color: var(--fraco); }
-.progresso progress { flex: 0 0 7rem; accent-color: #2e7d32; }
+.progress { display: flex; align-items: center; gap: .6rem; font-size: .9rem; color: var(--muted); }
+.progress progress { flex: 0 0 7rem; accent-color: #2e7d32; }
 /* As quatro respostas: duas grandes (funcionou, deu erro) e duas menores. Cada
    uma é o seu formulário, e as que pedem texto abrem antes de enviar. */
-.acoes { display: flex; flex-wrap: wrap; gap: .5rem; margin: .7rem 0 0; }
-.acoes form.direta { flex: 1 1 9rem; margin: 0; }
-.acoes details.acao { flex: 1 1 9rem; margin: 0; }
+.actions { display: flex; flex-wrap: wrap; gap: .5rem; margin: .7rem 0 0; }
+.actions form.direct { flex: 1 1 9rem; margin: 0; }
+.actions details.action { flex: 1 1 9rem; margin: 0; }
 /* Aberto um passo, os outros saem da frente: a tela fica só com o que se está
    respondendo, e tocar no título de novo cancela e devolve os botões. */
-.acoes details.acao[open] { flex-basis: 100%; }
-.acoes:has(details.acao[open]) > :not([open]) { display: none; }
-.acoes details.acao[open] > summary::after { content: " · cancelar"; font-weight: 400; color: var(--fraco); }
-.acoes details.a-menor { flex-basis: 40%; }
-.acoes button, .acoes summary { width: 100%; box-sizing: border-box; border-radius: 10px; padding: .7rem .8rem;
+.actions details.action[open] { flex-basis: 100%; }
+.actions:has(details.action[open]) > :not([open]) { display: none; }
+.actions details.action[open] > summary::after { content: " · cancel"; font-weight: 400; color: var(--muted); }
+.actions details.a-minor { flex-basis: 40%; }
+.actions button, .actions summary { width: 100%; box-sizing: border-box; border-radius: 10px; padding: .7rem .8rem;
                                 font-weight: 700; font-size: .95rem; text-align: center; }
-.acoes summary { list-style: none; border: 1.5px solid var(--borda); background: var(--papel); }
-.acoes summary::-webkit-details-marker { display: none; }
-.acoes .a-failed > summary { border-color: var(--erro); color: var(--erro); }
-.acoes .a-menor > summary { font-weight: 500; font-size: .85rem; color: var(--fraco); padding: .5rem .6rem; }
-.acoes details[open] > summary { background: var(--fundo); }
-.acoes details form { padding: .7rem 0 0; }
-.acoes .b-passed { background: #2e7d32; color: #fff; }
-/* Vermelho fixo: o --erro do tema escuro é rosa claro, e o texto branco some nele. */
-.acoes .b-failed { background: #b3261e; color: #fff; }
-.acoes .b-neutro { background: var(--tinta); color: var(--papel); }
-details.remarcar > summary { font-size: .88rem; color: var(--marca-texto); }
-.marca-de { font-size: .85rem; margin: .2rem 0; }
-.marca-de.anterior { color: #666; font-style: italic; }
-.fotos { display: flex; gap: .4rem; flex-wrap: wrap; margin: .3rem 0; }
-.fotos img { width: 5.5rem; height: 5.5rem; object-fit: cover; border-radius: 8px; border: 1px solid var(--borda); }
-.linha { display: flex; justify-content: space-between; gap: 1rem; flex-wrap: wrap; align-items: baseline; }
+.actions summary { list-style: none; border: 1.5px solid var(--border); background: var(--surface); }
+.actions summary::-webkit-details-marker { display: none; }
+.actions .a-failed > summary { border-color: var(--error); color: var(--error); }
+.actions .a-minor > summary { font-weight: 500; font-size: .85rem; color: var(--muted); padding: .5rem .6rem; }
+.actions details[open] > summary { background: var(--bg); }
+.actions details form { padding: .7rem 0 0; }
+.actions .b-passed { background: #2e7d32; color: #fff; }
+/* Vermelho fixo: o --error do tema escuro é rosa claro, e o texto branco some nele. */
+.actions .b-failed { background: #b3261e; color: #fff; }
+.actions .b-neutral { background: var(--ink); color: var(--surface); }
+details.remark > summary { font-size: .88rem; color: var(--brand-text); }
+.mark-by { font-size: .85rem; margin: .2rem 0; }
+.mark-by.previous { color: #666; font-style: italic; }
+.photos { display: flex; gap: .4rem; flex-wrap: wrap; margin: .3rem 0; }
+.photos img { width: 5.5rem; height: 5.5rem; object-fit: cover; border-radius: 8px; border: 1px solid var(--border); }
+.row { display: flex; justify-content: space-between; gap: 1rem; flex-wrap: wrap; align-items: baseline; }
 `
 
 const notebookTemplate = `
 {{define "notebook-head"}}<!doctype html>
-<html lang="pt-BR">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -914,13 +914,13 @@ const notebookTemplate = `
 <style>` + publicPageStyle + notebookStyle + `</style>
 </head>
 <body>
-<header><p class="marca">Starter &middot; Caderno de testes</p></header>
+<header><p class="brand">Starter &middot; Test notebook</p></header>
 <main>
 {{end}}
 
 {{define "notebook-foot"}}
 </main>
-<footer><p><a href="/app/testes">Rodadas</a> &middot; <a href="/app/testes/sair">Sair</a></p></footer>
+<footer><p><a href="/app/tests">Runs</a> &middot; <a href="/app/tests/leave">Leave</a></p></footer>
 </body>
 </html>
 {{end}}
@@ -928,28 +928,28 @@ const notebookTemplate = `
 {{define "notebook-message"}}{{template "notebook-head" .}}
 <h1>{{.Title}}</h1>
 <p>{{.Message}}</p>
-{{if .Detail}}<p class="fraco">{{.Detail}}</p>{{end}}
+{{if .Detail}}<p class="muted">{{.Detail}}</p>{{end}}
 {{template "notebook-foot" .}}{{end}}
 
 {{define "notebook-home"}}{{template "notebook-head" .}}
-<h1>Caderno de testes</h1>
-<p class="fraco">Olá, {{.Name}}. Uma rodada é uma passada pelo app inteiro, com os builds que você está testando.</p>
-{{if .Error}}<p class="erro">{{.Error}}</p>{{end}}
-<h2>Rodadas</h2>
-{{if not .Runs}}<p class="fraco">Nenhuma rodada ainda. Abra a primeira abaixo.</p>{{end}}
+<h1>Test notebook</h1>
+<p class="muted">Hi, {{.Name}}. A run is one pass through the whole app, with the builds you are testing.</p>
+{{if .Error}}<p class="error">{{.Error}}</p>{{end}}
+<h2>Runs</h2>
+{{if not .Runs}}<p class="muted">No runs yet. Open the first one below.</p>{{end}}
 <ul>
-{{range .Runs}}<li><a href="/app/testes/rodadas/{{.ID}}">{{.Name}}</a>
-  {{if .ClosedAt}}<span class="selo">fechada</span>{{else}}<span class="selo passed">aberta</span>{{end}}
-  <span class="fraco">{{.Passed}} aprovados &middot; {{.Failed}} erros &middot; {{.Blocked}} bloqueados{{if .CaseIssues}} &middot; {{.CaseIssues}} casos a revisar{{end}}</span></li>
+{{range .Runs}}<li><a href="/app/tests/runs/{{.ID}}">{{.Name}}</a>
+  {{if .ClosedAt}}<span class="badge">closed</span>{{else}}<span class="badge passed">open</span>{{end}}
+  <span class="muted">{{.Passed}} passed &middot; {{.Failed}} failed &middot; {{.Blocked}} blocked{{if .CaseIssues}} &middot; {{.CaseIssues}} cases to review{{end}}</span></li>
 {{end}}
 </ul>
-<h2>Abrir uma rodada</h2>
-<form method="post" action="/app/testes/rodadas">
-<label>Nome<input type="text" name="name" value="{{.Default}}" maxlength="120" required></label>
-<label>Build do iPhone <span class="ajuda">No TestFlight, abaixo do nome do app. Ex.: 1.4 (42)</span>
+<h2>Open a run</h2>
+<form method="post" action="/app/tests/runs">
+<label>Name<input type="text" name="name" value="{{.Default}}" maxlength="120" required></label>
+<label>iPhone build <span class="hint">In TestFlight, below the app name. E.g. 1.4 (42)</span>
   <input type="text" name="ios_build" maxlength="60"></label>
-<label>Build do Android<input type="text" name="android_build" maxlength="60"></label>
-<button type="submit">Abrir rodada</button>
+<label>Android build<input type="text" name="android_build" maxlength="60"></label>
+<button type="submit">Open run</button>
 </form>
 {{template "notebook-foot" .}}{{end}}
 
@@ -959,94 +959,94 @@ const notebookTemplate = `
       <input type="hidden" name="retest" value="1">{{end}}{{end}}
 
 {{define "notebook-run"}}{{template "notebook-head" .}}
-<div class="linha">
+<div class="row">
   <h1>{{.Run.Name}}</h1>
-  {{if .Closed}}<span class="selo">fechada &mdash; só leitura</span>{{end}}
+  {{if .Closed}}<span class="badge">closed &mdash; read-only</span>{{end}}
 </div>
-<p class="fraco">
+<p class="muted">
   {{if .Run.IosBuild}}iPhone {{.Run.IosBuild}} &middot; {{end}}{{if .Run.AndroidBuild}}Android {{.Run.AndroidBuild}} &middot; {{end}}
-  {{.Run.Passed}} aprovados &middot; {{.Run.Failed}} erros &middot; {{.Run.Blocked}} bloqueados
-  {{if .Run.CaseIssues}}&middot; {{.Run.CaseIssues}} casos a revisar {{end}}&middot; <a href="{{.ReportURL}}">relatório</a>
+  {{.Run.Passed}} passed &middot; {{.Run.Failed}} failed &middot; {{.Run.Blocked}} blocked
+  {{if .Run.CaseIssues}}&middot; {{.Run.CaseIssues}} cases to review {{end}}&middot; <a href="{{.ReportURL}}">report</a>
 </p>
 
-<p><strong>Estou testando no:</strong></p>
-<nav class="plataformas">{{range .Platforms}}<a href="{{.URL}}"{{if .Current}} class="atual"{{end}}>{{.Label}}</a>{{end}}</nav>
+<p><strong>I am testing on:</strong></p>
+<nav class="platforms">{{range .Platforms}}<a href="{{.URL}}"{{if .Current}} class="current"{{end}}>{{.Label}}</a>{{end}}</nav>
 
 <details>
-<summary>Painel: cada aba em cada plataforma</summary>
-<table class="painel">
+<summary>Board: every tab on every platform</summary>
+<table class="board">
 <tr><th>Aba</th>{{range $.PanelPlatforms}}<th>{{.}}</th>{{end}}</tr>
 {{range .Features}}<tr><td><a href="{{.URL}}">{{.Title}}</a></td>
-{{range .Cells}}<td class="n">{{if .Applies}}{{.Passed}}/{{.Total}}{{if .Failed}} &middot; <strong>{{.Failed}} erro</strong>{{end}}{{if .Blocked}} &middot; {{.Blocked}} bloq.{{end}}{{if .Retest}} &middot; {{.Retest}} a retestar{{end}}{{if .CaseIssues}} &middot; {{.CaseIssues}} a revisar{{end}}{{else}}&mdash;{{end}}</td>{{end}}
+{{range .Cells}}<td class="n">{{if .Applies}}{{.Passed}}/{{.Total}}{{if .Failed}} &middot; <strong>{{.Failed}} failed</strong>{{end}}{{if .Blocked}} &middot; {{.Blocked}} blocked{{end}}{{if .Retest}} &middot; {{.Retest}} to retest{{end}}{{if .CaseIssues}} &middot; {{.CaseIssues}} to review{{end}}{{else}}&mdash;{{end}}</td>{{end}}
 </tr>{{end}}
 </table>
 </details>
 
-<nav class="abas">{{range .Features}}<a href="{{.URL}}"{{if .Current}} class="atual"{{end}}>{{.Title}}</a>{{end}}</nav>
+<nav class="tabs">{{range .Features}}<a href="{{.URL}}"{{if .Current}} class="current"{{end}}>{{.Title}}</a>{{end}}</nav>
 
-<div class="linha">
+<div class="row">
   <h2>{{.FeatureTitle}} &middot; {{.PlatformLabel}}</h2>
-  <a href="{{.ToggleRetest}}">{{if .OnlyRetest}}mostrar todos{{else}}só os a retestar{{end}}</a>
+  <a href="{{.ToggleRetest}}">{{if .OnlyRetest}}show all{{else}}only the ones to retest{{end}}</a>
 </div>
-{{if not .Cases}}<p class="fraco">{{if .OnlyRetest}}Nada a retestar nesta aba.{{else}}Nenhum caso desta aba se testa nesta plataforma.{{end}}</p>{{end}}
+{{if not .Cases}}<p class="muted">{{if .OnlyRetest}}Nothing to retest in this tab.{{else}}No case in this tab is tested on this platform.{{end}}</p>{{end}}
 
-{{if .CaseCount}}<p class="progresso"><progress value="{{.MarkedByMe}}" max="{{.CaseCount}}"></progress>
-  <span>Você marcou <strong>{{.MarkedByMe}} de {{.CaseCount}}</strong> casos desta aba.</span></p>{{end}}
+{{if .CaseCount}}<p class="progress"><progress value="{{.MarkedByMe}}" max="{{.CaseCount}}"></progress>
+  <span>You marked <strong>{{.MarkedByMe}} of {{.CaseCount}}</strong> cases in this tab.</span></p>{{end}}
 
 {{range .Cases}}
-<section class="caso{{if .MyStatus}} st-{{.MyStatus}}{{end}}{{if .Saved}} salvo{{end}}{{if .Missing}} sem-permissao{{end}}" id="{{.ID}}">
-  <div class="cabeca">
+<section class="case{{if .MyStatus}} st-{{.MyStatus}}{{end}}{{if .Saved}} saved{{end}}{{if .Missing}} no-permission{{end}}" id="{{.ID}}">
+  <div class="head">
     <h3>{{.Title}}</h3>
-    {{if .MyStatus}}<span class="selo {{.MyStatus}}">{{.MyStatusLabel}}</span>{{else}}<span class="selo pendente">a testar</span>{{end}}
+    {{if .MyStatus}}<span class="badge {{.MyStatus}}">{{.MyStatusLabel}}</span>{{else}}<span class="badge pending">to test</span>{{end}}
   </div>
-  {{if .Missing}}<p class="aviso-permissao"><span class="selo sem-permissao">sem permissão</span>Sua conta não tem a permissão {{range $i, $n := .Missing}}{{if $i}} nem {{end}}<strong>{{$n}}</strong>{{end}}. Peça a quem administra, use outra conta ou marque "não consegui testar".</p>{{end}}
-  {{if .Saved}}<p class="aviso-salvo" role="status">&#10003; Marca salva: <strong>{{.MyStatusLabel}}</strong>. Pode seguir para o próximo caso.</p>{{end}}
-  {{range .Previous}}<p class="marca-de anterior"><span class="selo {{.Status}}">{{.StatusLabel}}</span>sua marca antes, em &ldquo;{{.RunName}}&rdquo;{{if .Comment}}: {{.Comment}}{{end}}</p>
-  {{end}}{{range .Marks}}<p class="marca-de"><span class="selo {{.Status}}">{{.StatusLabel}}</span>{{if .Mine}}você{{else}}{{.Tester}}{{end}}{{if .Comment}}: {{.Comment}}{{end}}{{if .Retest}} <span class="selo retestar">a retestar: {{.Retest}}</span>{{end}}</p>
-  {{if .Photos}}<p class="fotos">{{range .Photos}}<a href="{{.}}" rel="noreferrer"><img src="{{.}}" alt="print do erro"></a>{{end}}</p>{{end}}{{end}}
+  {{if .Missing}}<p class="permission-note"><span class="badge no-permission">no permission</span>Your account is missing the permission {{range $i, $n := .Missing}}{{if $i}} and {{end}}<strong>{{$n}}</strong>{{end}}. Ask an admin, use another account or mark it "I could not test it".</p>{{end}}
+  {{if .Saved}}<p class="saved-note" role="status">&#10003; Mark saved: <strong>{{.MyStatusLabel}}</strong>. You can move on to the next case.</p>{{end}}
+  {{range .Previous}}<p class="mark-by previous"><span class="badge {{.Status}}">{{.StatusLabel}}</span>your earlier mark, in &ldquo;{{.RunName}}&rdquo;{{if .Comment}}: {{.Comment}}{{end}}</p>
+  {{end}}{{range .Marks}}<p class="mark-by"><span class="badge {{.Status}}">{{.StatusLabel}}</span>{{if .Mine}}you{{else}}{{.Tester}}{{end}}{{if .Comment}}: {{.Comment}}{{end}}{{if .Retest}} <span class="badge retest">to retest: {{.Retest}}</span>{{end}}</p>
+  {{if .Photos}}<p class="photos">{{range .Photos}}<a href="{{.}}" rel="noreferrer"><img src="{{.}}" alt="failure screenshot"></a>{{end}}</p>{{end}}{{end}}
   <details{{if not .MyStatus}} open{{end}}>
-    <summary>Como testar</summary>
-    {{if .Needs}}<p class="fraco">Você vai precisar de: {{range $i, $n := .Needs}}{{if $i}}, {{end}}{{$n}}{{end}}.</p>{{end}}
-    {{if .Technical}}<p class="fraco">Este caso é técnico; se algum passo não fizer sentido, marque "não consegui testar" e conte o porquê.</p>{{end}}
+    <summary>How to test</summary>
+    {{if .Needs}}<p class="muted">You will need: {{range $i, $n := .Needs}}{{if $i}}, {{end}}{{$n}}{{end}}.</p>{{end}}
+    {{if .Technical}}<p class="muted">This case is technical; if a step makes no sense to you, mark it "I could not test it" and say why.</p>{{end}}
     <ol>{{range .Steps}}<li>{{.}}</li>{{end}}</ol>
-    <p><strong>O que deve acontecer:</strong> {{.Expected}}</p>
+    <p><strong>What should happen:</strong> {{.Expected}}</p>
   </details>
   {{if not $.Closed}}
   {{/* Marcado, os botões se recolhem: o caso já tem resposta, e mudar é a exceção. */}}
-  {{if .MyStatus}}<details class="remarcar"{{if .Error}} open{{end}}><summary>Mudar a minha marca</summary>{{end}}
-  {{if .Error}}<p class="erro">{{.Error}}</p>{{end}}
-  <div class="acoes">
-    <form method="post" action="{{.Action}}" class="direta">{{template "mark-fields" .}}
+  {{if .MyStatus}}<details class="remark"{{if .Error}} open{{end}}><summary>Change my mark</summary>{{end}}
+  {{if .Error}}<p class="error">{{.Error}}</p>{{end}}
+  <div class="actions">
+    <form method="post" action="{{.Action}}" class="direct">{{template "mark-fields" .}}
       <input type="hidden" name="status" value="passed">
-      <button type="submit" class="b-passed">&#10003; Funcionou</button>
+      <button type="submit" class="b-passed">&#10003; It worked</button>
     </form>
     {{/* O erro é em dois passos: abrir, contar o que aconteceu (e anexar o
          print) e só então enviar. É a confirmação, e é o que faz o print ir
          junto com o primeiro envio — que é o que vira PR no conserto automático. */}}
-    <details class="acao a-failed"{{if and .Error (eq .MyStatus "")}} open{{end}}><summary>&#10007; Deu erro</summary>
+    <details class="action a-failed"{{if and .Error (eq .MyStatus "")}} open{{end}}><summary>&#10007; It failed</summary>
       <form method="post" action="{{.Action}}" enctype="multipart/form-data">{{template "mark-fields" .}}
         <input type="hidden" name="status" value="failed">
-        <label>O que aconteceu? <span class="ajuda">Conte o que você viu e o que esperava.</span>
+        <label>What happened? <span class="hint">Say what you saw and what you expected.</span>
           <textarea name="comment" maxlength="2000" required>{{if eq .MyStatus "failed"}}{{.MyComment}}{{end}}</textarea></label>
-        <label>Prints da tela <span class="ajuda">Opcional, até três. Anexe agora: o print vai junto com o erro.</span>
+        <label>Screenshots <span class="hint">Optional, up to three. Attach them now: they go along with the failure.</span>
           <input type="file" name="photos" accept="image/*" multiple></label>
-        <button type="submit" class="b-failed">Enviar o erro</button>
+        <button type="submit" class="b-failed">Send the failure</button>
       </form>
     </details>
-    <details class="acao a-menor"><summary>Não consegui testar</summary>
+    <details class="action a-minor"><summary>I could not test it</summary>
       <form method="post" action="{{.Action}}">{{template "mark-fields" .}}
         <input type="hidden" name="status" value="blocked">
-        <label>Por quê? <span class="ajuda">Opcional: faltou aparelho, conta, permissão…</span>
+        <label>Why? <span class="hint">Optional: missing device, account, permission…</span>
           <textarea name="comment" maxlength="2000">{{if eq .MyStatus "blocked"}}{{.MyComment}}{{end}}</textarea></label>
-        <button type="submit" class="b-neutro">Marcar como bloqueado</button>
+        <button type="submit" class="b-neutral">Mark as blocked</button>
       </form>
     </details>
-    <details class="acao a-menor"><summary>O caso está errado</summary>
+    <details class="action a-minor"><summary>The case is wrong</summary>
       <form method="post" action="{{.Action}}">{{template "mark-fields" .}}
         <input type="hidden" name="status" value="case_issue">
-        <label>O que está errado no caso? <span class="ajuda">O passo que não existe, o resultado que não bate com o app, ou por que não faz sentido.</span>
+        <label>What is wrong with the case? <span class="hint">A step that does not exist, a result that does not match the app, or why it makes no sense.</span>
           <textarea name="comment" maxlength="2000" required>{{if eq .MyStatus "case_issue"}}{{.MyComment}}{{end}}</textarea></label>
-        <button type="submit" class="b-neutro">Enviar para revisão</button>
+        <button type="submit" class="b-neutral">Send for review</button>
       </form>
     </details>
   </div>
@@ -1056,8 +1056,8 @@ const notebookTemplate = `
 {{end}}
 
 {{if not .Closed}}
-<form method="post" action="/app/testes/rodadas/{{.Run.ID}}/fechar" class="enxuto botoes">
-  <button type="submit">Fechar a rodada</button>
+<form method="post" action="/app/tests/runs/{{.Run.ID}}/close" class="compact buttons">
+  <button type="submit">Close the run</button>
 </form>
 {{end}}
 {{template "notebook-foot" .}}{{end}}

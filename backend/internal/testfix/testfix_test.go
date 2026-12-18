@@ -51,7 +51,7 @@ func (d *fakeDispatcher) Dispatch(_ context.Context, ev string, p map[string]any
 }
 
 func newWorker(q Queue, d *fakeDispatcher) *Worker {
-	w := NewWorker(q, nil, slog.Default(), d, func(id string) (string, bool) { return "Título " + id, true })
+	w := NewWorker(q, nil, slog.Default(), d, func(id string) (string, bool) { return "Title " + id, true })
 	w.now = func() time.Time { return time.Date(2026, 12, 15, 22, 0, 0, 0, time.UTC) }
 	return w
 }
@@ -59,20 +59,20 @@ func newWorker(q Queue, d *fakeDispatcher) *Worker {
 func TestPassSendsClaimedMarkWithTheWorkflowPayload(t *testing.T) {
 	run := uuid.New()
 	q := &fakeQueue{rows: []sqlc.ClaimNextTestFixRow{{
-		RunID: run, CaseID: "open-gate.x", Platform: "android", Status: "failed", Comment: "quebrou",
-		CaseHash: "h", RunName: "Rodada", IosBuild: "1", AndroidBuild: "7",
+		RunID: run, CaseID: "open-gate.x", Platform: "android", Status: "failed", Comment: "it broke",
+		CaseHash: "h", RunName: "Run", IosBuild: "1", AndroidBuild: "7",
 	}}}
 	d := &fakeDispatcher{}
 	n, err := newWorker(q, d).pass(context.Background(), q)
 	if err != nil || n != 1 {
-		t.Fatalf("pass = %d, %v; quero 1, nil", n, err)
+		t.Fatalf("pass = %d, %v; want 1, nil", n, err)
 	}
 	p := d.sent[0]
-	if d.event != "test-notebook-mark" || p["build"] != "7" || p["case_title"] != "Título open-gate.x" || p["run_id"] != run.String() {
-		t.Errorf("payload errado: %v (evento %q)", p, d.event)
+	if d.event != "test-notebook-mark" || p["build"] != "7" || p["case_title"] != "Title open-gate.x" || p["run_id"] != run.String() {
+		t.Errorf("wrong payload: %v (event %q)", p, d.event)
 	}
 	if len(p) > 10 {
-		t.Errorf("o GitHub aceita 10 chaves no client_payload, tem %d", len(p))
+		t.Errorf("GitHub accepts 10 keys in client_payload, got %d", len(p))
 	}
 }
 
@@ -83,7 +83,7 @@ func TestPassAsksForTheDailyCapAndTheSpacing(t *testing.T) {
 	}
 	c := q.claims[0]
 	if c.DailyCap != 5 || !c.WindowSince.Equal(c.Now.Add(-24*time.Hour)) || !c.SpacedSince.Equal(c.Now.Add(-45*time.Minute)) {
-		t.Errorf("parâmetros = %+v", c)
+		t.Errorf("parameters = %+v", c)
 	}
 }
 
@@ -91,7 +91,7 @@ func TestPassWithNothingPendingSendsNothing(t *testing.T) {
 	q := &fakeQueue{}
 	d := &fakeDispatcher{}
 	if n, err := newWorker(q, d).pass(context.Background(), q); n != 0 || err != nil || len(d.sent) != 0 {
-		t.Errorf("n=%d err=%v enviados=%d", n, err, len(d.sent))
+		t.Errorf("n=%d err=%v sent=%d", n, err, len(d.sent))
 	}
 }
 
@@ -101,9 +101,9 @@ func TestFailedDispatchReturnsTheMarkToTheQueue(t *testing.T) {
 	d := &fakeDispatcher{err: errors.New("422")}
 	n, err := newWorker(q, d).pass(context.Background(), q)
 	if err != nil || n != 0 {
-		t.Fatalf("pass = %d, %v; a falha do GitHub não é erro da passada", n, err)
+		t.Fatalf("pass = %d, %v; a GitHub failure is not a pass error", n, err)
 	}
 	if len(q.released) != 1 || q.released[0].RunID != run || q.released[0].TesterID != tester || q.released[0].Platform != "ios" {
-		t.Errorf("a marca não voltou à fila: %+v", q.released)
+		t.Errorf("the mark did not go back to the queue: %+v", q.released)
 	}
 }

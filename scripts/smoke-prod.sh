@@ -20,19 +20,19 @@ fi
 BASE="${BASE%/}"
 FAILURES=0
 PASSWORD="smoke-$(python3 -c 'import secrets; print(secrets.token_hex(12))')"
-EMAIL="smoke+$(date +%s)@teste.example"
+EMAIL="smoke+$(date +%s)@test.example"
 ACCESS=""
 
 check() { # <descrição> <esperado> <obtido>
   if [ "$2" = "$3" ]; then
     echo "  ok: $1"
   else
-    echo "  FALHOU: $1 (esperado $2, obtido $3)"
+    echo "  FAILED: $1 (want $2, got $3)"
     FAILURES=$((FAILURES + 1))
   fi
 }
 
-campo() { # <corpo> <expressão python> -> valor, ou vazio
+field() { # <corpo> <expressão python> -> valor, ou vazio
   python3 -c "
 import json,sys
 try:
@@ -61,48 +61,48 @@ cleanup() {
   [ -z "$ACCESS" ] && return
   local code
   code=$(status DELETE /v1/me "{\"password\":\"$PASSWORD\"}" "$ACCESS")
-  [ "$code" = "204" ] || echo "ATENÇÃO: a conta $EMAIL ficou no alvo (a exclusão respondeu $code)"
+  [ "$code" = "204" ] || echo "WARNING: the account $EMAIL was left on the target (deletion returned $code)"
   ACCESS=""
 }
 trap cleanup EXIT
 
-echo "== a porta de desenvolvimento está fechada"
+echo "== the development door is closed"
 PROMOTE=$(status POST /v1/dev/promote '{"role":"admin"}')
-check "/v1/dev/promote responde 404" 404 "$PROMOTE"
+check "/v1/dev/promote returns 404" 404 "$PROMOTE"
 if [ "$PROMOTE" != "404" ]; then
-  echo "  Este script é para alvos ENV=prod. Se este devia ser um, o ENV está errado."
+  echo "  This script is for ENV=prod targets. If this one should be, its ENV is wrong."
   exit 1
 fi
 
-echo "== saúde"
-check "healthz responde 200" 200 "$(status GET /healthz)"
-check "readyz responde 200" 200 "$(status GET /readyz)"
+echo "== health"
+check "healthz returns 200" 200 "$(status GET /healthz)"
+check "readyz returns 200" 200 "$(status GET /readyz)"
 READYZ=$(body GET /readyz)
-check "o schema é o deste build" True "$(campo "$READYZ" "['schema_ok']")"
-check "nenhum incidente aberto" "[]" "$(campo "$READYZ" "['open_incidents']")"
-echo "  versão no ar: $(campo "$READYZ" "['version']")"
+check "the schema is the one in this build" True "$(field "$READYZ" "['schema_ok']")"
+check "no open incident" "[]" "$(field "$READYZ" "['open_incidents']")"
+echo "  live version: $(field "$READYZ" "['version']")"
 
-echo "== o que é aberto, e o que não é"
-check "GET /v1/app sem conta" 200 "$(status GET /v1/app)"
-check "GET /v1/notes sem conta" 200 "$(status GET /v1/notes)"
-check "GET /v1/me sem conta responde 401" 401 "$(status GET /v1/me)"
-check "o caderno pede para entrar pelo app" 401 "$(status GET /app/testes)"
+echo "== what is open, and what is not"
+check "GET /v1/app without an account" 200 "$(status GET /v1/app)"
+check "GET /v1/notes without an account" 200 "$(status GET /v1/notes)"
+check "GET /v1/me without an account returns 401" 401 "$(status GET /v1/me)"
+check "the notebook asks to enter from the app" 401 "$(status GET /app/tests)"
 
-echo "== o ciclo de uma conta"
+echo "== the life of an account"
 SESSION=$(body POST /v1/auth/register "{\"name\":\"Smoke\",\"email\":\"$EMAIL\",\"password\":\"$PASSWORD\"}")
-ACCESS=$(campo "$SESSION" "['access_token']")
-check "cadastrar devolve uma sessão" ok "$([ -n "$ACCESS" ] && echo ok || echo vazio)"
+ACCESS=$(field "$SESSION" "['access_token']")
+check "signing up returns a session" ok "$([ -n "$ACCESS" ] && echo ok || echo empty)"
 if [ -n "$ACCESS" ]; then
-  check "conta nova não publica (403)" 403 "$(status POST /v1/notes '{"title":"x"}' "$ACCESS")"
-  check "conta nova não abre o caderno (403)" 403 "$(status GET /v1/test-notebook/catalog "" "$ACCESS")"
-  check "excluir responde 204" 204 "$(status DELETE /v1/me "{\"password\":\"$PASSWORD\"}" "$ACCESS")"
-  check "e o token morre junto" 401 "$(status GET /v1/me "" "$ACCESS")"
+  check "a new account cannot publish (403)" 403 "$(status POST /v1/notes '{"title":"x"}' "$ACCESS")"
+  check "a new account cannot open the notebook (403)" 403 "$(status GET /v1/test-notebook/catalog "" "$ACCESS")"
+  check "deleting returns 204" 204 "$(status DELETE /v1/me "{\"password\":\"$PASSWORD\"}" "$ACCESS")"
+  check "and the token dies with it" 401 "$(status GET /v1/me "" "$ACCESS")"
   [ "$(status GET /v1/me "" "$ACCESS")" = "401" ] && ACCESS=""
 fi
 
 echo
 if [ "$FAILURES" -gt 0 ]; then
-  echo "$FAILURES verificação(ões) falharam"
+  echo "$FAILURES check(s) failed"
   exit 1
 fi
-echo "tudo certo"
+echo "all good"

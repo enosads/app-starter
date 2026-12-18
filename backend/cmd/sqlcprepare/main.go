@@ -52,12 +52,12 @@ func main() {
 	// O CI sobe um Postgres vazio: sem schema, toda consulta falharia por tabela
 	// inexistente e o resultado não diria nada sobre tipo de parâmetro. As
 	// migrations são embutidas, então aplicá-las aqui não custa binário externo.
-	migrate := flag.Bool("migrate", false, "aplica as migrations antes de preparar")
+	migrate := flag.Bool("migrate", false, "apply the migrations before preparing")
 	flag.Parse()
 
 	url := os.Getenv("DATABASE_URL")
 	if url == "" {
-		fmt.Fprintln(os.Stderr, "sqlcprepare: DATABASE_URL vazia — use `make sqlc-prepare`")
+		fmt.Fprintln(os.Stderr, "sqlcprepare: DATABASE_URL is empty — use `make sqlc-prepare`")
 		os.Exit(2)
 	}
 
@@ -76,15 +76,15 @@ func main() {
 	// Zero consultas é falha, não sucesso: se o sqlc mudar o formato do código
 	// gerado, esta verificação passaria a não verificar nada em silêncio.
 	if len(queries) == 0 {
-		fmt.Fprintf(os.Stderr, "sqlcprepare: nenhuma consulta encontrada em %s — o extrator quebrou?\n", defaultDir)
+		fmt.Fprintf(os.Stderr, "sqlcprepare: no query found in %s — did the extractor break?\n", defaultDir)
 		os.Exit(2)
 	}
 
 	ctx := context.Background()
 	conn, err := pgx.Connect(ctx, url)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "sqlcprepare: sem banco em %s (%v)\n", url, err)
-		fmt.Fprintln(os.Stderr, "  suba com `make compose-up` e aplique o schema com `make migrate-up`")
+		fmt.Fprintf(os.Stderr, "sqlcprepare: no database at %s (%v)\n", url, err)
+		fmt.Fprintln(os.Stderr, "  start it with `make compose-up` and apply the schema with `make migrate-up`")
 		os.Exit(2)
 	}
 	defer func() { _ = conn.Close(ctx) }()
@@ -98,10 +98,10 @@ func main() {
 	}
 
 	if failures > 0 {
-		fmt.Printf("\n%d de %d consultas foram recusadas pelo Postgres\n", failures, len(queries))
+		fmt.Printf("\n%d of %d queries were rejected by Postgres\n", failures, len(queries))
 		os.Exit(1)
 	}
-	fmt.Printf("%d consultas preparadas, nenhuma recusada\n", len(queries))
+	fmt.Printf("%d queries prepared, none rejected\n", len(queries))
 }
 
 // motivo devolve o DETAIL do Postgres junto da mensagem: em erro de tipo é ele

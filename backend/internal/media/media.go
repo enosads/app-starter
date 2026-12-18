@@ -89,7 +89,7 @@ func MaxBytesFor(contentType string) int64 {
 // Prefixos de chave, um por finalidade. Separá-los é o que impede um cliente de
 // mandar a chave de uma finalidade em outra. Finalidade nova ganha o seu.
 const (
-	// O print do erro no caderno de testes (ADR 03). Prefixo próprio para o dia
+	// O print do erro no test notebook (ADR 03). Prefixo próprio para o dia
 	// de limpar: rodada velha não precisa de foto.
 	PrefixTests = "tests"
 )
@@ -138,7 +138,7 @@ type Storage interface {
 func newKey(prefix, contentType string, now time.Time) (string, error) {
 	ext, ok := ExtensionFor(contentType)
 	if !ok {
-		return "", fmt.Errorf("tipo de arquivo não aceito: %q", contentType)
+		return "", fmt.Errorf("file type not accepted: %q", contentType)
 	}
 	return fmt.Sprintf("%s/%d/%02d/%s.%s",
 		prefix, now.Year(), int(now.Month()), uuid.NewString(), ext), nil

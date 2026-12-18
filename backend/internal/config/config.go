@@ -24,7 +24,7 @@ type Config struct {
 	ResendAPIKey string
 	EmailFrom    string
 
-	// GitHubDispatchToken liga o conserto automático do caderno de testes
+	// GitHubDispatchToken liga o conserto automático do test notebook
 	// (ADR 03): o erro marcado dispara um repository_dispatch em GitHubRepo, e o
 	// workflow abre um PR em rascunho. Token fine-grained, só esse repositório,
 	// "Contents: write".
@@ -86,9 +86,9 @@ func Load() (Config, error) {
 	}
 	if len(cfg.JWTSecret) == 0 {
 		if cfg.Env == "prod" {
-			return cfg, errors.New("JWT_SECRET é obrigatório em produção")
+			return cfg, errors.New("JWT_SECRET is required in production")
 		}
-		cfg.JWTSecret = []byte("segredo-apenas-para-dev")
+		cfg.JWTSecret = []byte("dev-only-secret")
 	}
 	// Um segredo próprio para a mídia é melhor (girar um não derruba o outro),
 	// mas não vale exigir configuração a mais para começar.
@@ -114,7 +114,7 @@ func (c Config) AlertConfigured() bool {
 	return c.PushoverConfigured() || (c.AlertEmailTo != "" && c.MailConfigured())
 }
 
-// TestFixConfigured diz se o erro do caderno pode virar PR sozinho.
+// TestFixConfigured diz se o erro do notebook pode virar PR sozinho.
 func (c Config) TestFixConfigured() bool { return c.GitHubDispatchToken != "" && c.GitHubRepo != "" }
 
 func env(key, fallback string) string {

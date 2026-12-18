@@ -2,7 +2,7 @@
 #
 # Publicar:
 #   cd ops/probe
-#   npx wrangler kv namespace create ESTADO   # cole o id devolvido abaixo
+#   npx wrangler kv namespace create STATE   # cole o id devolvido abaixo
 #   npx wrangler secret put PUSHOVER_TOKEN
 #   npx wrangler secret put PUSHOVER_USER
 #   npx wrangler deploy
@@ -20,11 +20,11 @@ compatibility_date = "2026-08-01"
 crons = ["*/2 * * * *"]
 
 [vars]
-ALVO = "https://starter-api.fly.dev/readyz"
-AMBIENTE = "prod"
+TARGET = "https://starter-api.fly.dev/readyz"
+ENVIRONMENT = "prod"
 
 # Estado entre execuções: uma chave só, escrita **apenas na virada**. O plano
 # gratuito dá 1.000 escritas por dia; assim são umas poucas por semana.
 [[kv_namespaces]]
-binding = "ESTADO"
-id = "COLE_AQUI_O_ID_DO_KV"
+binding = "STATE"
+id = "PASTE_THE_KV_ID_HERE"

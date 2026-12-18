@@ -33,10 +33,10 @@ func businessError(log *slog.Logger, err error) error {
 		// As queries de leitura já filtram por visibilidade, então "não existe"
 		// e "não pode ver" chegam aqui iguais — e devem sair iguais, para não
 		// vazar a existência do recurso.
-		return errorf(http.StatusNotFound, "not_found", "não encontrado")
+		return errorf(http.StatusNotFound, "not_found", "not found")
 	default:
-		log.Error("erro interno", "err", err)
-		return errorf(http.StatusInternalServerError, "internal_error", "algo deu errado, tente novamente")
+		log.Error("internal error", "err", err)
+		return errorf(http.StatusInternalServerError, "internal_error", "something went wrong, please try again")
 	}
 }
 

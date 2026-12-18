@@ -45,10 +45,10 @@ func TestReadyzFollowsTheDatabase(t *testing.T) {
 		monitor *health.Monitor
 		want    int
 	}{
-		"banco de pé": {monitorWithPing(t, nil), http.StatusOK},
-		"banco fora":  {monitorWithPing(t, errors.New("connection refused")), http.StatusServiceUnavailable},
+		"database up":   {monitorWithPing(t, nil), http.StatusOK},
+		"database down": {monitorWithPing(t, errors.New("connection refused")), http.StatusServiceUnavailable},
 		// Sem vigia a rota não pode inventar 503: é como ela responde em teste.
-		"sem vigia": {nil, http.StatusOK},
+		"no monitor": {nil, http.StatusOK},
 	} {
 		t.Run(name, func(t *testing.T) {
 			s := &Server{log: slog.New(slog.DiscardHandler), health: c.monitor}
@@ -57,7 +57,7 @@ func TestReadyzFollowsTheDatabase(t *testing.T) {
 				t.Fatal(err)
 			}
 			if out.Status != c.want {
-				t.Fatalf("status = %d, esperava %d", out.Status, c.want)
+				t.Fatalf("status = %d, want %d", out.Status, c.want)
 			}
 		})
 	}
@@ -72,11 +72,11 @@ func TestHealthzDoesNotTouchTheDatabase(t *testing.T) {
 	}
 	body := regexp.MustCompile(`(?s)func \(s \*Server\) healthz\(.*?\n\}`).Find(source)
 	if body == nil {
-		t.Fatal("não achei o handler healthz em handlers.go — se ele mudou de arquivo, mude este teste junto")
+		t.Fatal("could not find the healthz handler in handlers.go — if it moved, change this test with it")
 	}
 	for _, p := range []string{"s.q", "s.pool", "s.health", "Ping", "sqlc"} {
 		if strings.Contains(string(body), p) {
-			t.Errorf("o healthz passou a usar %q: ele é liveness e não pode depender do banco", p)
+			t.Errorf("healthz now uses %q: it is liveness and must not depend on the database", p)
 		}
 	}
 }
@@ -92,10 +92,10 @@ func TestMachineDoesNotSleep(t *testing.T) {
 			}
 			found := regexp.MustCompile(`(?m)^\s*min_machines_running\s*=\s*(\d+)`).FindSubmatch(source)
 			if found == nil || string(found[1]) == "0" {
-				t.Error("min_machines_running ausente ou zero: os workers dormem com a máquina (ADR 02)")
+				t.Error("min_machines_running missing or zero: the workers sleep with the machine (ADR 02)")
 			}
 			if !regexp.MustCompile(`(?m)^\s*path\s*=\s*"/healthz"`).Match(source) {
-				t.Error("o check do orquestrador saiu do /healthz (ADR 02)")
+				t.Error("the orchestrator check left /healthz (ADR 02)")
 			}
 		})
 	}
@@ -108,7 +108,7 @@ func TestHomologIsNotDev(t *testing.T) {
 		t.Fatal(err)
 	}
 	if !regexp.MustCompile(`(?m)^\s*ENV\s*=\s*"prod"`).Match(source) {
-		t.Error(`o fly.homolog.toml não declara ENV = "prod" (ADR 06)`)
+		t.Error(`fly.homolog.toml does not declare ENV = "prod" (ADR 06)`)
 	}
 }
 
@@ -117,12 +117,12 @@ func TestHomologIsNotDev(t *testing.T) {
 func TestPasswordResetWithoutMailerRefusesBeforeTheDatabase(t *testing.T) {
 	s := &Server{}
 	in := &forgotPasswordInput{}
-	in.Body.Email = "alguem@example.com"
+	in.Body.Email = "someone@example.com"
 
 	_, err := s.forgotPassword(context.Background(), in)
 	var se huma.StatusError
 	if !errors.As(err, &se) || se.GetStatus() != http.StatusServiceUnavailable {
-		t.Fatalf("esperava 503, veio %v", err)
+		t.Fatalf("want 503, got %v", err)
 	}
 }
 
@@ -134,10 +134,10 @@ func TestPasswordResetGateIsWiredInMain(t *testing.T) {
 	}
 	line := regexp.MustCompile(`PasswordResetEnabled:\s*(.+),`).FindSubmatch(source)
 	if line == nil {
-		t.Fatal("o main.go não liga PasswordResetEnabled")
+		t.Fatal("main.go does not turn on PasswordResetEnabled")
 	}
 	if v := string(line[1]); !strings.Contains(v, "MailConfigured()") || !strings.Contains(v, `cfg.Env != "prod"`) {
-		t.Errorf("o portão mudou de condição: %s", v)
+		t.Errorf("the gate changed its condition: %s", v)
 	}
 }
 
@@ -174,14 +174,14 @@ func TestPasswordResetDoesNotRevealAccounts(t *testing.T) {
 	in.Body.Email = "ana@example.com"
 	log := slog.New(slog.DiscardHandler)
 	for name, q := range map[string]sqlc.Querier{
-		"conta que existe": querierWithAccount{},
-		"e-mail sem conta": querierWithoutAccount{},
+		"existing account":      querierWithAccount{},
+		"email with no account": querierWithoutAccount{},
 	} {
 		t.Run(name, func(t *testing.T) {
-			svc := auth.NewService(q, brokenMailer{}, log, []byte("segredo"), time.Minute, time.Hour, time.Minute)
+			svc := auth.NewService(q, brokenMailer{}, log, []byte("secret"), time.Minute, time.Hour, time.Minute)
 			s := &Server{svc: svc, log: log, passwordResetEnabled: true}
 			if _, err := s.forgotPassword(context.Background(), in); err != nil {
-				t.Fatalf("esperava 204, veio %v", err)
+				t.Fatalf("want 204, got %v", err)
 			}
 		})
 	}

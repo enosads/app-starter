@@ -16,7 +16,7 @@ pick_python() {
   for p in python3.13 python3.12 python3.14 python3; do
     if command -v "$p" >/dev/null 2>&1; then echo "$p"; return; fi
   done
-  echo "lang-check: nenhum python3 encontrado" >&2
+  echo "lang-check: no python3 found" >&2
   exit 2
 }
 

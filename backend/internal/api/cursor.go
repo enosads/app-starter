@@ -16,7 +16,7 @@ import (
 // de forma estável. O token
 // é opaco para o cliente: base64url de "<RFC3339Nano>|<uuid>".
 
-var errInvalidCursor = errors.New("cursor inválido")
+var errInvalidCursor = errors.New("invalid cursor")
 
 func encodeCursor(t time.Time, id uuid.UUID) string {
 	raw := t.UTC().Format(time.RFC3339Nano) + "|" + id.String()

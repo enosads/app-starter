@@ -24,28 +24,28 @@ const (
 
 func openAPIConfig() huma.Config {
 	config := huma.DefaultConfig("Starter API", apiVersion)
-	config.Info.Description = "API do aplicativo.\n\n" +
-		"**Portão aberto**: as rotas de leitura de conteúdo público têm autenticação " +
-		"*opcional* — mandar um token inválido ou nenhum token não é erro, apenas " +
-		"limita o que é devolvido. As rotas de escrita e de interação exigem conta."
+	config.Info.Description = "Application API.\n\n" +
+		"**Open gate**: the routes that read public content have *optional* " +
+		"authentication — sending an invalid token, or none, is not an error, it only " +
+		"limits what is returned. Writing and interacting require an account."
 	config.Components.SecuritySchemes = map[string]*huma.SecurityScheme{
 		securityBearer: {
 			Type:         "http",
 			Scheme:       "bearer",
 			BearerFormat: "JWT",
-			Description:  "Access token devolvido por /v1/auth/login, /v1/auth/register ou /v1/auth/refresh.",
+			Description:  "Access token returned by /v1/auth/login, /v1/auth/register or /v1/auth/refresh.",
 		},
 	}
 	// A ordem aqui é a ordem da navegação na documentação: primeiro o que se
 	// usa todo dia, e as rotas de infraestrutura por último.
 	config.Tags = []*huma.Tag{
-		{Name: tagApp, Description: "O que o app busca no boot, e as bandeiras de recurso."},
-		{Name: tagAuth, Description: "Cadastro, login, sessão e recuperação de senha."},
-		{Name: tagProfile, Description: "Dados e exclusão da conta autenticada."},
-		{Name: tagNotes, Description: "A fatia de exemplo: leitura pública, escrita com permissão."},
-		{Name: tagMedia, Description: "Envio de fotos: a API assina a URL e o app sobe direto para o bucket."},
-		{Name: tagTests, Description: "O caderno de testes (ADR 03): catálogo, rodadas e marcas."},
-		{Name: tagDev, Description: "Infraestrutura e conveniências que só existem fora de produção."},
+		{Name: tagApp, Description: "What the app fetches on boot, and the feature flags."},
+		{Name: tagAuth, Description: "Sign-up, sign-in, session and password recovery."},
+		{Name: tagProfile, Description: "Data and deletion of the authenticated account."},
+		{Name: tagNotes, Description: "The example slice: public reading, writing with permission."},
+		{Name: tagMedia, Description: "Photo upload: the API signs the URL and the app uploads straight to the bucket."},
+		{Name: tagTests, Description: "The test notebook (ADR 03): catalog, runs and marks."},
+		{Name: tagDev, Description: "Infrastructure and conveniences that only exist outside production."},
 	}
 
 	config.DocsPath = "/docs"
@@ -113,23 +113,23 @@ func useCompatibleErrors() {
 func problemTitle(status int) string {
 	switch status {
 	case http.StatusBadRequest:
-		return "Requisição inválida"
+		return "Invalid request"
 	case http.StatusUnauthorized:
-		return "Não autenticado"
+		return "Not authenticated"
 	case http.StatusForbidden:
-		return "Sem permissão"
+		return "No permission"
 	case http.StatusNotFound:
-		return "Não encontrado"
+		return "Not found"
 	case http.StatusConflict:
-		return "Conflito"
+		return "Conflict"
 	case http.StatusUnprocessableEntity:
-		return "Dados inválidos"
+		return "Invalid data"
 	case http.StatusTooManyRequests:
-		return "Muitas tentativas"
+		return "Too many attempts"
 	case http.StatusServiceUnavailable:
-		return "Serviço indisponível"
+		return "Service unavailable"
 	default:
-		return "Erro interno"
+		return "Internal error"
 	}
 }
 
@@ -140,13 +140,13 @@ func problemTitle(status int) string {
 func translateMessage(message string) string {
 	switch message {
 	case "validation failed":
-		return "os dados enviados são inválidos"
+		return "the data sent is invalid"
 	case "request body is too large", "request body too large":
-		return "o conteúdo enviado é grande demais"
+		return "the content sent is too large"
 	case "not found":
-		return "não encontrado"
+		return "not found"
 	case "method not allowed":
-		return "método não permitido para esta rota"
+		return "method not allowed for this route"
 	default:
 		return message
 	}

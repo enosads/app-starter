@@ -23,18 +23,18 @@ last=$(git tag --list 'app-v*' --sort=-v:refname | sed 's/^app-v//' | grep -E "$
 # A primeira tag, `app-v0.1.0`, é posta à mão. Sem tag nenhuma, ou ela falta ou o
 # checkout é raso: melhor parar do que inventar um número.
 if [ -z "$last" ]; then
-  echo "nenhuma tag app-vX.Y.Z neste checkout: falta a primeira (git tag app-v0.1.0), ou fetch-depth: 0?" >&2
+  echo "no app-vX.Y.Z tag in this checkout: is the first one missing (git tag app-v0.1.0), or fetch-depth: 0?" >&2
   exit 1
 fi
 
 if [ -n "$chosen" ]; then
   if ! [[ $chosen =~ $SEMVER ]]; then
-    echo "versão inválida: '$chosen' (esperado X.Y.Z, como 1.0.0)" >&2
+    echo "invalid version: '$chosen' (expected X.Y.Z, like 1.0.0)" >&2
     exit 1
   fi
   highest=$(printf '%s\n%s\n' "$last" "$chosen" | sort -V | tail -n 1)
   if [ "$chosen" = "$last" ] || [ "$highest" != "$chosen" ]; then
-    echo "a versão $chosen não é maior que a última enviada, $last" >&2
+    echo "version $chosen is not greater than the last one uploaded, $last" >&2
     exit 1
   fi
   echo "$chosen"

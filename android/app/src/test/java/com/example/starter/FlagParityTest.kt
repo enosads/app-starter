@@ -27,27 +27,27 @@ class FlagParityTest {
     fun parsersFindWhatIsThere() {
         val swift = """
             static let factoryDefaults: [String: Bool] = [
-                // um comentário, com "aspas"
-                "coral": true,
-                "cantina": false,
+                // a comment, with "quotes"
+                "choir": true,
+                "canteen": false,
             ]
         """.trimIndent()
-        assertEquals(mapOf("coral" to true, "cantina" to false), swiftFlags(swift))
-        assertEquals(setOf("coral", "cantina"), goFlags("var knownFlags = []string{\n\t\"coral\",\n\t\"cantina\",\n}"))
+        assertEquals(mapOf("choir" to true, "canteen" to false), swiftFlags(swift))
+        assertEquals(setOf("choir", "canteen"), goFlags("var knownFlags = []string{\n\t\"choir\",\n\t\"canteen\",\n}"))
     }
 
     private fun swiftFlags(source: String): Map<String, Boolean> {
-        val block = block(source, """static let factoryDefaults: \[String: Bool\] = \[(.*?)\n\s*\]""", "factoryDefaults do Swift")
+        val block = block(source, """static let factoryDefaults: \[String: Bool\] = \[(.*?)\n\s*\]""", "Swift factoryDefaults")
         return Regex(""""(\w+)"\s*:\s*(true|false)\b""").findAll(block)
             .associate { it.groupValues[1] to it.groupValues[2].toBoolean() }
     }
 
     private fun goFlags(source: String): Set<String> {
-        val block = block(source, """var knownFlags = \[\]string\{(.*?)\n\}""", "knownFlags do Go")
+        val block = block(source, """var knownFlags = \[\]string\{(.*?)\n\}""", "Go knownFlags")
         return Regex(""""(\w+)"""").findAll(block).map { it.groupValues[1] }.toSet()
     }
 
     private fun block(source: String, pattern: String, what: String): String =
         Regex(pattern, RegexOption.DOT_MATCHES_ALL).find(source)?.groupValues?.get(1)
-            ?: error("não achei o $what: se ele mudou de forma, este teste muda junto")
+            ?: error("could not find $what: if its shape changed, change this test with it")
 }

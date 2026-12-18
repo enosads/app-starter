@@ -12,7 +12,7 @@ import (
 
 type presignFile struct {
 	ContentType string `json:"content_type" example:"image/jpeg"`
-	Size        int64  `json:"size" doc:"Em bytes. Vai embutido na assinatura: subir outro tamanho falha"`
+	Size        int64  `json:"size" doc:"In bytes. It is embedded in the signature: uploading another size fails"`
 }
 
 type presignInput struct {
@@ -33,23 +33,23 @@ type presignOutput struct {
 func (s *Server) presignMedia(ctx context.Context, in *presignInput) (*presignOutput, error) {
 	if !s.mediaEnabled {
 		return nil, errorf(http.StatusServiceUnavailable, "media_unavailable",
-			"envio de fotos indisponível no momento")
+			"photo upload is unavailable at the moment")
 	}
-	// Hoje só o print do caderno sobe arquivo. Finalidade nova é um `case` a
+	// Hoje só o print do notebook sobe arquivo. Finalidade nova é um `case` a
 	// mais: prefixo, permissão e quantidade próprios.
 	if _, err := s.requireTests(ctx); err != nil {
 		return nil, err
 	}
 	if len(in.Body.Files) == 0 || len(in.Body.Files) > maxTestPhotos {
-		return nil, validationError("envie de um a três arquivos")
+		return nil, validationError("send one to three files")
 	}
 	out := &presignOutput{}
 	for _, f := range in.Body.Files {
 		if _, ok := media.ExtensionFor(f.ContentType); !ok || media.IsVideo(f.ContentType) {
-			return nil, validationError("formato não aceito: use JPEG, PNG ou WebP")
+			return nil, validationError("format not accepted: use JPEG, PNG or WebP")
 		}
 		if f.Size <= 0 || f.Size > media.MaxBytesFor(f.ContentType) {
-			return nil, validationError("cada foto vai até 10 MB")
+			return nil, validationError("each photo can be up to 10 MB")
 		}
 		up, err := s.media.Presign(ctx, media.Request{
 			Prefix: media.PrefixTests, ContentType: f.ContentType, Size: f.Size, UserID: userIn(ctx).ID,

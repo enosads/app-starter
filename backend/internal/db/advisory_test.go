@@ -52,13 +52,13 @@ func TestOnlyHelperAcquiresFromPool(t *testing.T) {
 		return nil
 	})
 	if err != nil {
-		t.Fatalf("varrendo o fonte: %v", err)
+		t.Fatalf("scanning the source: %v", err)
 	}
 
 	if len(offenders) > 0 {
-		t.Errorf("estes arquivos pegam conexão do pool por fora de db.WithAdvisoryLock: %v\n"+
-			"Um worker que segura uma conexão enquanto pede a segunda trava o processo "+
-			"quando o número de workers alcança o tamanho do pool. Use WithAdvisoryLock.",
+		t.Errorf("these files take a pool connection outside db.WithAdvisoryLock: %v\n"+
+			"A worker that holds one connection while asking for a second locks up the process "+
+			"when the number of workers reaches the pool size. Use WithAdvisoryLock.",
 			offenders)
 	}
 }

@@ -26,7 +26,7 @@ São nove elos, e nenhum teste aponta todos de uma vez:
 6. `Role` no `Models.swift`;
 7. `Role` no `Models.kt`;
 8. a matriz no [`01-requirements.md`](01-requirements.md#matriz-de-permissões);
-9. o caso no caderno, com `needs: ["permission:<nome>"]`.
+9. o caso no notebook, com `needs: ["permission:<nome>"]`.
 
 ## Bandeira de recurso
 
@@ -51,9 +51,9 @@ e não revoga permissão nem desliga a rota.
 - **Teste que lê fonte prova o próprio parser**, com um exemplo embutido. Sem isso, o dia em que o formato mudar
   ele compara vazio com vazio e passa.
 - **Defeito de cliente se pega no cliente.** O smoke fala com o servidor e só vê o que ele devolve.
-- O smoke apaga o que cria, ou deixa num estado que não atrapalhe (a rodada do caderno fica fechada). Rodar duas vezes seguidas tem de dar o mesmo resultado.
+- O smoke apaga o que cria, ou deixa num estado que não atrapalhe (a rodada do notebook fica fechada). Rodar duas vezes seguidas tem de dar o mesmo resultado.
 
-## Caderno de testes
+## Test notebook
 
 - Caso novo entra no YAML da aba, escrito para quem **não é técnico**: o passo diz o que tocar, e o esperado diz
   o que aparece.

@@ -19,7 +19,7 @@ import (
 func TestMigrationPrefixIsUnique(t *testing.T) {
 	entries, err := migrations.FS.ReadDir(".")
 	if err != nil {
-		t.Fatalf("não deu para ler as migrações: %v", err)
+		t.Fatalf("could not read the migrations: %v", err)
 	}
 
 	// Cada número guarda o nome da primeira migração que o reivindicou. Up e
@@ -31,12 +31,12 @@ func TestMigrationPrefixIsUnique(t *testing.T) {
 		name = strings.TrimSuffix(strings.TrimSuffix(name, ".up"), ".down")
 		number, _, ok := strings.Cut(name, "_")
 		if !ok {
-			t.Fatalf("migração fora do padrão `0000_nome.up.sql`: %s", e.Name())
+			t.Fatalf("migration outside the `0000_name.up.sql` pattern: %s", e.Name())
 		}
 		if previous, repeated := owner[number]; repeated {
 			if previous != name {
-				t.Errorf("o número %s foi reivindicado duas vezes: %q e %q — "+
-					"renumere a que ainda não foi para produção", number, previous, name)
+				t.Errorf("number %s was claimed twice: %q and %q — "+
+					"renumber the one that has not reached production yet", number, previous, name)
 				owner[number] = name // o par up/down da segunda não repete o aviso
 			}
 			continue

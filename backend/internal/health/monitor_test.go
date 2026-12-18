@@ -87,33 +87,33 @@ func build(t *testing.T) (*health.Monitor, *spy, *time.Time, *health.PoolStats, 
 // processo percebeu, porque nada estava contando o tempo desde a última volta.
 func TestLateBeatBecomesIncident(t *testing.T) {
 	m, e, clock, _, _ := build(t)
-	m.RegisterWorker(workerKey, "worker de exemplo", 3*time.Minute)
+	m.RegisterWorker(workerKey, "sample worker", 3*time.Minute)
 
 	m.Beat(workerKey, nil)
 	*clock = clock.Add(time.Minute)
 	m.Sweep(context.Background())
-	if in := e.find("worker.mudo.0x5a000044"); in != nil {
-		t.Fatalf("worker que bateu há um minuto não está atrasado, e mesmo assim alarmou: %+v", in)
+	if in := e.find("worker.silent.0x5a000044"); in != nil {
+		t.Fatalf("a worker that beat a minute ago is not late, and it alerted anyway: %+v", in)
 	}
 
 	*clock = clock.Add(5 * time.Minute)
 	m.Sweep(context.Background())
-	in := e.find("worker.mudo.0x5a000044")
+	in := e.find("worker.silent.0x5a000044")
 	if in == nil {
-		t.Fatal("worker sem bater há seis minutos, com tolerância de três, e nenhum incidente")
+		t.Fatal("a worker silent for six minutes, with a three-minute tolerance, and no incident")
 	}
 	if in.Severity != alert.Critical {
-		t.Errorf("worker mudo é grave, veio %v", in.Severity)
+		t.Errorf("a silent worker is critical, got %v", in.Severity)
 	}
-	if !strings.Contains(in.Title, "worker de exemplo") {
-		t.Errorf("o alarme tem de dizer qual worker: %q", in.Title)
+	if !strings.Contains(in.Title, "sample worker") {
+		t.Errorf("the alert has to say which worker: %q", in.Title)
 	}
 
 	// E quando ele volta, o alarme volta atrás.
 	m.Beat(workerKey, nil)
 	m.Sweep(context.Background())
-	if !e.hasResolved("worker.mudo.0x5a000044") {
-		t.Error("o worker voltou a bater e ninguém foi avisado")
+	if !e.hasResolved("worker.silent.0x5a000044") {
+		t.Error("the worker is beating again and nobody was told")
 	}
 }
 
@@ -128,19 +128,19 @@ func TestSaturatedPoolOnlyAlarmsWhenSustained(t *testing.T) {
 	stats.Acquired = 16 // cheio
 	m.Sweep(context.Background())
 	m.Sweep(context.Background())
-	if in := e.find("pool.saturado"); in != nil {
-		t.Fatalf("duas leituras cheias ainda são um pico, e já alarmou: %+v", in)
+	if in := e.find("pool.saturated"); in != nil {
+		t.Fatalf("two full readings are still a spike, and it already alerted: %+v", in)
 	}
 
 	m.Sweep(context.Background())
-	if e.find("pool.saturado") == nil {
-		t.Fatal("três leituras cheias seguidas é o impasse, e não alarmou")
+	if e.find("pool.saturated") == nil {
+		t.Fatal("three full readings in a row is the deadlock, and it did not alert")
 	}
 
 	stats.Acquired = 2
 	m.Sweep(context.Background())
-	if !e.hasResolved("pool.saturado") {
-		t.Error("o pool desafogou e ninguém foi avisado")
+	if !e.hasResolved("pool.saturated") {
+		t.Error("the pool has room again and nobody was told")
 	}
 }
 
@@ -156,8 +156,8 @@ func TestUnsustainedSpikeDoesNotAlarm(t *testing.T) {
 		}
 		m.Sweep(context.Background())
 	}
-	if in := e.find("pool.saturado"); in != nil {
-		t.Errorf("picos alternados não são saturação sustentada: %+v", in)
+	if in := e.find("pool.saturated"); in != nil {
+		t.Errorf("alternating spikes are not sustained saturation: %+v", in)
 	}
 }
 
@@ -167,26 +167,26 @@ func TestDBDownIsCritical(t *testing.T) {
 
 	m.Sweep(context.Background())
 	if e.find("db.fora") != nil {
-		t.Fatal("banco de pé e alarmou")
+		t.Fatal("database up and it alerted")
 	}
 
 	*pingError = errors.New("context deadline exceeded")
 	m.Sweep(context.Background())
 	in := e.find("db.fora")
 	if in == nil {
-		t.Fatal("ping falhou e nenhum incidente saiu")
+		t.Fatal("ping failed and no incident went out")
 	}
 	if in.Severity != alert.Critical {
-		t.Errorf("banco fora é grave, veio %v", in.Severity)
+		t.Errorf("database down is critical, got %v", in.Severity)
 	}
-	if r := m.Snapshot(); r.Ready() || r.Status != "fora" {
-		t.Errorf("com o banco fora o retrato é 'fora' e não está pronto, veio %+v", r)
+	if r := m.Snapshot(); r.Ready() || r.Status != "down" {
+		t.Errorf("with the database down the snapshot is 'down' and not ready, got %+v", r)
 	}
 
 	*pingError = nil
 	m.Sweep(context.Background())
 	if !e.hasResolved("db.fora") {
-		t.Error("o banco voltou e ninguém foi avisado")
+		t.Error("the database is back and nobody was told")
 	}
 }
 
@@ -199,17 +199,17 @@ func TestLogErrorBecomesIncident(t *testing.T) {
 	m, e, _, _, _ := build(t)
 	log := slog.New(health.NewEscalator(slog.NewTextHandler(io.Discard, nil), m))
 
-	log.Info("isto é rotina")
-	log.Warn("isto é chato, não é incidente")
+	log.Info("this is routine")
+	log.Warn("this is annoying, not an incident")
 	m.Sweep(context.Background())
 	if e.count() != 0 {
-		t.Fatalf("info e warn não são incidentes, e saíram %d", e.count())
+		t.Fatalf("info and warn are not incidents, and %d went out", e.count())
 	}
 
-	log.Error("panic na requisição", "path", "/v1/events")
+	log.Error("panic in the request", "path", "/v1/events")
 	m.Sweep(context.Background())
-	if e.find("log.erro.panic na requisição") == nil {
-		t.Fatal("um log.Error não virou incidente — a rede larga não está no ar")
+	if e.find("log.error.panic in the request") == nil {
+		t.Fatal("a log.Error did not become an incident — the safety net is not up")
 	}
 }
 
@@ -220,10 +220,10 @@ func TestDerivedLoggerDoesNotEscapeTheNet(t *testing.T) {
 	m, e, _, _, _ := build(t)
 	base := slog.New(health.NewEscalator(slog.NewTextHandler(io.Discard, nil), m))
 
-	base.With("worker", "lembrete").WithGroup("g").Error("passada falhou")
+	base.With("worker", "reminder").WithGroup("g").Error("pass failed")
 	m.Sweep(context.Background())
-	if e.find("log.erro.passada falhou") == nil {
-		t.Error("logger derivado com With/WithGroup escapou da escalação")
+	if e.find("log.error.pass failed") == nil {
+		t.Error("a logger derived with With/WithGroup escaped the escalation")
 	}
 }
 
@@ -234,14 +234,14 @@ func TestRepeatedErrorsAreAggregated(t *testing.T) {
 	log := slog.New(health.NewEscalator(slog.NewTextHandler(io.Discard, nil), m))
 
 	for i := 0; i < 20; i++ {
-		log.Error("consulta falhou")
+		log.Error("query failed")
 	}
 	m.Sweep(context.Background())
 	if e.count() != 1 {
-		t.Fatalf("vinte erros iguais na mesma passada deviam sair como 1 incidente, saíram %d", e.count())
+		t.Fatalf("twenty identical errors in one pass should go out as 1 incident, got %d", e.count())
 	}
-	if in := e.find("log.erro.consulta falhou"); in == nil || !strings.Contains(in.Body, "20 vezes") {
-		t.Errorf("a contagem tem de aparecer no corpo: %+v", in)
+	if in := e.find("log.error.query failed"); in == nil || !strings.Contains(in.Body, "20 times") {
+		t.Errorf("the count has to appear in the body: %+v", in)
 	}
 }
 
@@ -259,7 +259,7 @@ func TestOnly5xxAlarms(t *testing.T) {
 	}
 	m.Sweep(context.Background())
 	if in := e.find("http.5xx"); in != nil {
-		t.Fatalf("duzentas respostas de cliente não são incidente: %+v", in)
+		t.Fatalf("two hundred client responses are not an incident: %+v", in)
 	}
 
 	for i := 0; i < 5; i++ {
@@ -267,7 +267,7 @@ func TestOnly5xxAlarms(t *testing.T) {
 	}
 	m.Sweep(context.Background())
 	if e.find("http.5xx") == nil {
-		t.Error("cinco 5xx na janela e nenhum incidente")
+		t.Error("five 5xx in the window and no incident")
 	}
 }
 
@@ -280,7 +280,7 @@ func TestWindowOf5xxForgets(t *testing.T) {
 		m.Sweep(context.Background())
 	}
 	if in := e.find("http.5xx"); in != nil {
-		t.Errorf("erros espalhados por dez minutos não são surto: %+v", in)
+		t.Errorf("errors spread over ten minutes are not a burst: %+v", in)
 	}
 }
 
@@ -288,20 +288,20 @@ func TestWindowOf5xxForgets(t *testing.T) {
 // bateu ainda, e isso não é incidente.
 func TestWorkerIsNotBornLate(t *testing.T) {
 	m, e, clock, _, _ := build(t)
-	m.RegisterWorker(0x5A00_0015, "limpeza de sessões", 7*time.Hour)
+	m.RegisterWorker(0x5A00_0015, "session cleanup", 7*time.Hour)
 
 	*clock = clock.Add(time.Minute)
 	m.Sweep(context.Background())
 	if e.count() != 0 {
-		t.Fatalf("worker recém-nascido alarmou: %d incidentes", e.count())
+		t.Fatalf("a newborn worker alerted: %d incidents", e.count())
 	}
 
 	r := m.Snapshot()
 	if len(r.Workers) != 1 || r.Workers[0].Late {
-		t.Errorf("o retrato marcou atrasado quem acabou de nascer: %+v", r.Workers)
+		t.Errorf("the snapshot marked a newborn worker as late: %+v", r.Workers)
 	}
 	if !r.Ready() {
-		t.Errorf("processo saudável tem de estar pronto: %+v", r)
+		t.Errorf("a healthy process has to be ready: %+v", r)
 	}
 }
 
@@ -309,23 +309,23 @@ func TestWorkerIsNotBornLate(t *testing.T) {
 // trabalho é a meia-falha que passa meses sem ninguém notar.
 func TestSilentWorkerLeavesProcessDegraded(t *testing.T) {
 	m, _, clock, _, _ := build(t)
-	m.RegisterWorker(workerKey, "worker de exemplo", time.Minute)
+	m.RegisterWorker(workerKey, "sample worker", time.Minute)
 
 	*clock = clock.Add(10 * time.Minute)
 	m.Sweep(context.Background())
 
 	r := m.Snapshot()
-	if r.Status != "degradado" {
-		t.Errorf("worker mudo devia deixar o retrato degradado, veio %q", r.Status)
+	if r.Status != "degraded" {
+		t.Errorf("a silent worker should leave the snapshot degraded, got %q", r.Status)
 	}
 	if r.Ready() {
-		t.Error("degradado não é pronto: push não sai e lembrete não chega")
+		t.Error("degraded is not ready: pushes do not go out and reminders do not arrive")
 	}
 }
 
 // O boot é a única mensagem que o vigia manda sem haver problema nenhum — e por
 // isso é a única que não pode deixar rastro. Um `/readyz` que lista
-// "processo.boot" em aberto desde domingo ensina a ignorar a lista inteira.
+// "process.boot" em aberto desde domingo ensina a ignorar a lista inteira.
 func TestBootDoesNotStayOpen(t *testing.T) {
 	m, e, _, _, _ := build(t)
 
@@ -338,14 +338,14 @@ func TestBootDoesNotStayOpen(t *testing.T) {
 		time.Sleep(5 * time.Millisecond)
 	}
 	if e.count() == 0 {
-		t.Fatal("o boot não chegou ao canal")
+		t.Fatal("the boot notice did not reach the channel")
 	}
 
 	if got := m.Snapshot().Incidents; len(got) != 0 {
-		t.Errorf("o boot ficou em aberto no readyz: %v", got)
+		t.Errorf("the boot notice stayed open in readyz: %v", got)
 	}
 	if !m.Snapshot().Ready() {
-		t.Error("o boot deixou o processo não-pronto")
+		t.Error("the boot notice left the process not ready")
 	}
 }
 
@@ -360,14 +360,14 @@ func TestSnapshotPublishesVersionAsVersion(t *testing.T) {
 
 	raw, err := json.Marshal(m.Snapshot())
 	if err != nil {
-		t.Fatalf("serializando o retrato: %v", err)
+		t.Fatalf("serializing the snapshot: %v", err)
 	}
 	var lido map[string]any
 	if err := json.Unmarshal(raw, &lido); err != nil {
-		t.Fatalf("relendo o retrato: %v", err)
+		t.Fatalf("reading the snapshot back: %v", err)
 	}
 	if lido["version"] != "abc123" {
-		t.Fatalf("o retrato não publicou `version`: %s", raw)
+		t.Fatalf("the snapshot did not publish `version`: %s", raw)
 	}
 }
 
@@ -381,14 +381,14 @@ func TestSnapshotPublishesMachine(t *testing.T) {
 
 	raw, err := json.Marshal(m.Snapshot())
 	if err != nil {
-		t.Fatalf("serializando o retrato: %v", err)
+		t.Fatalf("serializing the snapshot: %v", err)
 	}
 	var lido map[string]any
 	if err := json.Unmarshal(raw, &lido); err != nil {
-		t.Fatalf("relendo o retrato: %v", err)
+		t.Fatalf("reading the snapshot back: %v", err)
 	}
 	if lido["machine"] != "d8d4ed1a03e378" {
-		t.Fatalf("o retrato não publicou `machine`: %s", raw)
+		t.Fatalf("the snapshot did not publish `machine`: %s", raw)
 	}
 }
 
@@ -420,7 +420,7 @@ func TestNoIncidentGoesOutWithoutBody(t *testing.T) {
 	m.Sweep(ctx)
 
 	// O worker: emudece e volta a bater.
-	m.RegisterWorker(workerKey, "worker de exemplo", 3*time.Minute)
+	m.RegisterWorker(workerKey, "sample worker", 3*time.Minute)
 	m.Beat(workerKey, nil)
 	*clock = clock.Add(10 * time.Minute)
 	m.Sweep(ctx)
@@ -436,33 +436,33 @@ func TestNoIncidentGoesOutWithoutBody(t *testing.T) {
 	m.Sweep(ctx)
 
 	// O schema: diverge e volta a bater.
-	schemaProbeError := errors.New("0045: o banco aplicou uma, e este binário traz outra")
+	schemaProbeError := errors.New("0045: the database applied one, and this binary ships another")
 	m.Schema = func(context.Context) (uint, error) { return 45, schemaProbeError }
 	m.Sweep(ctx)
 	schemaProbeError = nil
 	m.Sweep(ctx)
 	if !e.hasResolved("db.schema") {
-		t.Fatal("o caminho do schema não foi exercitado até a volta")
+		t.Fatal("the schema path was not exercised through to recovery")
 	}
 
 	// Um erro no log, que é a rede larga.
 	slog.New(health.NewEscalator(slog.NewTextHandler(io.Discard, nil), m)).
-		Error("uma passada qualquer falhou")
+		Error("some pass failed")
 	m.Sweep(ctx)
 
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	if len(e.received) < 10 {
-		t.Fatalf("o teste tem de exercitar alarme e volta dos cinco caminhos, e saíram %d incidentes",
+		t.Fatalf("the test has to exercise alert and recovery of all five paths, and %d incidents went out",
 			len(e.received))
 	}
 	for _, in := range e.received {
 		if strings.TrimSpace(in.Body) == "" {
-			t.Errorf("incidente sem corpo — o Pushover recusa com 400: key=%q title=%q resolved=%v",
+			t.Errorf("incident with no body — Pushover rejects that with 400: key=%q title=%q resolved=%v",
 				in.Key, in.Title, in.Resolved)
 		}
 		if strings.TrimSpace(in.Title) == "" {
-			t.Errorf("incidente sem título: key=%q", in.Key)
+			t.Errorf("incident with no title: key=%q", in.Key)
 		}
 	}
 }
@@ -476,28 +476,28 @@ const window5xxWithSlack = 20 * time.Minute
 // deste binário, e é o 503 aqui que faz o gate do deploy reverter sozinho.
 func TestDivergentSchemaPutsReadyzAt503(t *testing.T) {
 	m, e, _, _, _ := build(t)
-	schemaProbeError := errors.New("0045: o banco aplicou 0045_add_chat, e este binário traz 0045_add_store")
+	schemaProbeError := errors.New("0045: the database applied 0045_add_chat, and this binary ships 0045_add_store")
 	m.Schema = func(context.Context) (uint, error) { return 46, schemaProbeError }
 
 	m.Sweep(context.Background())
 	r := m.Snapshot()
 	if r.Ready() || r.SchemaOK {
-		t.Fatalf("schema divergente e o retrato ficou pronto: %+v", r)
+		t.Fatalf("schema mismatch and the snapshot stayed ready: %+v", r)
 	}
 	if r.SchemaVersion != 46 || r.SchemaError != schemaProbeError.Error() {
-		t.Fatalf("o retrato não disse qual schema nem por quê: %+v", r)
+		t.Fatalf("the snapshot did not say which schema or why: %+v", r)
 	}
 	if in := e.find("db.schema"); in == nil {
-		t.Fatal("schema divergente e nenhum alarme")
+		t.Fatal("schema mismatch and no alert")
 	}
 
 	m.Schema = func(context.Context) (uint, error) { return 47, nil }
 	m.Sweep(context.Background())
 	if r := m.Snapshot(); !r.Ready() || !r.SchemaOK {
-		t.Fatalf("schema voltou a bater e o retrato continuou não-pronto: %+v", r)
+		t.Fatalf("the schema matches again and the snapshot stayed not ready: %+v", r)
 	}
 	if !e.hasResolved("db.schema") {
-		t.Error("o schema voltou e ninguém avisou que resolveu")
+		t.Error("the schema is back and nobody said it was resolved")
 	}
 }
 
@@ -507,7 +507,7 @@ func TestUncheckedSchemaIsNotGreen(t *testing.T) {
 	m, _, _, _, _ := build(t)
 	m.Schema = func(context.Context) (uint, error) { return 47, nil }
 	if r := m.Snapshot(); r.Ready() || r.SchemaOK || r.SchemaError == "" {
-		t.Fatalf("schema nunca conferido e o retrato já está pronto: %+v", r)
+		t.Fatalf("schema never checked and the snapshot is already ready: %+v", r)
 	}
 }
 
@@ -516,14 +516,14 @@ func TestUncheckedSchemaIsNotGreen(t *testing.T) {
 func TestSchemaDoesNotAlarmWithDBDown(t *testing.T) {
 	m, e, _, _, pingError := build(t)
 	called := false
-	m.Schema = func(context.Context) (uint, error) { called = true; return 0, errors.New("sem conexão") }
+	m.Schema = func(context.Context) (uint, error) { called = true; return 0, errors.New("no connection") }
 	*pingError = errors.New("connection refused")
 
 	m.Sweep(context.Background())
 	if called {
-		t.Error("o vigia conferiu o schema com o banco fora")
+		t.Error("the monitor checked the schema with the database down")
 	}
 	if e.find("db.schema") != nil {
-		t.Error("o banco caiu e o alarme de schema disparou junto")
+		t.Error("the database went down and the schema alert fired along with it")
 	}
 }

@@ -54,7 +54,7 @@ jobs:
               - '.github/workflows/deploy.yml'
       # Disparo manual publica sempre. Daqui em diante, todo passo pergunta isto;
       # sem backend mudado o job termina verde sem ter publicado nada.
-      - name: Publicar?
+      - name: Publish?
         id: go
         env:
           MANUAL: ${{ github.event_name == 'workflow_dispatch' }}
@@ -64,7 +64,7 @@ jobs:
             echo "deploy=true" >> "$GITHUB_OUTPUT"
           else
             echo "deploy=false" >> "$GITHUB_OUTPUT"
-            echo "nada de backend neste merge: sem deploy"
+            echo "no backend change in this merge: no deploy"
           fi
       # Fixada por SHA, e não em `@master`: quem controla aquele repositório
       # poderia trocar o que roda no nosso deploy sem a gente saber. Quem propõe a
@@ -76,16 +76,16 @@ jobs:
 
       # Guardado **antes** de subir o novo: depois do deploy quebrado, saber
       # para onde voltar é a diferença entre um minuto fora do ar e uma noite.
-      - name: Guardar a release atual
+      - name: Save the current release
         if: steps.go.outputs.deploy == 'true'
-        id: atual
+        id: current
         env:
           FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
         run: |
           ref=$(flyctl releases --image --json -a "$FLY_APP" \
             | jq -r '[.[] | select(.Status == "complete")][0].ImageRef // ""')
-          echo "imagem=$ref" >> "$GITHUB_OUTPUT"
-          echo "release atual: ${ref:-nenhuma}"
+          echo "image=$ref" >> "$GITHUB_OUTPUT"
+          echo "current release: ${ref:-none}"
 
       # VERSION vira o `main.version`, que o `/readyz` publica como `version`.
       # É o que o gate abaixo compara.
@@ -106,7 +106,7 @@ jobs:
       # `fly-force-instance-id`, conferindo no `.machine` do corpo que foi ela
       # quem respondeu. A lógica mora no script para poder ser provada fora
       # daqui — `scripts/deploy-gate-test.sh`, que roda no `test-backend`.
-      - name: O /readyz de cada máquina confirma que este build subiu
+      - name: Every machine's /readyz confirms this build is live
         if: steps.go.outputs.deploy == 'true'
         id: gate
         env:
@@ -116,10 +116,10 @@ jobs:
       # Voltar sozinho. Não existe `flyctl releases rollback`; o que existe é
       # subir de novo a imagem anterior, que é o que esta linha faz.
       - name: Rollback
-        if: failure() && steps.gate.outcome == 'failure' && steps.atual.outputs.imagem != ''
+        if: failure() && steps.gate.outcome == 'failure' && steps.current.outputs.image != ''
         working-directory: backend
         env:
           FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
         run: |
-          echo "::warning::voltando para ${{ steps.atual.outputs.imagem }}"
-          flyctl deploy --image "${{ steps.atual.outputs.imagem }}" -a "$FLY_APP" --yes
+          echo "::warning::rolling back to ${{ steps.current.outputs.image }}"
+          flyctl deploy --image "${{ steps.current.outputs.image }}" -a "$FLY_APP" --yes

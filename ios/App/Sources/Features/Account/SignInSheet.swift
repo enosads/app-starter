@@ -18,18 +18,18 @@ struct SignInSheet: View {
 
     private var title: String {
         switch mode {
-        case .signIn: "Entrar"
-        case .signUp: "Criar conta"
-        case .askCode, .useCode: "Recuperar senha"
+        case .signIn: "Sign in"
+        case .signUp: "Create account"
+        case .askCode, .useCode: "Recover password"
         }
     }
 
     private var action: String {
         switch mode {
-        case .signIn: "Entrar"
-        case .signUp: "Criar conta"
-        case .askCode: "Enviar código"
-        case .useCode: "Trocar senha e entrar"
+        case .signIn: "Sign in"
+        case .signUp: "Create account"
+        case .askCode: "Send code"
+        case .useCode: "Change password and sign in"
         }
     }
 
@@ -37,11 +37,11 @@ struct SignInSheet: View {
         NavigationStack {
             Form {
                 if expired {
-                    Text("Sua sessão expirou. Entre de novo para continuar.")
+                    Text("Your session expired. Sign in again to continue.")
                 }
                 Section {
                     if mode == .signUp {
-                        TextField("Nome", text: $name).textContentType(.name)
+                        TextField("Name", text: $name).textContentType(.name)
                     }
                     TextField("E-mail", text: $email)
                         .textContentType(.emailAddress)
@@ -49,12 +49,12 @@ struct SignInSheet: View {
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
                     if mode == .useCode {
-                        TextField("Código de 6 dígitos", text: $code)
+                        TextField("6-digit code", text: $code)
                             .textContentType(.oneTimeCode)
                             .keyboardType(.numberPad)
                     }
                     if mode != .askCode {
-                        SecureField(mode == .useCode ? "Senha nova" : "Senha", text: $password)
+                        SecureField(mode == .useCode ? "New password" : "Password", text: $password)
                             .textContentType(mode == .signIn ? .password : .newPassword)
                     }
                     if let error { Text(error).foregroundStyle(.red) }
@@ -63,10 +63,10 @@ struct SignInSheet: View {
                     Button(action) { Task { await submit() } }.disabled(sending)
                     switch mode {
                     case .signIn:
-                        Button("Criar conta") { change(to: .signUp) }
-                        Button("Esqueci a senha") { change(to: .askCode) }
+                        Button("Create account") { change(to: .signUp) }
+                        Button("I forgot my password") { change(to: .askCode) }
                     case .signUp, .askCode, .useCode:
-                        Button("Já tenho conta") { change(to: .signIn) }
+                        Button("I already have an account") { change(to: .signIn) }
                     }
                 }
             }
@@ -74,7 +74,7 @@ struct SignInSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Fechar") { dismiss() }
+                    Button("Close") { dismiss() }
                 }
             }
         }

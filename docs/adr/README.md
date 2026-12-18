@@ -7,7 +7,7 @@ Uma ADR por decisão que tem **alternativa descartada e custo para voltar atrás
 |---:|---|
 | 01 | [PR e CI/CD](01-pr-and-cicd.md) |
 | 02 | [Observabilidade](02-observability.md) |
-| 03 | [O caderno de testes](03-test-notebook.md) |
+| 03 | [O test notebook](03-test-notebook.md) |
 | 04 | [Permissões](04-roles.md) |
 | 05 | [A sessão expirada](05-expired-session.md) |
 | 06 | [Homologação](06-homolog.md) |

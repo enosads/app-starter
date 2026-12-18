@@ -1,5 +1,5 @@
 feature: notes
-title: Avisos
+title: Notes
 order: 2
 paths:
   - "ios/App/Sources/Features/Notes/**"
@@ -8,45 +8,45 @@ paths:
   - "backend/internal/db/queries/notes.sql"
 cases:
   - id: notes.read-without-account
-    title: Ler os avisos sem conta
+    title: Read the notes without an account
     platforms: [ios, android]
     audience: everyone
     requirements: [RF-06]
     steps:
-      - Saia da conta, ou instale o app de novo.
-      - Abra a aba Avisos.
+      - Sign out, or reinstall the app.
+      - Open the Notes tab.
     expected: >-
-      A lista aparece sem pedir login, do aviso mais novo para o mais velho. Não há botão de publicar.
+      The list appears without asking for sign-in, newest note first. There is no publish button.
 
   - id: notes.publish
-    title: Publicar um aviso
+    title: Publish a note
     platforms: [ios, android]
     audience: everyone
     needs: ["permission:publish"]
     requirements: [RF-07]
     steps:
-      - Na aba Avisos, toque no botão de mais.
-      - Escreva um título e um texto e toque em Publicar.
+      - In the Notes tab, tap the plus button.
+      - Write a title and a text and tap Publish.
     expected: >-
-      A folha fecha e o aviso novo aparece no topo da lista, com o título e o texto que você escreveu.
+      The sheet closes and the new note appears at the top of the list, with the title and text you wrote.
 
   - id: notes.delete
-    title: Apagar um aviso
+    title: Delete a note
     platforms: [ios, android]
     audience: everyone
     needs: ["permission:publish"]
     requirements: [RF-07]
     steps:
-      - Toque no botão de apagar de um aviso e confirme.
-    expected: O aviso some da lista, e continua fora dela depois de atualizar.
+      - Tap the delete button of a note and confirm.
+    expected: The note leaves the list, and stays out of it after a refresh.
 
   - id: notes.offline
-    title: A última lista aparece sem internet
+    title: The last list appears without internet
     platforms: [ios, android]
     audience: everyone
     requirements: [RF-08]
     steps:
-      - Com internet, abra a aba Avisos e espere a lista.
-      - Ligue o modo avião, feche o app e abra de novo.
+      - With internet, open the Notes tab and wait for the list.
+      - Turn on airplane mode, close the app and open it again.
     expected: >-
-      A mesma lista aparece, com uma faixa avisando que o conteúdo é o último salvo.
+      The same list appears, with a banner saying the content is the last saved one.

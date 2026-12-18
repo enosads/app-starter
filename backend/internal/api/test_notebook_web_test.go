@@ -11,32 +11,32 @@ import (
 	"github.com/google/uuid"
 )
 
-// O cookie do caderno é a sessão inteira do site: quem forja um vira testador.
+// O cookie do notebook é a sessão inteira do site: quem forja um vira testador.
 func TestNotebookCookieRejectsForgery(t *testing.T) {
-	s := &Server{sessionSecret: []byte("segredo-de-teste")}
+	s := &Server{sessionSecret: []byte("test-secret")}
 	id := uuid.New()
 	now := time.Date(2026, 12, 10, 12, 0, 0, 0, time.UTC)
 	v := s.notebookCookieValue(id, now.Add(time.Hour))
 
 	if got, ok := s.notebookCookieUser(v, now); !ok || got != id {
-		t.Fatalf("cookie bom não voltou: %v %v", got, ok)
+		t.Fatalf("a good cookie did not come back: %v %v", got, ok)
 	}
 	if _, ok := s.notebookCookieUser(v, now.Add(2*time.Hour)); ok {
-		t.Error("cookie vencido passou")
+		t.Error("an expired cookie was accepted")
 	}
-	other := &Server{sessionSecret: []byte("outro-segredo")}
+	other := &Server{sessionSecret: []byte("another-secret")}
 	if _, ok := other.notebookCookieUser(v, now); ok {
-		t.Error("cookie de outra chave passou")
+		t.Error("a cookie signed with another key was accepted")
 	}
 	payload, sig, _ := strings.Cut(v, ".")
 	forged := s.notebookCookieValue(uuid.New(), now.Add(time.Hour))
 	forgedPayload, _, _ := strings.Cut(forged, ".")
 	if _, ok := s.notebookCookieUser(forgedPayload+"."+sig, now); ok {
-		t.Error("trocar o usuário mantendo a assinatura passou")
+		t.Error("changing the user while keeping the signature was accepted")
 	}
 	for _, bad := range []string{"", ".", payload, "x." + sig, payload + ".x"} {
 		if _, ok := s.notebookCookieUser(bad, now); ok {
-			t.Errorf("valor %q passou", bad)
+			t.Errorf("value %q was accepted", bad)
 		}
 	}
 }
@@ -44,12 +44,12 @@ func TestNotebookCookieRejectsForgery(t *testing.T) {
 // A página não carrega script: a CSP é a das páginas públicas, sem script-src.
 func TestNotebookTemplatesHaveNoScript(t *testing.T) {
 	if strings.Contains(strings.ToLower(notebookTemplate), "<script") {
-		t.Fatal("o caderno ganhou <script>; a CSP das páginas públicas não o deixaria rodar")
+		t.Fatal("the notebook gained a <script>; the CSP of the public pages would not let it run")
 	}
 }
 
 // O destaque "sem permissão" compara o `needs` do caso com o papel de quem
-// testa. Administrar é superset e nunca recebe destaque; exigência que não é
+// testa. Admin é superset e nunca recebe destaque; exigência que não é
 // permissão (aparelho, segunda conta) não entra.
 func TestMissingPermissions(t *testing.T) {
 	needs := []string{"permission:publish", "second-account", "permission:tests"}
@@ -58,15 +58,15 @@ func TestMissingPermissions(t *testing.T) {
 		roles []sqlc.Role
 		want  []string
 	}{
-		{"sem nenhuma", nil, []string{"Publicar", "Testes"}},
-		{"com uma", []sqlc.Role{sqlc.RolePublish}, []string{"Testes"}},
-		{"com as duas", []sqlc.Role{sqlc.RolePublish, sqlc.RoleTests}, nil},
-		{"administra", []sqlc.Role{sqlc.RoleAdmin}, nil},
+		{"with none", nil, []string{"Publish", "Tests"}},
+		{"with one", []sqlc.Role{sqlc.RolePublish}, []string{"Tests"}},
+		{"with both", []sqlc.Role{sqlc.RolePublish, sqlc.RoleTests}, nil},
+		{"is admin", []sqlc.Role{sqlc.RoleAdmin}, nil},
 	}
 	for _, c := range cases {
 		got := missingPermissions(authz.Actor{Roles: c.roles}, needs)
 		if !slices.Equal(got, c.want) {
-			t.Errorf("%s: %v, queria %v", c.name, got, c.want)
+			t.Errorf("%s: %v, want %v", c.name, got, c.want)
 		}
 	}
 }

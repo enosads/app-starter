@@ -78,7 +78,7 @@ func message(in Incident) string {
 	if t := strings.TrimSpace(in.Title); t != "" {
 		return t
 	}
-	return "(sem detalhe)"
+	return "(no details)"
 }
 
 func (n PushoverNotifier) Notify(ctx context.Context, in Incident) error {
@@ -95,13 +95,13 @@ func (n PushoverNotifier) Notify(ctx context.Context, in Incident) error {
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost,
 		pushoverEndpoint, strings.NewReader(form.Encode()))
 	if err != nil {
-		return fmt.Errorf("criando request do pushover: %w", err)
+		return fmt.Errorf("building the pushover request: %w", err)
 	}
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 
 	resp, err := n.HTTP.Do(req)
 	if err != nil {
-		return fmt.Errorf("enviando ao pushover: %w", err)
+		return fmt.Errorf("sending to pushover: %w", err)
 	}
 	defer func() { _ = resp.Body.Close() }()
 
@@ -114,9 +114,9 @@ func (n PushoverNotifier) Notify(ctx context.Context, in Incident) error {
 	// não chega vira investigação.
 	body, _ := io.ReadAll(io.LimitReader(resp.Body, 2048))
 	if resp.StatusCode == http.StatusTooManyRequests {
-		return fmt.Errorf("pushover recusou por cota (429): %s", reasons(body))
+		return fmt.Errorf("pushover rejected it for quota (429): %s", reasons(body))
 	}
-	return fmt.Errorf("pushover respondeu %d: %s", resp.StatusCode, reasons(body))
+	return fmt.Errorf("pushover returned %d: %s", resp.StatusCode, reasons(body))
 }
 
 // motivos extrai a lista de erros da resposta, e devolve o corpo cru quando ela

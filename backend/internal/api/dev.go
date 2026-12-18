@@ -27,7 +27,7 @@ type devPromoteInput struct {
 func (s *Server) devPromote(ctx context.Context, in *devPromoteInput) (*struct{}, error) {
 	role, ok := parseRole(in.Body.Role)
 	if !ok {
-		return nil, validationError("permissão inválida")
+		return nil, validationError("invalid permission")
 	}
 	if err := s.q.GrantUserRole(ctx, sqlc.GrantUserRoleParams{UserID: userIn(ctx).ID, Role: role}); err != nil {
 		return nil, businessError(s.log, err)
@@ -72,13 +72,13 @@ func (s *Server) devMediaUpload(store *media.DevStorage) http.HandlerFunc {
 		if err := store.VerifyUpload(key, q.Get("exp"), q.Get("sig")); err != nil {
 			// Mesma resposta que o R2 daria a uma assinatura ruim.
 			writeError(w, http.StatusForbidden, "invalid_signature",
-				"assinatura de upload inválida ou expirada")
+				"invalid or expired upload signature")
 			return
 		}
 		contentType := r.Header.Get("Content-Type")
 		if _, ok := media.ExtensionFor(contentType); !ok {
 			writeError(w, http.StatusBadRequest, "invalid_content_type",
-				"formato não aceito")
+				"format not accepted")
 			return
 		}
 		// O limite é por tipo: com MaxImageBytes cravado aqui, todo vídeo seria
@@ -100,13 +100,13 @@ func (s *Server) devMediaDownload(store *media.DevStorage) http.HandlerFunc {
 			if errors.Is(err, media.ErrKeyInvalid) {
 				status, code = http.StatusBadRequest, "invalid_id"
 			}
-			writeError(w, status, code, "mídia não encontrada")
+			writeError(w, status, code, "media not found")
 			return
 		}
 		defer func() { _ = f.Close() }()
 		w.Header().Set("Content-Type", contentType)
 		if _, err := io.Copy(w, f); err != nil {
-			s.log.Error("falha servindo mídia de dev", "err", err, "key", key)
+			s.log.Error("failed to serve dev media", "err", err, "key", key)
 		}
 	}
 }

@@ -29,7 +29,7 @@ que a tarefa pede:
 
 **ADRs** (`docs/adr/`, leia quando a decisão for o assunto): `01-pr-and-cicd` (fluxo de PR, o que o CI
 verifica, o gate do deploy) · `02-observability` (liveness e readiness, o alarme, a sonda de fora) ·
-`03-test-notebook` (o caderno de testes) · `04-roles` (permissões) · `05-expired-session` (a sessão morre num
+`03-test-notebook` (o test notebook) · `04-roles` (permissões) · `05-expired-session` (a sessão morre num
 lugar só) · `06-homolog` (o ensaio roda `ENV=prod`) · `07-read-cache` (a última tela sem internet) ·
 `08-ui` (tela ou folha; vale para toda tela nova).
 
@@ -37,8 +37,8 @@ lugar só) · `06-homolog` (o ensaio roda `ENV=prod`) · `07-read-cache` (a últ
 
 - **`backend/internal/api/`**: handlers HTTP. `router.go` é o mapa de rotas.
 - **`backend/internal/`**: `auth`, `authz` (permissões), `db/queries` (SQL) e `db/sqlc` (gerado, **não
-  editar**), `health` (o vigia), `testfix` (a fila do caderno), `media`, `mail`, `alert`.
-- **`backend/testnotebook/`**: os casos do caderno (`cases/`) e o que cada PR pede para retestar (`touched/`).
+  editar**), `health` (o vigia), `testfix` (a fila do notebook), `media`, `mail`, `alert`.
+- **`backend/testnotebook/`**: os casos do notebook (`cases/`) e o que cada PR pede para retestar (`touched/`).
 - **`backend/migrations/`**: SQL numerado. Migração nova nunca reescreve uma existente.
 - **`ios/App/Sources/`**: `Core/` (`APIClient`, `AuthSession`, `ReadCache`, `Flags`) e `Features/<Domínio>/`.
 - **`android/app/src/main/java/com/example/starter/`**: `data/` e `ui/`.
@@ -61,7 +61,7 @@ Os dois apps espelham os mesmos domínios: mexeu no contrato do backend, verifiq
 - **`/healthz` é liveness e não toca o banco; `/readyz` é quem prova o banco** (ADR 02).
 - **Mudou query, rode `make sqlc-gen` e `make sqlc-prepare`.** O sqlc não deduz tipo de parâmetro; o Postgres
   sim, e só em execução.
-- **No smoke, sob `set -u`, cheque o status antes de extrair campo** do JSON, com a função `campo()`.
+- **No smoke, sob `set -u`, cheque o status antes de extrair campo** do JSON, com a função `field()`.
 - **Nunca desfaça sabotagem com `git checkout`**: ele leva junto o que ainda não foi commitado.
 
 ## CI e entrega (ADR 01)
@@ -76,11 +76,11 @@ Os dois apps espelham os mesmos domínios: mexeu no contrato do backend, verifiq
 
 ## Convenções
 
-- **Identificador em inglês, prosa em português.** Nome de variável, função, tipo, teste e **de arquivo** em
-  inglês; comentário, texto de tela, commit e `docs/` em português. O `make lang-check` cobra.
+- **Código todo em inglês; só comentário, commit e `docs/` em português.** Vale para nome (variável, função,
+  tipo, teste, **arquivo**) e para texto: valor, tela, erro da API, log, caso do notebook. O `make lang-check` cobra.
 - Prefixos de commit: `feat:` / `fix:` / `test:` / `docs:` / `ci:`.
 - Trabalho em **fatias verticais** (backend + iOS + Android juntos), cada uma com roteiro em `docs/slices/`.
-- **Mudança visível acrescenta ou ajusta caso no caderno** e declara o que retestar em
+- **Mudança visível acrescenta ou ajusta caso no notebook** e declara o que retestar em
   `backend/testnotebook/touched/`.
 - **Teste novo é sabotado uma vez**: quebre o código e confira que ele cai.
 - O que ficou pendente vira arquivo em `docs/pending/`, com o como retomar.

@@ -74,21 +74,30 @@ struct CacheNotice: Equatable {
     let savedAt: Date
 
     func text(now: Date = Date(), calendar: Calendar = .current) -> String {
-        let prefix = offline ? "Sem conexão" : "Não foi possível atualizar"
-        return "\(prefix) — mostrando o que você viu \(Self.relativeTime(savedAt, now: now, calendar: calendar))"
+        let prefix = offline ? "No connection" : "Could not refresh"
+        return "\(prefix) — showing what you saw \(Self.relativeTime(savedAt, now: now, calendar: calendar))"
     }
 
-    /// `hoje às 19h`, `ontem às 19h`, `em 20/09 às 19h`.
+    /// `today at 19:00`, `yesterday at 19:00`, `on Sep 20 at 19:00`.
     static func relativeTime(_ instant: Date, now: Date, calendar: Calendar) -> String {
-        let parts = calendar.dateComponents([.day, .month, .hour], from: instant)
         let yesterday = calendar.date(byAdding: .day, value: -1, to: now)
         let day = if calendar.isDate(instant, inSameDayAs: now) {
-            "hoje"
+            "today"
         } else if let yesterday, calendar.isDate(instant, inSameDayAs: yesterday) {
-            "ontem"
+            "yesterday"
         } else {
-            String(format: "em %02d/%02d", parts.day ?? 0, parts.month ?? 0)
+            "on \(monthAndDay(instant, calendar: calendar))"
         }
-        return "\(day) às \(parts.hour ?? 0)h"
+        return String(format: "%@ at %02d:00", day, calendar.component(.hour, from: instant))
+    }
+
+    /// Em inglês fixo, como o resto da frase: no idioma do aparelho ela sairia misturada.
+    private static func monthAndDay(_ instant: Date, calendar: Calendar) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.calendar = calendar
+        formatter.timeZone = calendar.timeZone
+        formatter.dateFormat = "MMM d"
+        return formatter.string(from: instant)
     }
 }

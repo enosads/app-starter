@@ -53,10 +53,10 @@ class MainActivity : ComponentActivity() {
 }
 
 private enum class Screen(val title: String, val icon: ImageVector? = null) {
-    NOTES("Avisos", Icons.Filled.Notifications),
-    PROFILE("Perfil", Icons.Filled.Person),
-    CHANGE_PASSWORD("Trocar senha"),
-    DELETE_ACCOUNT("Excluir conta"),
+    NOTES("Notes", Icons.Filled.Notifications),
+    PROFILE("Profile", Icons.Filled.Person),
+    CHANGE_PASSWORD("Change password"),
+    DELETE_ACCOUNT("Delete account"),
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -83,7 +83,7 @@ private fun Root(account: AccountViewModel, notes: NotesViewModel) {
                 navigationIcon = {
                     if (screen.icon == null) {
                         IconButton(onClick = { navigation.popBackStack() }) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Voltar")
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                         }
                     }
                 },
@@ -110,7 +110,7 @@ private fun Root(account: AccountViewModel, notes: NotesViewModel) {
         floatingActionButton = {
             if (screen == Screen.NOTES && canPublish) {
                 FloatingActionButton(onClick = { composing = true }) {
-                    Icon(Icons.Filled.Add, contentDescription = "Publicar aviso")
+                    Icon(Icons.Filled.Add, contentDescription = "Publish note")
                 }
             }
         },

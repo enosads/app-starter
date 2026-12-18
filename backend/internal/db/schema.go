@@ -77,7 +77,7 @@ func EmbeddedPrints() ([]MigrationPrint, error) { return embeddedPrints() }
 func PrintsOf(fsys fs.FS) ([]MigrationPrint, error) {
 	entries, err := fs.ReadDir(fsys, ".")
 	if err != nil {
-		return nil, fmt.Errorf("lendo migrations embutidas: %w", err)
+		return nil, fmt.Errorf("reading embedded migrations: %w", err)
 	}
 	var out []MigrationPrint
 	for _, e := range entries {
@@ -87,15 +87,15 @@ func PrintsOf(fsys fs.FS) ([]MigrationPrint, error) {
 		}
 		num, _, ok := strings.Cut(name, "_")
 		if !ok {
-			return nil, fmt.Errorf("migração fora do padrão `0000_nome.up.sql`: %s", e.Name())
+			return nil, fmt.Errorf("migration outside the `0000_name.up.sql` pattern: %s", e.Name())
 		}
 		v, err := strconv.ParseUint(num, 10, 64)
 		if err != nil {
-			return nil, fmt.Errorf("número de migração ilegível em %s: %w", e.Name(), err)
+			return nil, fmt.Errorf("unreadable migration number in %s: %w", e.Name(), err)
 		}
 		body, err := fs.ReadFile(fsys, e.Name())
 		if err != nil {
-			return nil, fmt.Errorf("lendo %s: %w", e.Name(), err)
+			return nil, fmt.Errorf("reading %s: %w", e.Name(), err)
 		}
 		sum := sha256.Sum256(body)
 		out = append(out, MigrationPrint{Version: uint(v), Name: name, SHA256: hex.EncodeToString(sum[:])})
@@ -109,14 +109,14 @@ func PrintsOf(fsys fs.FS) ([]MigrationPrint, error) {
 // `/readyz` e no alarme.
 func CompareSchema(embedded []MigrationPrint, st SchemaState) error {
 	if st.Dirty {
-		return fmt.Errorf("a migração %04d ficou pela metade (schema_migrations dirty)", st.Version)
+		return fmt.Errorf("migration %04d stopped halfway (schema_migrations dirty)", st.Version)
 	}
 	if len(embedded) == 0 {
-		return errors.New("este binário não embarca migração nenhuma")
+		return errors.New("this binary ships no migrations")
 	}
 	latest := embedded[len(embedded)-1].Version
 	if st.Version < latest {
-		return fmt.Errorf("o banco está na %04d e este binário espera a %04d", st.Version, latest)
+		return fmt.Errorf("the database is at %04d and this binary expects %04d", st.Version, latest)
 	}
 
 	byVersion := make(map[uint]MigrationPrint, len(embedded))
@@ -138,17 +138,17 @@ func CompareSchema(embedded []MigrationPrint, st SchemaState) error {
 		emb, ok := byVersion[v]
 		switch {
 		case !ok:
-			diverge = append(diverge, fmt.Sprintf("%04d: o banco aplicou %s, e este binário não tem a %04d", v, rec.Name, v))
+			diverge = append(diverge, fmt.Sprintf("%04d: the database applied %s, and this binary does not have %04d", v, rec.Name, v))
 		case emb.SHA256 != rec.SHA256 && emb.Name == rec.Name:
 			// Mesmo nome, outro conteúdo: alguém reescreveu uma migração que já
 			// tinha sido aplicada — o que a convenção do repositório proíbe.
-			diverge = append(diverge, fmt.Sprintf("%04d: %s foi aplicada com outro conteúdo (migração reescrita depois de aplicada?)", v, rec.Name))
+			diverge = append(diverge, fmt.Sprintf("%04d: %s was applied with different content (migration rewritten after being applied?)", v, rec.Name))
 		case emb.SHA256 != rec.SHA256:
-			diverge = append(diverge, fmt.Sprintf("%04d: o banco aplicou %s, e este binário traz %s", v, rec.Name, emb.Name))
+			diverge = append(diverge, fmt.Sprintf("%04d: the database applied %s, and this binary ships %s", v, rec.Name, emb.Name))
 		}
 	}
 	if len(diverge) > 0 {
-		return fmt.Errorf("o schema não é o deste binário — %s", strings.Join(diverge, "; "))
+		return fmt.Errorf("the schema is not the one in this binary — %s", strings.Join(diverge, "; "))
 	}
 	return nil
 }
@@ -169,28 +169,28 @@ func ReadSchemaState(ctx context.Context, q Querier) (SchemaState, error) {
 	case errors.Is(err, pgx.ErrNoRows):
 		// Tabela existe e está vazia: nenhuma migração aplicada.
 	case err != nil:
-		return st, fmt.Errorf("lendo schema_migrations: %w", err)
+		return st, fmt.Errorf("reading schema_migrations: %w", err)
 	default:
 		st.Version = uint(version)
 	}
 
 	var exists bool
 	if err := q.QueryRow(ctx, `select to_regclass('schema_fingerprints') is not null`).Scan(&exists); err != nil {
-		return st, fmt.Errorf("procurando schema_fingerprints: %w", err)
+		return st, fmt.Errorf("looking for schema_fingerprints: %w", err)
 	}
 	if !exists {
 		return st, nil
 	}
 	rows, err := q.Query(ctx, `select version, name, sha256 from schema_fingerprints`)
 	if err != nil {
-		return st, fmt.Errorf("lendo schema_fingerprints: %w", err)
+		return st, fmt.Errorf("reading schema_fingerprints: %w", err)
 	}
 	defer rows.Close()
 	for rows.Next() {
 		var p MigrationPrint
 		var v int64
 		if err := rows.Scan(&v, &p.Name, &p.SHA256); err != nil {
-			return st, fmt.Errorf("lendo schema_fingerprints: %w", err)
+			return st, fmt.Errorf("reading schema_fingerprints: %w", err)
 		}
 		p.Version = uint(v)
 		st.Recorded[p.Version] = p

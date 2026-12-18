@@ -5,6 +5,8 @@ import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.time.Duration
 import java.time.OffsetDateTime
+import java.time.format.TextStyle
+import java.util.Locale
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
@@ -67,20 +69,20 @@ class ReadCache(private val directory: File) {
 /** A faixa que diz que a tela mostra o retrato, e de quando. */
 data class CacheNotice(val offline: Boolean, val savedAt: OffsetDateTime) {
     fun text(now: OffsetDateTime = OffsetDateTime.now()): String {
-        val prefix = if (offline) "Sem conexão" else "Não foi possível atualizar"
-        return "$prefix — mostrando o que você viu ${relativeTime(savedAt, now)}"
+        val prefix = if (offline) "No connection" else "Could not refresh"
+        return "$prefix — showing what you saw ${relativeTime(savedAt, now)}"
     }
 
     companion object {
-        /** `hoje às 19h`, `ontem às 19h`, `em 20/09 às 19h`. */
+        /** `today at 19:00`, `yesterday at 19:00`, `on Sep 20 at 19:00`. */
         fun relativeTime(instant: OffsetDateTime, now: OffsetDateTime): String {
             val local = instant.withOffsetSameInstant(now.offset)
             val day = when (local.toLocalDate()) {
-                now.toLocalDate() -> "hoje"
-                now.toLocalDate().minusDays(1) -> "ontem"
-                else -> "em %02d/%02d".format(local.dayOfMonth, local.monthValue)
+                now.toLocalDate() -> "today"
+                now.toLocalDate().minusDays(1) -> "yesterday"
+                else -> "on ${local.month.getDisplayName(TextStyle.SHORT, Locale.ENGLISH)} ${local.dayOfMonth}"
             }
-            return "$day às ${local.hour}h"
+            return "$day at %02d:00".format(Locale.ENGLISH, local.hour)
         }
     }
 }

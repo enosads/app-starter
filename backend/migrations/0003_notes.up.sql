@@ -1,4 +1,4 @@
--- A fatia de exemplo: avisos. Leitura pública, escrita de quem tem **Publicar**.
+-- A fatia de exemplo: avisos. Leitura pública, escrita de quem tem **Publish**.
 -- Apague-a (ou troque por cima) quando a primeira fatia de verdade existir.
 CREATE TABLE notes (
     id         uuid PRIMARY KEY DEFAULT gen_random_uuid(),

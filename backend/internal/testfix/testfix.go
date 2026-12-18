@@ -1,4 +1,4 @@
-// Package testfix é a fila do conserto automático do caderno de testes: leva ao GitHub, uma por vez, as marcas que passaram para erro ou
+// Package testfix é a fila do conserto automático do test notebook: leva ao GitHub, uma por vez, as marcas que passaram para erro ou
 // "caso a revisar", respeitando o teto do dia.
 //
 // # Por que o teto mora aqui e não no workflow
@@ -77,7 +77,7 @@ func (w *Worker) Start(ctx context.Context, every time.Duration) {
 		defer t.Stop()
 		for {
 			if _, err := w.Run(ctx); err != nil && !errors.Is(err, context.Canceled) {
-				w.log.Error("fila do conserto do caderno falhou", "err", err)
+				w.log.Error("the notebook auto-fix queue failed", "err", err)
 			}
 			select {
 			case <-ctx.Done():
@@ -120,16 +120,16 @@ func (w *Worker) pass(ctx context.Context, q Queue) (int, error) {
 			return sent, nil
 		}
 		if err != nil {
-			return sent, fmt.Errorf("reivindicando marca: %w", err)
+			return sent, fmt.Errorf("claiming mark: %w", err)
 		}
 		if err := w.dispatcher.Dispatch(ctx, ghdispatch.EventTestMark, w.payload(row)); err != nil {
 			// Volta à fila: a próxima passada tenta de novo.
-			w.log.Warn("o despacho do caderno ao GitHub falhou; a marca volta à fila",
-				"caso", row.CaseID, "erro", err)
+			w.log.Warn("the notebook dispatch to GitHub failed; the mark goes back to the queue",
+				"case", row.CaseID, "error", err)
 			if rerr := q.ReleaseTestFix(ctx, sqlc.ReleaseTestFixParams{
 				RunID: row.RunID, CaseID: row.CaseID, Platform: row.Platform, TesterID: row.TesterID,
 			}); rerr != nil {
-				return sent, fmt.Errorf("devolvendo marca à fila: %w", rerr)
+				return sent, fmt.Errorf("returning mark to the queue: %w", rerr)
 			}
 			return sent, nil
 		}

@@ -13,12 +13,12 @@ import (
 // Tags agrupam as operações na documentação.
 const (
 	tagApp     = "App"
-	tagAuth    = "Autenticação"
-	tagProfile = "Perfil"
-	tagNotes   = "Avisos"
-	tagMedia   = "Mídia"
-	tagTests   = "Caderno de testes"
-	tagDev     = "Desenvolvimento"
+	tagAuth    = "Authentication"
+	tagProfile = "Profile"
+	tagNotes   = "Notes"
+	tagMedia   = "Media"
+	tagTests   = "Test notebook"
+	tagDev     = "Development"
 )
 
 // requiresAuth marca a operação como autenticada na documentação. A checagem
@@ -49,7 +49,7 @@ func (s *Server) Router() http.Handler {
 	// A leitura pública recebe tráfego anônimo: serve só para barrar abuso.
 	publicReadLimit := s.rateLimit(rate.Every(200*time.Millisecond), 60)
 
-	// As páginas do caderno, fora do Huma porque devolvem HTML. Registradas
+	// As páginas do notebook, fora do Huma porque devolvem HTML. Registradas
 	// depois dos limitadores: a entrada troca código, e código se adivinha.
 	s.testNotebookWebRoutes(r, publicReadLimit)
 
@@ -57,8 +57,8 @@ func (s *Server) Router() http.Handler {
 		OperationID: "healthz",
 		Method:      http.MethodGet,
 		Path:        "/healthz",
-		Summary:     "Verificação de saúde",
-		Description: "Liveness: diz se o processo está de pé, e **não toca o banco** de propósito (ADR 02).",
+		Summary:     "Health check",
+		Description: "Liveness: says whether the process is up, and **does not touch the database** on purpose (ADR 02).",
 		Tags:        []string{tagDev},
 	}, s.healthz)
 
@@ -66,9 +66,9 @@ func (s *Server) Router() http.Handler {
 		OperationID: "readyz",
 		Method:      http.MethodGet,
 		Path:        "/readyz",
-		Summary:     "Verificação de prontidão",
-		Description: "Readiness: o banco responde, o schema é o deste binário, o pool tem folga e os workers estão batendo. Responde **503** quando não (ADR 02).\n\n" +
-			"O retrato é o da última passada do vigia: a rota é pública e não abre conexão por chamada.",
+		Summary:     "Readiness check",
+		Description: "Readiness: the database answers, the schema is the one in this binary, the pool has room and the workers are beating. Returns **503** when not (ADR 02).\n\n" +
+			"The snapshot is from the monitor's last pass: the route is public and opens no connection per call.",
 		Tags: []string{tagDev},
 	}, s.readyz)
 
@@ -76,8 +76,8 @@ func (s *Server) Router() http.Handler {
 		OperationID: "get-app",
 		Method:      http.MethodGet,
 		Path:        "/v1/app",
-		Summary:     "O que o app busca no boot",
-		Description: "**Pública, sem login.** Traz as bandeiras de recurso. Chave ausente quer dizer que vale o valor de fábrica do app.",
+		Summary:     "What the app fetches on boot",
+		Description: "**Public, no sign-in.** Brings the feature flags. A missing key means the app's factory value applies.",
 		Tags:        []string{tagApp},
 		Middlewares: huma.Middlewares{asHumaMiddleware(publicReadLimit)},
 	}, s.getApp)
@@ -86,9 +86,9 @@ func (s *Server) Router() http.Handler {
 		OperationID: "put-feature-flag",
 		Method:      http.MethodPut,
 		Path:        "/v1/features/{key}",
-		Summary:     "Ligar ou desligar um recurso do app",
-		Description: "Exige **Administrar**. A bandeira é de **apresentação, e só**: desligada, ela esconde a tela — não revoga permissão nem some com rota.\n\n" +
-			"Chave que o servidor não conhece responde **422**. A leitura é o `features` do `GET /v1/app`.",
+		Summary:     "Turn an app feature on or off",
+		Description: "Requires **Admin**. The flag is **presentation only**: when off, it hides the screen — it does not revoke permissions or remove routes.\n\n" +
+			"A key the server does not know returns **422**. Read them from `features` in `GET /v1/app`.",
 		Tags:        []string{tagApp},
 		Security:    requiresAuth,
 		Middlewares: huma.Middlewares{asHumaMiddleware(s.authenticated)},
@@ -100,7 +100,7 @@ func (s *Server) Router() http.Handler {
 		OperationID:   "register",
 		Method:        http.MethodPost,
 		Path:          "/v1/auth/register",
-		Summary:       "Criar conta",
+		Summary:       "Create account",
 		Tags:          []string{tagAuth},
 		DefaultStatus: http.StatusCreated,
 		Middlewares:   huma.Middlewares{asHumaMiddleware(registerLimit)},
@@ -110,7 +110,7 @@ func (s *Server) Router() http.Handler {
 		OperationID: "login",
 		Method:      http.MethodPost,
 		Path:        "/v1/auth/login",
-		Summary:     "Entrar com e-mail e senha",
+		Summary:     "Sign in with email and password",
 		Tags:        []string{tagAuth},
 		Middlewares: huma.Middlewares{asHumaMiddleware(loginLimit)},
 	}, s.login)
@@ -119,8 +119,8 @@ func (s *Server) Router() http.Handler {
 		OperationID: "refresh-session",
 		Method:      http.MethodPost,
 		Path:        "/v1/auth/refresh",
-		Summary:     "Renovar a sessão",
-		Description: "O refresh token é rotacionado a cada uso. Reusar um token já rotacionado revoga todas as sessões (detecção de roubo).",
+		Summary:     "Renew the session",
+		Description: "The refresh token is rotated on every use. Reusing an already rotated token revokes all sessions (theft detection).",
 		Tags:        []string{tagAuth},
 		Middlewares: huma.Middlewares{asHumaMiddleware(loginLimit)},
 	}, s.refresh)
@@ -129,8 +129,8 @@ func (s *Server) Router() http.Handler {
 		OperationID:   "forgot-password",
 		Method:        http.MethodPost,
 		Path:          "/v1/auth/password/forgot",
-		Summary:       "Pedir código de recuperação",
-		Description:   "Responde 204 mesmo para e-mail inexistente, para não revelar quem tem conta.",
+		Summary:       "Request a recovery code",
+		Description:   "Returns 204 even for an email that does not exist, so it does not reveal who has an account.",
 		Tags:          []string{tagAuth},
 		DefaultStatus: http.StatusNoContent,
 		Middlewares:   huma.Middlewares{asHumaMiddleware(passwordLimit)},
@@ -140,8 +140,8 @@ func (s *Server) Router() http.Handler {
 		OperationID:   "reset-password",
 		Method:        http.MethodPost,
 		Path:          "/v1/auth/password/reset",
-		Summary:       "Trocar a senha com o código",
-		Description:   "Código errado ou expirado responde 400.",
+		Summary:       "Change the password with the code",
+		Description:   "A wrong or expired code returns 400.",
 		Tags:          []string{tagAuth},
 		DefaultStatus: http.StatusNoContent,
 		Middlewares:   huma.Middlewares{asHumaMiddleware(passwordLimit)},
@@ -151,8 +151,8 @@ func (s *Server) Router() http.Handler {
 		OperationID:   "logout",
 		Method:        http.MethodPost,
 		Path:          "/v1/auth/logout",
-		Summary:       "Sair",
-		Description:   "Revoga o refresh token informado.",
+		Summary:       "Sign out",
+		Description:   "Revokes the given refresh token.",
 		Tags:          []string{tagAuth},
 		Security:      requiresAuth,
 		DefaultStatus: http.StatusNoContent,
@@ -165,8 +165,8 @@ func (s *Server) Router() http.Handler {
 		OperationID: "get-me",
 		Method:      http.MethodGet,
 		Path:        "/v1/me",
-		Summary:     "Dados da conta autenticada",
-		Description: "Inclui as **permissões**. É com `roles` que o app decide esconder as ações de gestão — a permissão de verdade é sempre checada aqui.",
+		Summary:     "Data of the authenticated account",
+		Description: "Includes the **permissions**. The app uses `roles` to decide to hide management actions — the real permission is always checked here.",
 		Tags:        []string{tagProfile},
 		Security:    requiresAuth,
 		Middlewares: huma.Middlewares{asHumaMiddleware(s.authenticated)},
@@ -176,8 +176,8 @@ func (s *Server) Router() http.Handler {
 		OperationID:   "change-password",
 		Method:        http.MethodPut,
 		Path:          "/v1/me/password",
-		Summary:       "Trocar a senha",
-		Description:   "Derruba todas as sessões, inclusive a de quem pediu.",
+		Summary:       "Change the password",
+		Description:   "Ends every session, including the one that asked.",
 		Tags:          []string{tagProfile},
 		Security:      requiresAuth,
 		DefaultStatus: http.StatusNoContent,
@@ -188,8 +188,8 @@ func (s *Server) Router() http.Handler {
 		OperationID:   "delete-me",
 		Method:        http.MethodDelete,
 		Path:          "/v1/me",
-		Summary:       "Excluir a conta",
-		Description:   "Anonimiza a conta e derruba as sessões. Exige a senha quando a conta tem uma.",
+		Summary:       "Delete the account",
+		Description:   "Anonymizes the account and ends its sessions. Requires the password when the account has one.",
 		Tags:          []string{tagProfile},
 		Security:      requiresAuth,
 		DefaultStatus: http.StatusNoContent,
@@ -202,8 +202,8 @@ func (s *Server) Router() http.Handler {
 		OperationID: "list-notes",
 		Method:      http.MethodGet,
 		Path:        "/v1/notes",
-		Summary:     "Listar os avisos",
-		Description: "**Pública, sem login.** Da mais nova para a mais velha, paginada por cursor.",
+		Summary:     "List the notes",
+		Description: "**Public, no sign-in.** Newest first, paginated by cursor.",
 		Tags:        []string{tagNotes},
 		Middlewares: huma.Middlewares{asHumaMiddleware(publicReadLimit), asHumaMiddleware(s.optionalAuth)},
 	}, s.listNotes)
@@ -212,8 +212,8 @@ func (s *Server) Router() http.Handler {
 		OperationID:   "create-note",
 		Method:        http.MethodPost,
 		Path:          "/v1/notes",
-		Summary:       "Publicar um aviso",
-		Description:   "Exige **Publicar**.",
+		Summary:       "Publish a note",
+		Description:   "Requires **Publish**.",
 		Tags:          []string{tagNotes},
 		Security:      requiresAuth,
 		DefaultStatus: http.StatusCreated,
@@ -224,8 +224,8 @@ func (s *Server) Router() http.Handler {
 		OperationID:   "delete-note",
 		Method:        http.MethodDelete,
 		Path:          "/v1/notes/{id}",
-		Summary:       "Apagar um aviso",
-		Description:   "Exige **Publicar**.",
+		Summary:       "Delete a note",
+		Description:   "Requires **Publish**.",
 		Tags:          []string{tagNotes},
 		Security:      requiresAuth,
 		DefaultStatus: http.StatusNoContent,
@@ -238,25 +238,25 @@ func (s *Server) Router() http.Handler {
 		OperationID: "presign-media",
 		Method:      http.MethodPost,
 		Path:        "/v1/media/presign",
-		Summary:     "Assinar o envio de arquivos",
-		Description: "Devolve a URL assinada de cada arquivo. O app faz o PUT direto no bucket e manda de volta só a `key`.",
+		Summary:     "Sign the file upload",
+		Description: "Returns the signed URL of each file. The app PUTs straight to the bucket and sends back only the `key`.",
 		Tags:        []string{tagMedia},
 		Security:    requiresAuth,
 		Middlewares: huma.Middlewares{asHumaMiddleware(s.authenticated)},
 	}, s.presignMedia)
 
-	// --- o caderno de testes (ADR 03) ---
-	// Tudo exige a permissão **Testes**, até o catálogo: ele descreve o app por
+	// --- o test notebook (ADR 03) ---
+	// Tudo exige a permissão **Tests**, até o catálogo: ele descreve o app por
 	// dentro, com conta de teste e caminho de permissão.
 
 	huma.Register(api, huma.Operation{
 		OperationID: "get-test-catalog",
 		Method:      http.MethodGet,
 		Path:        "/v1/test-notebook/catalog",
-		Summary:     "Ler o catálogo de casos",
-		Description: "Exige **Testes**. Os casos são YAML versionado e embutido no binário " +
-			"(`backend/testnotebook/cases/`), na ordem das abas. Cada caso traz o `hash` do texto: " +
-			"é ele que a marca guarda.",
+		Summary:     "Read the case catalog",
+		Description: "Requires **Tests**. The cases are versioned YAML embedded in the binary " +
+			"(`backend/testnotebook/cases/`), in tab order. Each case carries the `hash` of its text: " +
+			"that is what the mark stores.",
 		Tags:        []string{tagTests},
 		Security:    requiresAuth,
 		Middlewares: huma.Middlewares{asHumaMiddleware(s.authenticated)},
@@ -266,8 +266,8 @@ func (s *Server) Router() http.Handler {
 		OperationID: "list-test-runs",
 		Method:      http.MethodGet,
 		Path:        "/v1/test-notebook/runs",
-		Summary:     "Listar as rodadas",
-		Description: "Exige **Testes**. A mais recente primeiro, com as contagens de marca.",
+		Summary:     "List the runs",
+		Description: "Requires **Tests**. Newest first, with the mark counts.",
 		Tags:        []string{tagTests},
 		Security:    requiresAuth,
 		Middlewares: huma.Middlewares{asHumaMiddleware(s.authenticated)},
@@ -277,10 +277,10 @@ func (s *Server) Router() http.Handler {
 		OperationID:   "create-test-run",
 		Method:        http.MethodPost,
 		Path:          "/v1/test-notebook/runs",
-		Summary:       "Abrir uma rodada",
+		Summary:       "Open a run",
 		DefaultStatus: http.StatusCreated,
-		Description: "Exige **Testes**. A rodada é uma passada pelo caderno, com os builds que foram " +
-			"testados. Pode haver mais de uma aberta: o ensaio de uma fatia não espera a passada do mês.",
+		Description: "Requires **Tests**. A run is one pass through the notebook, with the builds that were " +
+			"tested. More than one can be open: rehearsing a slice does not wait for the monthly pass.",
 		Tags:        []string{tagTests},
 		Security:    requiresAuth,
 		Middlewares: huma.Middlewares{asHumaMiddleware(s.authenticated)},
@@ -290,10 +290,10 @@ func (s *Server) Router() http.Handler {
 		OperationID: "get-test-run",
 		Method:      http.MethodGet,
 		Path:        "/v1/test-notebook/runs/{id}",
-		Summary:     "Ler uma rodada e as marcas",
-		Description: "Exige **Testes**. Cada marca diz se ainda vale: `retest` é `changed` quando o " +
-			"texto do caso mudou depois dela, e `touched` quando uma mudança declarada em " +
-			"`backend/testnotebook/touched/` chegou ao servidor depois dela.",
+		Summary:     "Read a run and its marks",
+		Description: "Requires **Tests**. Each mark says whether it still holds: `retest` is `changed` when the " +
+			"case text changed after it, and `touched` when a change declared in " +
+			"`backend/testnotebook/touched/` reached the server after it.",
 		Tags:        []string{tagTests},
 		Security:    requiresAuth,
 		Middlewares: huma.Middlewares{asHumaMiddleware(s.authenticated)},
@@ -303,9 +303,9 @@ func (s *Server) Router() http.Handler {
 		OperationID: "close-test-run",
 		Method:      http.MethodPost,
 		Path:        "/v1/test-notebook/runs/{id}/close",
-		Summary:     "Fechar uma rodada",
-		Description: "Exige **Testes**. Rodada fechada é só leitura e fica no histórico. Fechar de " +
-			"novo responde 409 `run_closed`, sem trocar quem fechou.",
+		Summary:     "Close a run",
+		Description: "Requires **Tests**. A closed run is read-only and stays in the history. Closing it " +
+			"again returns 409 `run_closed`, without changing who closed it.",
 		Tags:        []string{tagTests},
 		Security:    requiresAuth,
 		Middlewares: huma.Middlewares{asHumaMiddleware(s.authenticated)},
@@ -315,13 +315,13 @@ func (s *Server) Router() http.Handler {
 		OperationID: "mark-test-result",
 		Method:      http.MethodPut,
 		Path:        "/v1/test-notebook/runs/{id}/results",
-		Summary:     "Marcar um caso",
-		Description: "Exige **Testes**. A marca é por rodada, caso, plataforma e **testador**: " +
-			"remarcar substitui a sua, e não mexe na de outra pessoa.\n\n" +
-			"Erro sem comentário responde 422 `comment_required` — o comentário é o que diz o que " +
-			"se esperava, e o banco também recusa. Caso que não existe responde 422 " +
-			"`unknown_case`; plataforma que o caso não tem, 422 `wrong_platform`; rodada " +
-			"fechada, 409 `run_closed`.",
+		Summary:     "Mark a case",
+		Description: "Requires **Tests**. A mark belongs to a run, case, platform and **tester**: " +
+			"marking again replaces yours, and does not touch anyone else's.\n\n" +
+			"A failure with no comment returns 422 `comment_required` — the comment says what was " +
+			"expected, and the database refuses it too. A case that does not exist returns 422 " +
+			"`unknown_case`; a platform the case does not have, 422 `wrong_platform`; a closed " +
+			"run, 409 `run_closed`.",
 		Tags:        []string{tagTests},
 		Security:    requiresAuth,
 		Middlewares: huma.Middlewares{asHumaMiddleware(s.authenticated)},
@@ -331,11 +331,11 @@ func (s *Server) Router() http.Handler {
 		OperationID:   "create-test-sign-in-code",
 		Method:        http.MethodPost,
 		Path:          "/v1/test-notebook/sign-in-code",
-		Summary:       "Gerar o código de entrada no caderno",
+		Summary:       "Create the notebook entry code",
 		DefaultStatus: http.StatusCreated,
-		Description: "Exige **Testes**. O app troca a sessão dele por um código de **uso único** que " +
-			"vale **60 segundos**, e abre o navegador no caderno com ele (ADR 03). O servidor " +
-			"guarda só o hash.",
+		Description: "Requires **Tests**. The app exchanges its session for a **single-use** code that " +
+			"is valid for **60 seconds**, and opens the browser on the notebook with it (ADR 03). The " +
+			"server stores only the hash.",
 		Tags:        []string{tagTests},
 		Security:    requiresAuth,
 		Middlewares: huma.Middlewares{asHumaMiddleware(s.authenticated)},
@@ -348,8 +348,8 @@ func (s *Server) Router() http.Handler {
 			OperationID:   "dev-promote",
 			Method:        http.MethodPost,
 			Path:          "/v1/dev/promote",
-			Summary:       "Conceder uma permissão à própria conta",
-			Description:   "Só existe com `ENV=dev`.",
+			Summary:       "Grant a permission to your own account",
+			Description:   "Only exists with `ENV=dev`.",
 			Tags:          []string{tagDev},
 			Security:      requiresAuth,
 			DefaultStatus: http.StatusNoContent,

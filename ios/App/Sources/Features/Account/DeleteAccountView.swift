@@ -11,18 +11,18 @@ struct DeleteAccountView: View {
     var body: some View {
         Form {
             Section {
-                SecureField("Senha", text: $password).textContentType(.password)
+                SecureField("Password", text: $password).textContentType(.password)
                 if let error { Text(error).foregroundStyle(.red) }
             } footer: {
-                Text("A conta e os seus dados são apagados, e isso não tem volta.")
+                Text("The account and your data are deleted, and this cannot be undone.")
             }
-            Button("Excluir conta", role: .destructive) { confirming = true }
+            Button("Delete account", role: .destructive) { confirming = true }
                 .disabled(password.isEmpty)
         }
-        .navigationTitle("Excluir conta")
+        .navigationTitle("Delete account")
         .navigationBarTitleDisplayMode(.inline)
-        .confirmationDialog("Excluir a conta de vez?", isPresented: $confirming, titleVisibility: .visible) {
-            Button("Excluir conta", role: .destructive) { Task { await submit() } }
+        .confirmationDialog("Delete the account for good?", isPresented: $confirming, titleVisibility: .visible) {
+            Button("Delete account", role: .destructive) { Task { await submit() } }
         }
     }
 
@@ -31,7 +31,7 @@ struct DeleteAccountView: View {
             try await session.deleteAccount(password: password)
             dismiss()
         } catch {
-            self.error = error.screenPhrase(fallback: "Não foi possível excluir a conta.")
+            self.error = error.screenPhrase(fallback: "Could not delete the account.")
         }
     }
 }

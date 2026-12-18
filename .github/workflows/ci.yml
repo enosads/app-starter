@@ -82,20 +82,20 @@ jobs:
             probe:
               - 'ops/probe/**'
               - '.github/workflows/ci.yml'
-      # O que retestar no caderno (ADR 03): só informa, não reprova.
+      # O que retestar no notebook (ADR 03): só informa, não reprova.
       - uses: actions/setup-go@v7
         if: github.event_name == 'pull_request' && steps.filter.outputs.backend == 'true'
         with:
           go-version-file: backend/go.mod
           cache-dependency-path: backend/go.sum
           cache: ${{ runner.environment == 'github-hosted' }}
-      - name: O que retestar
+      - name: What to retest
         if: github.event_name == 'pull_request' && steps.filter.outputs.backend == 'true'
         working-directory: backend
         run: go run ./cmd/testimpact -base "origin/${{ github.base_ref }}"
 
       # ── Regras que valem para todo arquivo ──
-      - name: Links dos docs
+      - name: Doc links
         run: ./scripts/check-docs-links.sh
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         id: python
@@ -106,9 +106,9 @@ jobs:
         with:
           path: .cache/lang-check
           key: lang-check-${{ steps.python.outputs.python-version }}-${{ hashFiles('scripts/check-identifier-language.py', 'scripts/lang-check/requirements.txt') }}
-      - name: Idioma dos identificadores (autoteste)
+      - name: Language check (self-test)
         run: ./scripts/check-identifier-language.sh --self-test
-      - name: Idioma dos identificadores
+      - name: Language check
         run: ./scripts/check-identifier-language.sh ${{ github.event_name == 'pull_request' && format('--touched origin/{0}', github.base_ref) || '' }}
 
   # ── Backend ────────────────────────────────────────────────────────────────
@@ -180,9 +180,9 @@ jobs:
       - run: go build ./...
       # O gate do deploy, provado com `flyctl` e `curl` falsos. Aqui, e não no
       # deploy, porque no deploy ele só roda depois do merge.
-      - name: Gate do deploy (cenários e sabotagens)
+      - name: Deploy gate (scenarios and sabotage)
         run: ../scripts/deploy-gate-test.sh
-      - name: Numeração das versões do app
+      - name: App version numbering
         run: ../scripts/next-version-test.sh
 
   # A pergunta que teste de unidade não responde: a aplicação **sobe e responde**?
@@ -204,14 +204,14 @@ jobs:
           --health-timeout 5s
           --health-retries 10
     env:
-      JWT_SECRET: segredo-de-ci-nao-usar-em-prod
+      JWT_SECRET: ci-secret-do-not-use-in-prod
       PUBLIC_BASE_URL: http://localhost:8080
       ENV: dev
       MIGRATE_ON_START: "1"
     steps:
       - uses: actions/checkout@v7
       # Aqui, e não no `env:` do job: o `job.services` só existe dentro dos passos.
-      - name: Endereço do Postgres
+      - name: Postgres address
         run: echo "DATABASE_URL=postgres://starter:starter@localhost:${{ job.services.postgres.ports['5432'] }}/starter?sslmode=disable" >> "$GITHUB_ENV"
       - uses: actions/setup-go@v7
         with:
@@ -219,33 +219,33 @@ jobs:
           cache-dependency-path: backend/go.sum
           cache: ${{ runner.environment == 'github-hosted' }}
 
-      - name: Compilar o servidor
+      - name: Build the server
         working-directory: backend
         run: go build -o /tmp/starter-server ./cmd/server
 
-      - name: Subir o servidor
+      - name: Start the server
         working-directory: backend
         run: |
-          /tmp/starter-server > /tmp/servidor.log 2>&1 &
-          echo $! > /tmp/servidor.pid
+          /tmp/starter-server > /tmp/server.log 2>&1 &
+          echo $! > /tmp/server.pid
           for _ in $(seq 1 60); do
             if [ "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/readyz)" = "200" ]; then
-              echo "servidor pronto"; exit 0
+              echo "server ready"; exit 0
             fi
             sleep 1
           done
-          echo "::error::o servidor não ficou pronto em 60 s"; cat /tmp/servidor.log; exit 1
+          echo "::error::the server was not ready within 60 s"; cat /tmp/server.log; exit 1
 
       - name: Smoke
         run: ./scripts/smoke.sh http://localhost:8080
 
       # `always()`: é na rodada vermelha que o log do servidor explica o que houve.
-      - name: Log do servidor
+      - name: Server log
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: log-do-servidor
-          path: /tmp/servidor.log
+          name: server-log
+          path: /tmp/server.log
           if-no-files-found: warn
 
   # ── Android ────────────────────────────────────────────────────────────────
@@ -266,7 +266,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v6
         with:
           cache-disabled: ${{ runner.environment == 'self-hosted' }}
-      - name: Testes unitários
+      - name: Unit tests
         run: ./gradlew :app:testDebugUnitTest
       - name: Build
         run: ./gradlew :app:assembleDebug
@@ -287,14 +287,14 @@ jobs:
       - uses: actions/checkout@v7
       # Fixado porque a imagem traz várias versões, e o `scripts/ios-sim.sh` escolhe o
       # runtime de simulador mais novo, que um Xcode anterior não roda.
-      - name: Selecionar o Xcode
+      - name: Select Xcode
         if: runner.environment == 'github-hosted'
         run: sudo xcode-select -s /Applications/Xcode_27.2.app
-      - name: Instalar XcodeGen
+      - name: Install XcodeGen
         run: command -v xcodegen || brew install xcodegen
-      - name: Gerar projeto
+      - name: Generate project
         run: xcodegen generate
-      - name: Testes (simulador)
+      - name: Tests (simulator)
         run: |
           xcodebuild -project Starter.xcodeproj -scheme Starter \
             -destination "platform=iOS Simulator,id=$(../scripts/ios-sim.sh)" \

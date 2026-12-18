@@ -127,7 +127,7 @@ def check_scripts(problems: list) -> int:
                     os.path.join(os.path.dirname(path), target),
                 )
                 if not any(os.path.exists(c) for c in candidates):
-                    problems.append(f"{rel}:{number}: o doc citado não existe: {target}")
+                    problems.append(f"{rel}:{number}: the linked doc does not exist: {target}")
     return len(files)
 
 
@@ -157,8 +157,8 @@ def check_ceilings(files: list, problems: list) -> None:
             lines = fh.read().count("\n")
         if lines > ceiling:
             problems.append(
-                f"{rel}: {lines} linhas, o teto é {ceiling} — mova o excesso para o "
-                "roteiro da fatia ou para docs/history/"
+                f"{rel}: {lines} lines, the limit is {ceiling} — move the excess to the "
+                "slice doc or to docs/history/"
             )
 
 
@@ -193,7 +193,7 @@ def main() -> int:
                     )
                     if not os.path.exists(destination):
                         problems.append(
-                            f"{rel}:{number}: o arquivo não existe: {file}"
+                            f"{rel}:{number}: the file does not exist: {file}"
                         )
                         continue
                 else:
@@ -204,7 +204,7 @@ def main() -> int:
                 if destination not in cache:
                     cache[destination] = anchors(destination)
                 if anchor not in cache[destination]:
-                    where = file or "aqui mesmo"
+                    where = file or "this file"
                     problems.append(
                         f"{rel}:{number}: a âncora #{anchor} não existe em {where}"
                     )
@@ -215,9 +215,9 @@ def main() -> int:
     for p in problems:
         print(p)
     if problems:
-        print(f"\n{len(problems)} problema(s) em {checked} arquivos")
+        print(f"\n{len(problems)} problem(s) in {checked} files")
         return 1
-    print(f"links e tetos da documentação: ok ({checked} arquivos)")
+    print(f"doc links and limits: ok ({checked} files)")
     return 0
 
 

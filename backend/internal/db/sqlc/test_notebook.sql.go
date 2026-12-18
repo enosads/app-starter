@@ -145,7 +145,7 @@ type CreateTestRunParams struct {
 	OpenedBy     *uuid.UUID
 }
 
-// O caderno de testes (ADR 03). Os casos são YAML embutido; aqui
+// O test notebook (ADR 03). Os casos são YAML embutido; aqui
 // moram só as rodadas, as marcas, a chegada das declarações de reteste e os
 // códigos de entrada.
 func (q *Queries) CreateTestRun(ctx context.Context, arg CreateTestRunParams) (TestRun, error) {

@@ -46,14 +46,14 @@ func (s Severity) String() string {
 	if s == Critical {
 		return "grave"
 	}
-	return "aviso"
+	return "notice"
 }
 
 // Incident é o que chega ao celular.
 type Incident struct {
 	// Key identifica **o incidente**, não a ocorrência dele: é por ela que o
 	// `Throttled` decide que "o pool continua saturado" não vira trinta pushes.
-	// Estável e legível — `pool.saturado`, `worker.mudo.0x5a000044`.
+	// Estável e legível — `pool.saturated`, `worker.silent.0x5a000044`.
 	Key string
 	// Title é a primeira linha na tela de bloqueio. Curto.
 	Title string
@@ -94,9 +94,9 @@ func (n LogNotifier) Notify(_ context.Context, in Incident) error {
 	// `Info`, e não `Error`: o escalador de log do `internal/health` transforma
 	// `LevelError` em incidente, e um incidente que se registra como erro
 	// nasceria de novo como incidente. O laço se fecharia aqui.
-	n.Log.Info("incidente (driver de log, nada foi enviado)",
-		"key", in.Key, "severidade", in.Severity.String(),
-		"resolvido", in.Resolved, "titulo", in.Title, "corpo", in.Body)
+	n.Log.Info("incident (log driver, nothing was sent)",
+		"key", in.Key, "severity", in.Severity.String(),
+		"resolved", in.Resolved, "title", in.Title, "body", in.Body)
 	return nil
 }
 
@@ -130,7 +130,7 @@ func (m MultiNotifier) Notify(ctx context.Context, in Incident) error {
 				// transforma `LevelError` em incidente, e um canal fora
 				// virando incidente novo fecharia o laço justamente durante a
 				// falha do canal.
-				m.Log.Warn("canal do alarme recusou o incidente",
+				m.Log.Warn("alert channel rejected the incident",
 					"canal", fmt.Sprintf("%T", n), "key", in.Key, "err", err)
 			}
 			continue
@@ -140,7 +140,7 @@ func (m MultiNotifier) Notify(ctx context.Context, in Incident) error {
 	if delivered || len(errs) == 0 {
 		return nil
 	}
-	return fmt.Errorf("nenhum canal aceitou o incidente %q: %w", in.Key, errors.Join(errs...))
+	return fmt.Errorf("no channel accepted incident %q: %w", in.Key, errors.Join(errs...))
 }
 
 // prefixo monta o começo do título com o ambiente e o estado do incidente.
@@ -154,7 +154,7 @@ func prefix(env string, in Incident) string {
 		b.WriteString("[" + env + "] ")
 	}
 	if in.Resolved {
-		b.WriteString("resolvido: ")
+		b.WriteString("resolved: ")
 	}
 	b.WriteString(in.Title)
 	return b.String()

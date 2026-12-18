@@ -23,19 +23,19 @@ struct NotesView: View {
                     row(note)
                 }
                 if model.nextCursor != nil {
-                    Button("Carregar mais") { Task { await model.loadMore() } }
+                    Button("Load more") { Task { await model.loadMore() } }
                 }
             }
             .overlay {
                 if model.loaded, model.notes.isEmpty {
-                    ContentUnavailableView("Nenhum aviso ainda", systemImage: "megaphone")
+                    ContentUnavailableView("No notes yet", systemImage: "megaphone")
                 }
             }
-            .navigationTitle("Avisos")
+            .navigationTitle("Notes")
             .toolbar {
                 if canPublish {
                     ToolbarItem(placement: .primaryAction) {
-                        Button("Publicar aviso", systemImage: "plus") { composing = true }
+                        Button("Publish note", systemImage: "plus") { composing = true }
                     }
                 }
             }
@@ -45,12 +45,12 @@ struct NotesView: View {
                 NoteEditorSheet(publish: model.publish)
             }
             .confirmationDialog(
-                "Apagar este aviso?",
+                "Delete this note?",
                 isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
                 titleVisibility: .visible,
                 presenting: deleting
             ) { note in
-                Button("Apagar", role: .destructive) { Task { await model.delete(note) } }
+                Button("Delete", role: .destructive) { Task { await model.delete(note) } }
             } message: { note in
                 Text(note.title)
             }
@@ -66,10 +66,10 @@ struct NotesView: View {
                     ShareLink(item: "\(note.title)\n\n\(note.body)") {
                         Image(systemName: "square.and.arrow.up")
                     }
-                    .accessibilityLabel("Compartilhar aviso")
+                    .accessibilityLabel("Share note")
                 }
                 if canPublish {
-                    Button("Apagar aviso", systemImage: "trash", role: .destructive) { deleting = note }
+                    Button("Delete note", systemImage: "trash", role: .destructive) { deleting = note }
                         .labelStyle(.iconOnly)
                 }
             }

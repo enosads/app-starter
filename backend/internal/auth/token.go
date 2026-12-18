@@ -25,7 +25,7 @@ func GenerateAccessToken(secret []byte, userID uuid.UUID, ttl time.Duration) (st
 	}
 	signed, err := jwt.NewWithClaims(jwt.SigningMethodHS256, claims).SignedString(secret)
 	if err != nil {
-		return "", time.Time{}, fmt.Errorf("assinando access token: %w", err)
+		return "", time.Time{}, fmt.Errorf("signing access token: %w", err)
 	}
 	return signed, expiresAt, nil
 }
@@ -33,7 +33,7 @@ func GenerateAccessToken(secret []byte, userID uuid.UUID, ttl time.Duration) (st
 func ValidateAccessToken(secret []byte, token string) (uuid.UUID, error) {
 	parsed, err := jwt.ParseWithClaims(token, &jwt.RegisteredClaims{}, func(t *jwt.Token) (any, error) {
 		if t.Method != jwt.SigningMethodHS256 {
-			return nil, fmt.Errorf("método de assinatura inesperado: %v", t.Header["alg"])
+			return nil, fmt.Errorf("unexpected signing method: %v", t.Header["alg"])
 		}
 		return secret, nil
 	}, jwt.WithIssuer(issuer), jwt.WithExpirationRequired())
@@ -52,7 +52,7 @@ func ValidateAccessToken(secret []byte, token string) (uuid.UUID, error) {
 func GenerateRefreshToken() (token string, hash []byte, err error) {
 	raw := make([]byte, 32)
 	if _, err := rand.Read(raw); err != nil {
-		return "", nil, fmt.Errorf("gerando refresh token: %w", err)
+		return "", nil, fmt.Errorf("generating refresh token: %w", err)
 	}
 	token = base64.RawURLEncoding.EncodeToString(raw)
 	return token, HashRefreshToken(token), nil
@@ -68,7 +68,7 @@ func HashRefreshToken(token string) []byte {
 func GenerateResetCode() (code string, hash []byte, err error) {
 	n, err := rand.Int(rand.Reader, big.NewInt(1_000_000))
 	if err != nil {
-		return "", nil, fmt.Errorf("gerando código de reset: %w", err)
+		return "", nil, fmt.Errorf("generating reset code: %w", err)
 	}
 	code = fmt.Sprintf("%06d", n.Int64())
 	return code, HashResetCode(code), nil

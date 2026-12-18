@@ -38,7 +38,7 @@ func ParseTouched(raw []byte) (Touched, error) {
 		return Touched{}, err
 	}
 	if len(t.Cases) == 0 {
-		return Touched{}, errors.New("a declaração não cita caso nenhum (cases:)")
+		return Touched{}, errors.New("the declaration names no case (cases:)")
 	}
 	return t, nil
 }
@@ -68,7 +68,7 @@ func (c Catalog) Resolve(entries []string) ([]Case, error) {
 		if feature, ok := strings.CutSuffix(e, ".*"); ok {
 			cases, known := byFeature[feature]
 			if !known {
-				errs = append(errs, fmt.Errorf("%s: a aba %q não existe", e, feature))
+				errs = append(errs, fmt.Errorf("%s: the tab %q does not exist", e, feature))
 			}
 			for _, k := range cases {
 				add(k)
@@ -77,7 +77,7 @@ func (c Catalog) Resolve(entries []string) ([]Case, error) {
 		}
 		k, ok := byID[e]
 		if !ok {
-			errs = append(errs, fmt.Errorf("%s: o caso não existe no catálogo", e))
+			errs = append(errs, fmt.Errorf("%s: the case does not exist in the catalog", e))
 			continue
 		}
 		add(k)
@@ -113,7 +113,7 @@ func (c Catalog) FeaturesTouching(files []string) []string {
 // de uma pasta) e `?` para expressão regular ancorada.
 func globRegexp(glob string) (*regexp.Regexp, error) {
 	if glob == "" || strings.HasPrefix(glob, "/") {
-		return nil, errors.New("glob vazio ou absoluto")
+		return nil, errors.New("empty or absolute glob")
 	}
 	var b strings.Builder
 	b.WriteString("^")

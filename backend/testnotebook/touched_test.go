@@ -14,7 +14,7 @@ func trackedFiles(t *testing.T) []string {
 	t.Helper()
 	out, err := exec.Command("git", "-C", "../..", "ls-files").Output()
 	if err != nil {
-		t.Skipf("sem git para listar os arquivos: %v", err)
+		t.Skipf("no git to list the files: %v", err)
 	}
 	return strings.Split(strings.TrimSpace(string(out)), "\n")
 }
@@ -32,7 +32,7 @@ func TestEveryPathGlobMatchesSomething(t *testing.T) {
 				continue
 			}
 			if !slices.ContainsFunc(files, re.MatchString) {
-				t.Errorf("%s: o glob %q não casa com arquivo nenhum", f.Feature, g)
+				t.Errorf("%s: the glob %q matches no file", f.Feature, g)
 			}
 		}
 	}
@@ -58,7 +58,7 @@ func TestGlobSemantics(t *testing.T) {
 			t.Fatal(err)
 		}
 		if got := re.MatchString(c.path); got != c.want {
-			t.Errorf("%q contra %q: %v, devia ser %v", c.glob, c.path, got, c.want)
+			t.Errorf("%q against %q: %v, want %v", c.glob, c.path, got, c.want)
 		}
 	}
 }
@@ -75,7 +75,7 @@ func TestFeaturesTouching(t *testing.T) {
 		t.Fatalf("got %v", got)
 	}
 	if got := c.FeaturesTouching([]string{"docs/03-roadmap.md"}); len(got) != 0 {
-		t.Fatalf("doc solto não toca aba nenhuma, e tocou %v", got)
+		t.Fatalf("a loose doc touches no tab, and it touched %v", got)
 	}
 }
 
@@ -98,22 +98,22 @@ func TestResolve(t *testing.T) {
 	// A sabotagem: id digitado errado e aba que não existe reprovam.
 	for _, bad := range []string{"notes.publsh", "shop.*"} {
 		if _, err := c.Resolve([]string{bad}); err == nil {
-			t.Errorf("%s passou, e devia reprovar", bad)
+			t.Errorf("%s was accepted, and should be rejected", bad)
 		}
 	}
 }
 
 func TestParseTouched(t *testing.T) {
-	if _, err := ParseTouched([]byte("cases: [notes.*]\nnote: A lista mudou.\n")); err != nil {
+	if _, err := ParseTouched([]byte("cases: [notes.*]\nnote: The list changed.\n")); err != nil {
 		t.Fatal(err)
 	}
 	for name, raw := range map[string]string{
-		"vazio":            "note: nada\n",
-		"chave errada":     "case: [notes.*]\n",
-		"lista sem nenhum": "cases: []\n",
+		"empty":          "note: nothing\n",
+		"wrong key":      "case: [notes.*]\n",
+		"list with none": "cases: []\n",
 	} {
 		if _, err := ParseTouched([]byte(raw)); err == nil {
-			t.Errorf("%s passou, e devia reprovar", name)
+			t.Errorf("%s was accepted, and should be rejected", name)
 		}
 	}
 }
@@ -148,16 +148,16 @@ func TestChangedCases(t *testing.T) {
 	base := load(t)
 	head := load(t)
 	if got := head.ChangedCases(base); len(got) != 0 {
-		t.Fatalf("catálogo igual e %d casos mudados", len(got))
+		t.Fatalf("same catalog and %d cases changed", len(got))
 	}
 	notes := &head.Features[slices.IndexFunc(head.Features, func(f Feature) bool { return f.Feature == "notes" })]
-	notes.Paths = append(notes.Paths, "outro/**")
+	notes.Paths = append(notes.Paths, "other/**")
 	notes.Cases[0].Requirements = nil
 	if got := head.ChangedCases(base); len(got) != 0 {
-		t.Fatalf("só metadado mudou, e %d casos pedem reteste", len(got))
+		t.Fatalf("only metadata changed, and %d cases ask for a retest", len(got))
 	}
-	notes.Cases[1].Steps = append(notes.Cases[1].Steps, "Mais um passo.")
-	notes.Cases = append(notes.Cases, Case{ID: "notes.brand-new", Title: "Novo"})
+	notes.Cases[1].Steps = append(notes.Cases[1].Steps, "One more step.")
+	notes.Cases = append(notes.Cases, Case{ID: "notes.brand-new", Title: "New"})
 	got := head.ChangedCases(base)
 	var ids []string
 	for _, k := range got {
@@ -170,7 +170,7 @@ func TestChangedCases(t *testing.T) {
 	a := Case{Needs: []string{"push"}, Steps: []string{"x"}}
 	b := Case{Steps: []string{"push", "x"}}
 	if a.TextHash() == b.TextHash() {
-		t.Fatal("item trocado de campo deu o mesmo hash")
+		t.Fatal("an item moved to another field gave the same hash")
 	}
 }
 
@@ -181,26 +181,26 @@ func TestRetestFor(t *testing.T) {
 	mark := Mark{CaseID: k.ID, Hash: k.TextHash(), MarkedAt: t0}
 
 	if r, _ := c.RetestFor(mark, nil); r != RetestNone {
-		t.Fatalf("marca fresca pede reteste: %q", r)
+		t.Fatalf("a fresh mark asks for a retest: %q", r)
 	}
 	old := mark
-	old.Hash = "outro-texto"
+	old.Hash = "other-text"
 	if r, _ := c.RetestFor(old, nil); r != RetestChanged {
-		t.Fatalf("texto mudado devia ser changed, e é %q", r)
+		t.Fatalf("changed text should be changed, and it is %q", r)
 	}
 	before := []Arrival{{File: "a.yaml", Cases: []string{k.ID}, SeenAt: t0.Add(-time.Hour)}}
 	if r, _ := c.RetestFor(mark, before); r != RetestNone {
-		t.Fatalf("declaração anterior à marca pede reteste: %q", r)
+		t.Fatalf("a declaration older than the mark asks for a retest: %q", r)
 	}
 	after := []Arrival{
-		{File: "outra.yaml", Cases: []string{"account.*"}, SeenAt: t0.Add(time.Hour)},
-		{File: "avisos.yaml", Cases: []string{"notes.*"}, SeenAt: t0.Add(time.Hour)},
+		{File: "other.yaml", Cases: []string{"account.*"}, SeenAt: t0.Add(time.Hour)},
+		{File: "notes.yaml", Cases: []string{"notes.*"}, SeenAt: t0.Add(time.Hour)},
 	}
-	if r, f := c.RetestFor(mark, after); r != RetestTouched || f != "avisos.yaml" {
-		t.Fatalf("declaração da aba depois da marca: %q %q", r, f)
+	if r, f := c.RetestFor(mark, after); r != RetestTouched || f != "notes.yaml" {
+		t.Fatalf("tab declaration after the mark: %q %q", r, f)
 	}
-	if r, _ := c.RetestFor(Mark{CaseID: "notes.sumiu"}, after); r != RetestNone {
-		t.Fatalf("caso que saiu do catálogo não tem o que retestar: %q", r)
+	if r, _ := c.RetestFor(Mark{CaseID: "notes.gone"}, after); r != RetestNone {
+		t.Fatalf("a case that left the catalog has nothing to retest: %q", r)
 	}
 }
 
@@ -212,6 +212,6 @@ func TestDeclarationsEmbedded(t *testing.T) {
 	}
 	files, _ := filepath.Glob(filepath.Join("touched", "*.yaml"))
 	if len(ds) != len(files) {
-		t.Fatalf("%d embutidas e %d no disco", len(ds), len(files))
+		t.Fatalf("%d embedded and %d on disk", len(ds), len(files))
 	}
 }

@@ -14,48 +14,48 @@ const publicPageCSP = "default-src 'none'; style-src 'unsafe-inline'; " +
 // publicPageStyle é a folha embutida: uma requisição a menos, e nada de abrir
 // `style-src` para `'self'`.
 const publicPageStyle = `
-:root { color-scheme: light dark; --tinta: #1a1a1a; --fundo: #fbfaf8; --papel: #fff;
-        --borda: #e4e0d9; --fraco: #6b6660; --marca: #1f5fbf; --sobre-marca: #fff; --erro: #a33; }
+:root { color-scheme: light dark; --ink: #1a1a1a; --bg: #fbfaf8; --surface: #fff;
+        --border: #e4e0d9; --muted: #6b6660; --brand: #1f5fbf; --on-brand: #fff; --error: #a33; }
 @media (prefers-color-scheme: dark) {
-  :root { --tinta: #ece9e4; --fundo: #161513; --papel: #211f1c; --borda: #35322d;
-          --fraco: #a09a92; --marca: #8ab8ff; --sobre-marca: #1a1a1a; --erro: #e88; }
+  :root { --ink: #ece9e4; --bg: #161513; --surface: #211f1c; --border: #35322d;
+          --muted: #a09a92; --brand: #8ab8ff; --on-brand: #1a1a1a; --error: #e88; }
 }
 * { box-sizing: border-box; }
-body { margin: 0; background: var(--fundo); color: var(--tinta);
+body { margin: 0; background: var(--bg); color: var(--ink);
        font: 16px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
 header, main, footer { max-width: 34rem; margin: 0 auto; padding: 0 1.25rem; }
 header { padding-top: 1.5rem; }
-.marca { font-weight: 700; letter-spacing: .04em; text-transform: uppercase;
-         font-size: .78rem; color: var(--marca); margin: 0 0 1rem; }
-main { background: var(--papel); border: 1px solid var(--borda); border-radius: 14px;
+.brand { font-weight: 700; letter-spacing: .04em; text-transform: uppercase;
+         font-size: .78rem; color: var(--brand); margin: 0 0 1rem; }
+main { background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
        padding: 1.5rem 1.25rem; }
 h1 { font-size: 1.4rem; line-height: 1.25; margin: 0 0 .5rem; }
 h2 { font-size: 1.05rem; margin: 1.5rem 0 .5rem; }
 p { margin: 0 0 .75rem; }
 ul { margin: 0 0 .75rem; padding-left: 1.2rem; }
 li { margin: 0 0 .3rem; }
-.fraco, .ajuda, .local { color: var(--fraco); font-size: .9rem; }
-.ajuda { display: block; }
-.erro { background: rgba(170,51,51,.12); border-left: 3px solid var(--erro);
+.muted, .hint, .place { color: var(--muted); font-size: .9rem; }
+.hint { display: block; }
+.error { background: rgba(170,51,51,.12); border-left: 3px solid var(--error);
         padding: .6rem .75rem; border-radius: 4px; }
 label { display: block; margin: 0 0 .9rem; font-size: .95rem; }
 input[type=text], input[type=email], input[type=tel], input[type=number],
 input[type=date], textarea, select {
   display: block; width: 100%; margin-top: .3rem; padding: .6rem .7rem;
-  border: 1px solid var(--borda); border-radius: 8px; background: var(--fundo);
-  color: var(--tinta); font: inherit; }
+  border: 1px solid var(--border); border-radius: 8px; background: var(--bg);
+  color: var(--ink); font: inherit; }
 textarea { min-height: 5rem; }
-fieldset { border: 1px solid var(--borda); border-radius: 10px; margin: 0 0 1rem;
+fieldset { border: 1px solid var(--border); border-radius: 10px; margin: 0 0 1rem;
            padding: .75rem .9rem; }
 legend { font-weight: 600; font-size: .95rem; padding: 0 .3rem; }
 button { width: 100%; padding: .85rem; border: 0; border-radius: 10px;
-         background: var(--marca); color: var(--sobre-marca); font: inherit; font-weight: 700;
+         background: var(--brand); color: var(--on-brand); font: inherit; font-weight: 700;
          cursor: pointer; }
-.botoes { margin-top: 1.25rem; }
-a { color: var(--marca); }
-footer { padding: 1rem 1.25rem 2rem; font-size: .8rem; color: var(--fraco); text-align: center; }
-form.enxuto button { background: transparent; color: var(--erro);
-                     border: 1px solid var(--borda); font-weight: 400; }
+.buttons { margin-top: 1.25rem; }
+a { color: var(--brand); }
+footer { padding: 1rem 1.25rem 2rem; font-size: .8rem; color: var(--muted); text-align: center; }
+form.compact button { background: transparent; color: var(--error);
+                     border: 1px solid var(--border); font-weight: 400; }
 `
 
 // setPublicPageHeaders é o cinto das páginas sem script: `no-store` porque a

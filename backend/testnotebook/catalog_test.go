@@ -24,7 +24,7 @@ func requirementsInDocs(t *testing.T) map[string]bool {
 		set[m] = true
 	}
 	if len(set) == 0 {
-		t.Fatal("nenhum RF em 01-requirements.md: a leitura quebrou")
+		t.Fatal("no RF in 01-requirements.md: the parsing broke")
 	}
 	return set
 }
@@ -66,7 +66,7 @@ func TestCatalogIsValid(t *testing.T) {
 		names = append(names, f.Feature)
 	}
 	if !slices.Equal(names, KnownFeatures) {
-		t.Fatalf("as abas do catálogo, na ordem, têm de ser KnownFeatures:\n got %v\nwant %v", names, KnownFeatures)
+		t.Fatalf("the catalog tabs, in order, have to be KnownFeatures:\n got %v\nwant %v", names, KnownFeatures)
 	}
 }
 
@@ -74,49 +74,49 @@ func TestCatalogIsValid(t *testing.T) {
 func TestValidateCatchesEachDefect(t *testing.T) {
 	good := func() Catalog {
 		return Catalog{Features: []Feature{{
-			Feature: "notes", Title: "Avisos", Order: 1, Paths: []string{"backend/internal/api/notes.go"},
+			Feature: "notes", Title: "Notes", Order: 1, Paths: []string{"backend/internal/api/notes.go"},
 			Cases: []Case{{
-				ID: "notes.publish", Title: "Publicar um aviso",
+				ID: "notes.publish", Title: "Publish a note",
 				Platforms: []Platform{PlatformIOS}, Audience: AudienceEveryone,
 				Needs: []string{"second-account", "permission:publish"}, Requirements: []string{"RF-01"},
 				Pending: []string{"8b"},
-				Steps:   []string{"Abra os Avisos."}, Expected: "O aviso aparece.",
+				Steps:   []string{"Open the Notes."}, Expected: "The note appears.",
 			}},
 		}}}
 	}
 	reqs := map[string]bool{"RF-01": true}
 	pend := map[string]bool{"8": true}
 	if err := good().Validate(reqs, pend); err != nil {
-		t.Fatalf("o caso bom reprovou: %v", err)
+		t.Fatalf("the good case was rejected: %v", err)
 	}
 	cases := map[string]func(c *Catalog){
-		"id repetido": func(c *Catalog) {
+		"repeated id": func(c *Catalog) {
 			c.Features[0].Cases = append(c.Features[0].Cases, c.Features[0].Cases[0])
 		},
-		"aba desconhecida":       func(c *Catalog) { c.Features[0].Feature = "shop"; c.Features[0].Cases[0].ID = "shop.x" },
-		"id de outra aba":        func(c *Catalog) { c.Features[0].Cases[0].ID = "account.x" },
-		"plataforma inválida":    func(c *Catalog) { c.Features[0].Cases[0].Platforms = []Platform{"windows"} },
-		"sem plataforma":         func(c *Catalog) { c.Features[0].Cases[0].Platforms = nil },
-		"tutorial vazio":         func(c *Catalog) { c.Features[0].Cases[0].Steps = nil },
-		"passo em branco":        func(c *Catalog) { c.Features[0].Cases[0].Steps = []string{"  "} },
-		"sem resultado esperado": func(c *Catalog) { c.Features[0].Cases[0].Expected = "" },
-		"RF que não existe":      func(c *Catalog) { c.Features[0].Cases[0].Requirements = []string{"RF-999"} },
-		"audience inválida":      func(c *Catalog) { c.Features[0].Cases[0].Audience = "leaders" },
-		"exigência desconhecida": func(c *Catalog) { c.Features[0].Cases[0].Needs = []string{"wifi"} },
-		"permissão inexistente":  func(c *Catalog) { c.Features[0].Cases[0].Needs = []string{"permission:root"} },
-		"pendência sem arquivo":  func(c *Catalog) { c.Features[0].Cases[0].Pending = []string{"99"} },
-		"aba sem título":         func(c *Catalog) { c.Features[0].Title = "" },
-		"aba sem caso":           func(c *Catalog) { c.Features[0].Cases = nil },
-		"caso sem título":        func(c *Catalog) { c.Features[0].Cases[0].Title = " " },
-		"aba sem paths":          func(c *Catalog) { c.Features[0].Paths = nil },
-		"glob absoluto":          func(c *Catalog) { c.Features[0].Paths = []string{"/etc/passwd"} },
+		"unknown tab":               func(c *Catalog) { c.Features[0].Feature = "shop"; c.Features[0].Cases[0].ID = "shop.x" },
+		"id from another tab":       func(c *Catalog) { c.Features[0].Cases[0].ID = "account.x" },
+		"invalid platform":          func(c *Catalog) { c.Features[0].Cases[0].Platforms = []Platform{"windows"} },
+		"no platform":               func(c *Catalog) { c.Features[0].Cases[0].Platforms = nil },
+		"empty tutorial":            func(c *Catalog) { c.Features[0].Cases[0].Steps = nil },
+		"blank step":                func(c *Catalog) { c.Features[0].Cases[0].Steps = []string{"  "} },
+		"no expected result":        func(c *Catalog) { c.Features[0].Cases[0].Expected = "" },
+		"RF that does not exist":    func(c *Catalog) { c.Features[0].Cases[0].Requirements = []string{"RF-999"} },
+		"invalid audience":          func(c *Catalog) { c.Features[0].Cases[0].Audience = "leaders" },
+		"unknown need":              func(c *Catalog) { c.Features[0].Cases[0].Needs = []string{"wifi"} },
+		"nonexistent permission":    func(c *Catalog) { c.Features[0].Cases[0].Needs = []string{"permission:root"} },
+		"pending item with no file": func(c *Catalog) { c.Features[0].Cases[0].Pending = []string{"99"} },
+		"tab with no title":         func(c *Catalog) { c.Features[0].Title = "" },
+		"tab with no case":          func(c *Catalog) { c.Features[0].Cases = nil },
+		"case with no title":        func(c *Catalog) { c.Features[0].Cases[0].Title = " " },
+		"tab with no paths":         func(c *Catalog) { c.Features[0].Paths = nil },
+		"absolute glob":             func(c *Catalog) { c.Features[0].Paths = []string{"/etc/passwd"} },
 	}
 	for name, sabotage := range cases {
 		t.Run(name, func(t *testing.T) {
 			c := good()
 			sabotage(&c)
 			if err := c.Validate(reqs, pend); err == nil {
-				t.Fatal("passou, e devia reprovar")
+				t.Fatal("it was accepted, and should be rejected")
 			}
 		})
 	}
@@ -124,16 +124,16 @@ func TestValidateCatchesEachDefect(t *testing.T) {
 
 // Chave errada no YAML reprova na leitura, e o arquivo tem o nome da aba.
 func TestLoadRejectsUnknownKeyAndMisnamedFile(t *testing.T) {
-	ok := "feature: notes\ntitle: Avisos\norder: 1\ncases:\n  - id: notes.a\n    title: A\n    expected: B\n"
+	ok := "feature: notes\ntitle: Notes\norder: 1\ncases:\n  - id: notes.a\n    title: A\n    expected: B\n"
 	if _, err := loadFrom(fstest.MapFS{"cases/notes.yaml": {Data: []byte(ok)}}, "cases"); err != nil {
-		t.Fatalf("o arquivo bom reprovou: %v", err)
+		t.Fatalf("the good file was rejected: %v", err)
 	}
 	typo := strings.Replace(ok, "expected:", "expect:", 1)
 	if _, err := loadFrom(fstest.MapFS{"cases/notes.yaml": {Data: []byte(typo)}}, "cases"); err == nil {
-		t.Fatal("`expect:` passou; chave desconhecida tem de reprovar")
+		t.Fatal("`expect:` was accepted; an unknown key has to be rejected")
 	}
 	if _, err := loadFrom(fstest.MapFS{"cases/shop.yaml": {Data: []byte(ok)}}, "cases"); err == nil {
-		t.Fatal("notes em shop.yaml passou; o arquivo tem o nome da aba")
+		t.Fatal("notes in shop.yaml was accepted; the file carries the tab name")
 	}
 }
 
@@ -146,13 +146,13 @@ func TestPermissionsMatchTheBackend(t *testing.T) {
 	}
 	m := regexp.MustCompile(`Role +string ` + "`" + `json:"role,omitempty" enum:"([a-z_,]+)"`).FindSubmatch(raw)
 	if m == nil {
-		t.Fatal("não achei o enum de papéis no dev.go; o teste precisa ser reapontado")
+		t.Fatal("could not find the role enum in dev.go; this test needs a new target")
 	}
 	backend := strings.Split(string(m[1]), ",")
 	slices.Sort(backend)
 	ours := slices.Clone(Permissions)
 	slices.Sort(ours)
 	if !slices.Equal(backend, ours) {
-		t.Fatalf("o backend concede %v e o catálogo conhece %v", backend, ours)
+		t.Fatalf("the backend grants %v and the catalog knows %v", backend, ours)
 	}
 }

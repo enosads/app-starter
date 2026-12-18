@@ -41,6 +41,7 @@ import com.example.starter.data.Flags
 import com.example.starter.data.Note
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -56,29 +57,29 @@ fun NotesScreen(model: NotesViewModel, canPublish: Boolean, modifier: Modifier =
                 item { Text(notice.text(), style = MaterialTheme.typography.bodySmall) }
             }
             if (model.error != null) item { ErrorLine(model.error) }
-            if (model.loaded && model.notes.isEmpty()) item { Text("Nenhum aviso ainda") }
+            if (model.loaded && model.notes.isEmpty()) item { Text("No notes yet") }
             items(model.notes, key = { it.id }) { note ->
                 NoteCard(note, canPublish, onDelete = { deleting = note })
             }
             if (model.nextCursor != null) {
-                item { TextButton(onClick = model::loadMore) { Text("Carregar mais") } }
+                item { TextButton(onClick = model::loadMore) { Text("Load more") } }
             }
         }
     }
     deleting?.let { note ->
         AlertDialog(
             onDismissRequest = { deleting = null },
-            title = { Text("Apagar este aviso?") },
+            title = { Text("Delete this note?") },
             text = { Text(note.title) },
             confirmButton = {
-                TextButton(onClick = { deleting = null; model.delete(note) }) { Text("Apagar") }
+                TextButton(onClick = { deleting = null; model.delete(note) }) { Text("Delete") }
             },
-            dismissButton = { TextButton(onClick = { deleting = null }) { Text("Cancelar") } },
+            dismissButton = { TextButton(onClick = { deleting = null }) { Text("Cancel") } },
         )
     }
 }
 
-private val noteDate = DateTimeFormatter.ofPattern("dd/MM 'às' HH:mm")
+private val noteDate = DateTimeFormatter.ofPattern("MMM d, HH:mm", Locale.ENGLISH)
 
 @Composable
 private fun NoteCard(note: Note, canPublish: Boolean, onDelete: () -> Unit) {
@@ -93,10 +94,10 @@ private fun NoteCard(note: Note, canPublish: Boolean, onDelete: () -> Unit) {
                             .setType("text/plain")
                             .putExtra(Intent.EXTRA_TEXT, note.title + "\n\n" + note.body)
                         context.startActivity(Intent.createChooser(send, null))
-                    }) { Icon(Icons.Filled.Share, contentDescription = "Compartilhar aviso") }
+                    }) { Icon(Icons.Filled.Share, contentDescription = "Share note") }
                 }
                 if (canPublish) {
-                    IconButton(onClick = onDelete) { Icon(Icons.Filled.Delete, contentDescription = "Apagar aviso") }
+                    IconButton(onClick = onDelete) { Icon(Icons.Filled.Delete, contentDescription = "Delete note") }
                 }
             }
             if (note.body.isNotEmpty()) Text(note.body)
@@ -122,15 +123,15 @@ fun NoteEditorSheet(model: NotesViewModel, onDismiss: () -> Unit) {
             Modifier.padding(16.dp).imePadding(),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text("Novo aviso", style = MaterialTheme.typography.titleLarge)
-            OutlinedTextField(title, { title = it }, label = { Text("Título") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(body, { body = it }, label = { Text("Texto") }, minLines = 5, modifier = Modifier.fillMaxWidth())
+            Text("New note", style = MaterialTheme.typography.titleLarge)
+            OutlinedTextField(title, { title = it }, label = { Text("Title") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(body, { body = it }, label = { Text("Text") }, minLines = 5, modifier = Modifier.fillMaxWidth())
             ErrorLine(model.error)
             Button(
                 onClick = { model.publish(title, body, onDismiss) },
                 enabled = title.isNotBlank(),
                 modifier = Modifier.fillMaxWidth(),
-            ) { Text("Publicar") }
+            ) { Text("Publish") }
         }
     }
 }

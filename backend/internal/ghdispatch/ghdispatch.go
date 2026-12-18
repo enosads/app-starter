@@ -1,8 +1,8 @@
 // Package ghdispatch dispara um `repository_dispatch` no GitHub: é a ponta do
-// backend no conserto automático do caderno de testes (o erro vira PR em rascunho). Quem
+// backend no conserto automático do test notebook (o erro vira PR em rascunho). Quem
 // recebe é o workflow `test-notebook-fix.yml`, que roda o Claude Code.
 //
-// Sem token o despacho é o de log: o caderno funciona igual e o workflow
+// Sem token o despacho é o de log: o notebook funciona igual e o workflow
 // simplesmente não roda — o mesmo desligamento por variável do push e do
 // gateway de pagamento.
 package ghdispatch
@@ -42,7 +42,7 @@ func (g GitHub) Dispatch(ctx context.Context, eventType string, payload map[stri
 	// O GitHub aceita no máximo 10 chaves no client_payload; passar disso é
 	// 422 lá, e melhor descobrir aqui.
 	if len(payload) > 10 {
-		return fmt.Errorf("client_payload com %d chaves; o GitHub aceita 10", len(payload))
+		return fmt.Errorf("client_payload with %d keys; GitHub accepts 10", len(payload))
 	}
 	body, err := json.Marshal(map[string]any{"event_type": eventType, "client_payload": payload})
 	if err != nil {
@@ -71,7 +71,7 @@ func (g GitHub) Dispatch(ctx context.Context, eventType string, payload map[stri
 	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode != http.StatusNoContent {
 		msg, _ := io.ReadAll(io.LimitReader(resp.Body, 512))
-		return fmt.Errorf("repository_dispatch respondeu %d: %s", resp.StatusCode, msg)
+		return fmt.Errorf("repository_dispatch returned %d: %s", resp.StatusCode, msg)
 	}
 	return nil
 }
@@ -82,6 +82,6 @@ type Log struct{ Log *slog.Logger }
 func (l Log) Enabled() bool { return false }
 
 func (l Log) Dispatch(_ context.Context, eventType string, payload map[string]any) error {
-	l.Log.Info("despacho ao GitHub desligado (sem GITHUB_DISPATCH_TOKEN)", "evento", eventType, "caso", payload["case_id"])
+	l.Log.Info("GitHub dispatch is off (no GITHUB_DISPATCH_TOKEN)", "event", eventType, "case", payload["case_id"])
 	return nil
 }

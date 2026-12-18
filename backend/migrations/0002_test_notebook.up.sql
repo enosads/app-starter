@@ -1,9 +1,9 @@
--- O caderno de testes (ADR 03). O catálogo de casos **não**
+-- O test notebook (ADR 03). O catálogo de casos **não**
 -- mora aqui: é YAML versionado, embutido no binário (backend/testnotebook). O
 -- banco guarda só o que muda numa rodada, e a chave do caso é o id do YAML —
 -- por isso `case_id` é texto, sem FK.
 
--- A rodada: uma passada pelo caderno, com os builds que foram testados.
+-- A rodada: uma passada pelo notebook, com os builds que foram testados.
 -- Rodada fechada é só leitura; o histórico fica para comparar.
 CREATE TABLE test_runs (
     id            uuid PRIMARY KEY DEFAULT gen_random_uuid(),

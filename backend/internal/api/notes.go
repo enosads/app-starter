@@ -2,7 +2,7 @@ package api
 
 // A fatia de exemplo: avisos. Pequena de propósito, mas com tudo o que uma fatia
 // costuma ter — leitura pública paginada por cursor, escrita atrás de permissão,
-// validação com mensagem em português e caso no caderno de testes.
+// validação com mensagem em português e caso no test notebook.
 
 import (
 	"context"
@@ -31,13 +31,13 @@ func noteToJSON(n sqlc.Note) noteJSON {
 }
 
 type listNotesInput struct {
-	Cursor string `query:"cursor" doc:"O next_cursor da página anterior. Opaco: não o monte à mão"`
+	Cursor string `query:"cursor" doc:"The next_cursor of the previous page. Opaque: do not build it by hand"`
 }
 
 type listNotesOutput struct {
 	Body struct {
 		Notes      []noteJSON `json:"notes"`
-		NextCursor string     `json:"next_cursor,omitempty" doc:"Ausente na última página"`
+		NextCursor string     `json:"next_cursor,omitempty" doc:"Missing on the last page"`
 	}
 }
 
@@ -45,7 +45,7 @@ type listNotesOutput struct {
 func (s *Server) listNotes(ctx context.Context, in *listNotesInput) (*listNotesOutput, error) {
 	at, id, err := decodeCursorDesc(in.Cursor)
 	if err != nil {
-		return nil, errorf(http.StatusBadRequest, "invalid_cursor", "cursor inválido")
+		return nil, errorf(http.StatusBadRequest, "invalid_cursor", "invalid cursor")
 	}
 	rows, err := s.q.ListNotes(ctx, sqlc.ListNotesParams{BeforeAt: at, BeforeID: id, PageLimit: notesPageSize + 1})
 	if err != nil {
@@ -72,15 +72,15 @@ func (s *Server) requirePublish(ctx context.Context) (authz.Actor, error) {
 		return actor, businessError(s.log, err)
 	}
 	if !actor.CanPublish() {
-		return actor, errorf(http.StatusForbidden, "forbidden", "você não tem permissão para publicar avisos")
+		return actor, errorf(http.StatusForbidden, "forbidden", "you do not have permission to publish notes")
 	}
 	return actor, nil
 }
 
 type createNoteInput struct {
 	Body struct {
-		Title string `json:"title" doc:"De 1 a 120 caracteres"`
-		Body  string `json:"body,omitempty" doc:"Até 4000 caracteres"`
+		Title string `json:"title" doc:"1 to 120 characters"`
+		Body  string `json:"body,omitempty" doc:"Up to 4000 characters"`
 	}
 }
 
@@ -95,10 +95,10 @@ func (s *Server) createNote(ctx context.Context, in *createNoteInput) (*noteOutp
 	}
 	title, body := strings.TrimSpace(in.Body.Title), strings.TrimSpace(in.Body.Body)
 	if title == "" || utf8.RuneCountInString(title) > 120 {
-		return nil, validationError("o título vai de 1 a 120 caracteres")
+		return nil, validationError("the title must have 1 to 120 characters")
 	}
 	if utf8.RuneCountInString(body) > 4000 {
-		return nil, validationError("o texto vai até 4000 caracteres")
+		return nil, validationError("the text can have up to 4000 characters")
 	}
 	author := actor.UserID
 	n, err := s.q.CreateNote(ctx, sqlc.CreateNoteParams{AuthorID: &author, Title: title, Body: body})
@@ -118,14 +118,14 @@ func (s *Server) deleteNote(ctx context.Context, in *noteIDInput) (*struct{}, er
 	}
 	id, err := uuid.Parse(in.ID)
 	if err != nil {
-		return nil, errorf(http.StatusNotFound, "not_found", "não encontrado")
+		return nil, errorf(http.StatusNotFound, "not_found", "not found")
 	}
 	n, err := s.q.DeleteNote(ctx, id)
 	if err != nil {
 		return nil, businessError(s.log, err)
 	}
 	if n == 0 {
-		return nil, errorf(http.StatusNotFound, "not_found", "não encontrado")
+		return nil, errorf(http.StatusNotFound, "not_found", "not found")
 	}
 	return nil, nil
 }

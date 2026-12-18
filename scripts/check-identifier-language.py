@@ -1,15 +1,18 @@
 #!/usr/bin/env python3
-"""Confere que os identificadores do código estão em inglês.
+"""Confere que o código está em inglês; só o comentário é em português.
 
-A regra do repositório é "identificador em inglês, prosa em português": nome de
-variável, função, tipo, parâmetro e de arquivo em inglês; comentário, texto de
-tela e mensagem em português. Ela se perdeu em várias fatias, e o resgate no
-olho não converge. Este verificador olha **só** o que é nome:
+A regra do repositório é "tudo em inglês, menos comentário e `docs/`": nome de
+variável, função, tipo, parâmetro e arquivo, e também valor, texto de tela,
+mensagem de erro e log. No olho ela se perde, então este verificador olha:
 
 - os nós de identificador da árvore sintática (tree-sitter) de Go, Swift,
-  Kotlin, Bash e SQL — comentário e string nunca entram, porque não são nós de
-  identificador;
+  Kotlin, TypeScript, Bash e SQL;
+- os nós de string das mesmas linguagens, sem o comentário que houver dentro
+  deles (CSS, HTML e SQL embutidos);
+- cada linha de YAML, TOML e Makefile, sem o comentário;
 - os nomes de arquivo e de pasta versionados.
+
+Numa string, palavra com acento também é marcada: o inglês não tem.
 
 Cada nome é quebrado em palavras (camelCase, snake_case, kebab-case) e uma
 palavra é marcada quando está no dicionário pt-BR e **não** no inglês (os dois
@@ -113,7 +116,7 @@ def load_portuguese_only() -> set[str]:
     key = re.sub(r"[^A-Za-z0-9.]+", "_", f"{DICT_PT}-{DICT_EN}")
     cached = CACHE_DIR / f"pt-only-{key}.txt.gz"
     if not cached.exists():
-        print("lang-check: montando o dicionário (só na primeira vez)…", file=sys.stderr)
+        print("lang-check: building the dictionary (first run only)…", file=sys.stderr)
         work = CACHE_DIR / "build"
         work.mkdir(parents=True, exist_ok=True)
         english = {strip_accents(w.lstrip("~")) for w in _dump_trie(DICT_EN, "en_US.trie.gz", work)}
@@ -155,12 +158,14 @@ def _languages():
     import tree_sitter_kotlin
     import tree_sitter_sql
     import tree_sitter_swift
+    import tree_sitter_typescript
 
     go = Language(tree_sitter_go.language())
     swift = Language(tree_sitter_swift.language())
     kotlin = Language(tree_sitter_kotlin.language())
     bash = Language(tree_sitter_bash.language())
     sql = Language(tree_sitter_sql.language())
+    typescript = Language(tree_sitter_typescript.language_typescript())
     # Por extensão: a gramática e os tipos de nó que são nome. Só folhas — o
     # que é comentário ou string nunca é um destes tipos.
     return {
@@ -173,7 +178,65 @@ def _languages():
         # o que é nosso é variável e função declarada.
         ".sh": (bash, {"variable_name", "function_definition.name"}),
         ".sql": (sql, {"identifier"}),
+        ".ts": (typescript, {"identifier", "property_identifier", "type_identifier",
+                             "shorthand_property_identifier",
+                             "shorthand_property_identifier_pattern"}),
     }
+
+
+# Os nós que carregam o texto de uma string, em cada gramática.
+STRING_KINDS = {
+    "interpreted_string_literal", "raw_string_literal",        # Go
+    "line_str_text", "multi_line_str_text",                    # Swift
+    "string_content",                                          # Kotlin e Bash
+    "raw_string",                                              # Bash
+    "heredoc_body",                                            # Bash
+    "string_fragment",                                         # TypeScript
+    "literal",                                                 # SQL
+}
+
+# Comentário dentro de string: CSS e gabarito (`/* */`), HTML, SQL (`--`) e o do
+# script embutido num heredoc (`#`, que no CSS abriria um seletor de id).
+EMBEDDED_COMMENT = re.compile(r"/\*.*?\*/|<!--.*?-->|^[ \t]*(?:--|# )[^\n]*", re.DOTALL | re.MULTILINE)
+
+# O que é lido linha a linha, com `#` de comentário.
+LINE_SUFFIXES = (".yml", ".yaml", ".toml")
+LINE_COMMENT = re.compile(r"(^|\s)#(?!#).*$")
+# Hash de action fixada, checksum: letra solta no meio de número não é palavra.
+HEX = re.compile(r"\b[0-9a-f]{12,}\b")
+# O `(?<!\d)` dispensa unidade de medida: `.04em`.
+TEXT_WORD = re.compile(r"(?<![^\W_])[^\W\d_]+")
+
+
+def blank(match: re.Match) -> str:
+    """Apaga o trecho sem mudar a contagem de linhas."""
+    return "\n" * match[0].count("\n")
+
+
+def strings(path: Path, language):
+    """Gera (texto, linha) de cada string do arquivo."""
+    from tree_sitter import Parser
+
+    src = path.read_bytes()
+    if GENERATED_HEADER.search(src[:2048]):
+        return
+    stack = [Parser(language).parse(src).root_node]
+    while stack:
+        node = stack.pop()
+        if node.type in STRING_KINDS:
+            text = EMBEDDED_COMMENT.sub(blank, src[node.start_byte:node.end_byte].decode(errors="replace"))
+            # `\n` e `%s` colam na palavra seguinte, e ela deixaria de ser achada.
+            text = re.sub(r"\\[a-z]|%[-+#0-9.]*[a-zA-Z]", " ", text)
+            for offset, line in enumerate(text.split("\n")):
+                yield line, node.start_point[0] + 1 + offset
+        else:
+            stack.extend(node.children)
+
+
+def plain_lines(path: Path):
+    """Gera (texto, linha) de YAML, TOML e Makefile, sem o comentário."""
+    for number, line in enumerate(path.read_text(encoding="utf-8").split("\n"), 1):
+        yield LINE_COMMENT.sub("", line), number
 
 
 # Renomear uma coluna para o inglês obriga a migração a citar o nome antigo: de
@@ -221,10 +284,9 @@ def tracked_files() -> list[str]:
     return [p for p in out.decode().split("\0") if p and not p.startswith(EXCLUDED_PREFIXES)]
 
 
-# Pastas que não pagam a regra do arquivo tocado: os ADRs se renomeiam todos
-# juntos ou nenhum, os roteiros num PR só de docs, e `pedido/` é
-# provisório e vai ser apagado.
-TOUCHED_EXEMPT = ("docs/", "pedido/")
+# Pastas que não pagam a regra do arquivo tocado: os docs se renomeiam todos
+# juntos, num PR só deles, ou nenhum.
+TOUCHED_EXEMPT = ("docs/",)
 
 
 def touched_files(base: str) -> list[str]:
@@ -246,8 +308,8 @@ def check_touched(base: str, baseline) -> int:
     stale = [f for f in touched_files(base) if f in named]
     if not stale:
         return 0
-    print("Arquivo alterado com nome em português — renomeie no mesmo PR (CLAUDE.md:")
-    print("todo arquivo em que você mexer sai no padrão), e re-chaveie a baseline:")
+    print("Changed file with a Portuguese name — rename it in the same PR (CLAUDE.md:")
+    print("every file you touch comes out in the standard), and re-key the baseline:")
     for f in stale:
         print(f"  {f}")
     return 1
@@ -257,6 +319,17 @@ class Checker:
     def __init__(self):
         self.portuguese = load_portuguese_only()
         self.exceptions, self.phrases = load_exceptions()
+
+    def flagged_text(self, text: str) -> list[str]:
+        """As palavras portuguesas de um texto: as do dicionário e as com acento."""
+        hits = []
+        for word in TEXT_WORD.findall(HEX.sub("", text)):
+            accented = not word.isascii() and strip_accents(word).isascii()
+            if accented and strip_accents(word) not in self.exceptions:
+                hits.append(word)
+            else:
+                hits.extend(self.flagged(word))
+        return hits
 
     def flagged(self, name: str) -> list[str]:
         parts = split_words(name)
@@ -310,6 +383,15 @@ def scan(checker: Checker, files: list[str]):
             language, kinds = languages[ext]
             for name, line in identifiers(ROOT / rel, language, kinds):
                 note((rel, "id", name), line, name)
+            texts = strings(ROOT / rel, language)
+        elif (ext in LINE_SUFFIXES or base == "Makefile") and (ROOT / rel).is_file():
+            texts = plain_lines(ROOT / rel)
+        else:
+            continue
+        for text, line in texts:
+            for word in checker.flagged_text(text):
+                found[(rel, "text", word)].append(line)
+                words[(rel, "text", word)] = [text.strip()[:80]]
     return found, words
 
 
@@ -348,32 +430,45 @@ def report(found, words):
         by_lang[lang] += 1
         by_file[path] += 1
         names[name] = words[(path, kind, name)]
-    print(f"{len(found)} entradas, {len(names)} nomes distintos")
-    print("por linguagem:", ", ".join(f"{k} {v}" for k, v in by_lang.most_common()))
-    print("arquivos mais carregados:")
+    print(f"{len(found)} entries, {len(names)} distinct names")
+    print("by language:", ", ".join(f"{k} {v}" for k, v in by_lang.most_common()))
+    print("files with the most:")
     for path, n in by_file.most_common(10):
         print(f"  {n:5d}  {path}")
     words_count = collections.Counter(w for hits in names.values() for w in hits)
-    print("palavras mais frequentes:", ", ".join(f"{w} {c}" for w, c in words_count.most_common(40)))
+    print("most frequent words:", ", ".join(f"{w} {c}" for w, c in words_count.most_common(40)))
 
 
 # A sabotagem, versionada: em cada linguagem, o mesmo nome português como
-# identificador (tem de reprovar) e só em comentário e string (tem de passar).
+# identificador e como string (têm de reprovar) e só em comentário (tem de passar).
 SELF_TEST = {
     ".go": ("func listarInscricoes() {}\n",
-            "// listarInscricoes devolve as inscrições\nfunc listRegistrations() { _ = \"listarInscricoes\" }\n"),
+            "var label = \"Nova inscrição\"\n",
+            "// listarInscricoes devolve as inscrições\nfunc listRegistrations() { _ = \"new\" }\n"),
     ".swift": ("let corDoTexto = 1\n",
-               "// corDoTexto é a cor\nlet textColor = \"corDoTexto\"\n"),
+               "let label = \"Excluir a conta\"\n",
+               "// corDoTexto é a cor\nlet textColor = \"dark\"\n"),
     ".kt": ("val corDoTexto = 1\n",
-            "// corDoTexto é a cor\nval textColor = \"corDoTexto\"\n"),
+            "val label = \"Excluir a conta\"\n",
+            "// corDoTexto é a cor\nval textColor = \"dark\"\n"),
+    ".ts": ("const corDoTexto = 1;\n",
+            "const label = `pedido recusado`;\n",
+            "// corDoTexto é a cor\nconst textColor = \"dark\";\n"),
     ".sh": ("PEDIDO_ID=1\nconferir_pedido() { :; }\n",
-            "# PEDIDO_ID e conferir_pedido ficam no comentário\nORDER_ID=\"PEDIDO_ID\"\n"),
+            "echo \"pedido recusado\"\n",
+            "# PEDIDO_ID e conferir_pedido ficam no comentário\nORDER_ID=\"1\"\n"),
+    ".yaml": ("inscricao: 1\n",
+              "title: Excluir a conta\n",
+              "# a conta excluída\ntitle: Delete the account\n"),
     ".sql": ("ALTER TABLE events ADD COLUMN presencial boolean;\n",
-             "-- a coluna presencial virou in_person\nUPDATE events SET kind = 'presencial';\n"),
+             "UPDATE events SET kind = 'presencial';\n",
+             "-- a coluna presencial virou in_person\nUPDATE events SET kind = 'in_person';\n"),
     # O nome antigo de um RENAME passa; o mesmo nome do lado novo reprova.
     ".up.sql": ("ALTER TABLE events RENAME COLUMN in_person TO presencial;\n",
+                None,
                 "ALTER TABLE events RENAME COLUMN presencial TO in_person;\n"),
     ".down.sql": ("ALTER TABLE events RENAME COLUMN presencial TO in_person;\n",
+                  None,
                   "ALTER TABLE events RENAME COLUMN in_person TO presencial;\n"),
 }
 
@@ -382,33 +477,36 @@ def self_test(checker: Checker) -> int:
     work = CACHE_DIR / "selftest"
     work.mkdir(parents=True, exist_ok=True)
     failures = 0
-    for ext, (bad, good) in SELF_TEST.items():
-        for label, content, expect in (("identifier", bad, True), ("allowed", good, False)):
+    for ext, (bad_name, bad_text, good) in SELF_TEST.items():
+        for label, content, expect in (("identifier", bad_name, True), ("text", bad_text, True),
+                                       ("allowed", good, False)):
+            if content is None:
+                continue
             path = work / f"sample{ext}"
             path.write_text(content, encoding="utf-8")
             found, _ = scan(checker, [str(path.relative_to(ROOT))])
             ok = bool(found) == expect
             failures += not ok
-            verdict = "reprova" if found else "passa"
-            print(f"  {'ok ' if ok else 'ERRO'} {ext:9s} {label:10s} {verdict}")
+            verdict = "rejected" if found else "accepted"
+            print(f"  {'ok ' if ok else 'FAIL'} {ext:9s} {label:10s} {verdict}")
             path.unlink()
     if failures:
-        print(f"self-test: {failures} caso(s) errado(s)")
+        print(f"self-test: {failures} wrong case(s)")
     return 1 if failures else 0
 
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
     ap.add_argument("--shrink", action="store_true",
-                    help="tira da baseline o que já não existe (nunca acrescenta)")
-    ap.add_argument("--report", action="store_true", help="resumo por linguagem e arquivo")
+                    help="removes from the baseline what no longer exists (never adds)")
+    ap.add_argument("--report", action="store_true", help="summary by language and file")
     ap.add_argument("--write-baseline", action="store_true",
-                    help="reescreve a baseline com o estado atual (só na criação ou troca de dicionário)")
+                    help="rewrites the baseline with the current state (only on creation or dictionary change)")
     ap.add_argument("--self-test", action="store_true",
-                    help="a sabotagem: nome português reprova, o mesmo em comentário passa")
+                    help="the sabotage: a Portuguese name fails, the same word in a comment passes")
     ap.add_argument("--touched", metavar="BASE",
-                    help="reprova arquivo alterado desde BASE cujo nome ainda está na baseline")
-    ap.add_argument("files", nargs="*", help="confere só estes arquivos, sem baseline (para teste)")
+                    help="fails a file changed since BASE whose name is still in the baseline")
+    ap.add_argument("files", nargs="*", help="checks only these files, with no baseline (for testing)")
     args = ap.parse_args()
 
     checker = Checker()
@@ -429,7 +527,7 @@ def main() -> int:
         return 0
     if args.write_baseline:
         write_baseline(current)
-        print(f"baseline reescrita: {len(current)} entradas")
+        print(f"baseline rewritten: {len(current)} entries")
         return 0
 
     baseline = read_baseline()
@@ -440,29 +538,29 @@ def main() -> int:
         for k, now, _ in shrank:
             baseline[k] = now
         write_baseline(baseline)
-        print(f"baseline: {len(shrank)} entradas encolheram")
+        print(f"baseline: {len(shrank)} entries shrank")
         shrank = []
 
     status = 0
     if grew:
         status = 1
-        print("Nome novo em português (identificador em inglês, prosa em português — CLAUDE.md):")
+        print("New Portuguese in the code (everything in English, only comments in Portuguese — CLAUDE.md):")
         for (path, kind, name), now, before in sorted(grew):
-            where = f"{path}:{found[(path, kind, name)][0]}" if kind == "id" else path
-            extra = f" ({now} ocorrências, baseline {before})" if before else ""
+            where = f"{path}:{found[(path, kind, name)][0]}" if kind in ("id", "text") else path
+            extra = f" ({now} occurrences, baseline {before})" if before else ""
             print(f"  {where}: {name} — {', '.join(words[(path, kind, name)])}{extra}")
-        print("Se a palavra é do domínio e não tem tradução, ela entra em scripts/lang-check/exceptions.txt.")
+        print("If the word belongs to the domain and has no translation, add it to scripts/lang-check/exceptions.txt.")
     if shrank:
         status = 1
-        print("A baseline tem nomes que já saíram — rode `make lang-check-shrink` e versione o resultado:")
+        print("The baseline has names that are already gone — run `make lang-check-shrink` and commit the result:")
         for (path, kind, name), now, before in sorted(shrank)[:30]:
             print(f"  {path}: {name} ({before} → {now})")
         if len(shrank) > 30:
-            print(f"  … e mais {len(shrank) - 30}")
+            print(f"  … and {len(shrank) - 30} more")
     if args.touched:
         status |= check_touched(args.touched, baseline)
     if status == 0:
-        print(f"lang-check: ok ({sum(current.values())} ocorrências na baseline, nenhuma nova)")
+        print(f"lang-check: ok ({sum(current.values())} occurrences in the baseline, none new)")
     return status
 
 

@@ -20,15 +20,15 @@ func TestDispatchSendsEventAndToken(t *testing.T) {
 		w.WriteHeader(http.StatusNoContent)
 	}))
 	defer srv.Close()
-	g := GitHub{Repo: "dono/repo", Token: "t0k", BaseURL: srv.URL}
+	g := GitHub{Repo: "owner/repo", Token: "t0k", BaseURL: srv.URL}
 	if err := g.Dispatch(context.Background(), EventTestMark, map[string]any{"case_id": "store.cart"}); err != nil {
 		t.Fatal(err)
 	}
-	if path != "/repos/dono/repo/dispatches" || auth != "Bearer t0k" {
+	if path != "/repos/owner/repo/dispatches" || auth != "Bearer t0k" {
 		t.Fatalf("path %q auth %q", path, auth)
 	}
 	if got.EventType != EventTestMark || got.ClientPayload["case_id"] != "store.cart" {
-		t.Fatalf("corpo %+v", got)
+		t.Fatalf("body %+v", got)
 	}
 }
 
@@ -39,7 +39,7 @@ func TestDispatchReportsGitHubRefusal(t *testing.T) {
 	defer srv.Close()
 	err := GitHub{Repo: "d/r", Token: "x", BaseURL: srv.URL}.Dispatch(context.Background(), EventTestMark, nil)
 	if err == nil {
-		t.Fatal("403 do GitHub passou como sucesso")
+		t.Fatal("a 403 from GitHub counted as success")
 	}
 }
 
@@ -49,6 +49,6 @@ func TestDispatchRefusesTooManyKeys(t *testing.T) {
 		p[string(rune('a'+i))] = i
 	}
 	if err := (GitHub{Repo: "d/r", Token: "x", BaseURL: "http://127.0.0.1:1"}).Dispatch(context.Background(), EventTestMark, p); err == nil {
-		t.Fatal("11 chaves passaram")
+		t.Fatal("11 keys were accepted")
 	}
 }

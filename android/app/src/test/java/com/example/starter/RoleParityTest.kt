@@ -13,7 +13,7 @@ class RoleParityTest {
     fun rolesMatchTheBackend() {
         val backend = Regex("""case sqlc\.Role(\w+):""").findAll(repoFile("backend/internal/api/dev.go"))
             .map { it.groupValues[1].replace(Regex("(?<=.)(?=\\p{Lu})"), "_").lowercase() }.toSet()
-        assertTrue("o parser não achou nenhum papel no dev.go", backend.isNotEmpty())
+        assertTrue("the parser found no role in dev.go", backend.isNotEmpty())
         assertEquals(backend, Role.entries.map { it.wire }.toSet())
     }
 

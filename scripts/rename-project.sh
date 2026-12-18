@@ -20,11 +20,11 @@ if [ $# -ne 4 ]; then
 fi
 DISPLAY_NAME=$1 SLUG=$2 BUNDLE=$3 MODULE=$4
 
-fail() { echo "erro: $*" >&2; exit 1; }
-[[ $SLUG =~ ^[a-z][a-z0-9]*$ ]] || fail "o nome técnico leva só minúsculas e números: '$SLUG'"
-[[ $BUNDLE =~ ^[a-z][a-z0-9]*(\.[a-z][a-z0-9]*)+$ ]] || fail "bundle id inválido: '$BUNDLE'"
-[[ $MODULE =~ ^[A-Za-z0-9._/-]+$ ]] || fail "módulo inválido: '$MODULE'"
-[ -z "$(git status --porcelain)" ] || fail "há mudança não commitada; faça commit antes"
+fail() { echo "error: $*" >&2; exit 1; }
+[[ $SLUG =~ ^[a-z][a-z0-9]*$ ]] || fail "the technical name takes only lowercase letters and digits: '$SLUG'"
+[[ $BUNDLE =~ ^[a-z][a-z0-9]*(\.[a-z][a-z0-9]*)+$ ]] || fail "invalid bundle id: '$BUNDLE'"
+[[ $MODULE =~ ^[A-Za-z0-9._/-]+$ ]] || fail "invalid module: '$MODULE'"
+[ -z "$(git status --porcelain)" ] || fail "there are uncommitted changes; commit first"
 
 python3 - "$DISPLAY_NAME" "$SLUG" "$BUNDLE" "$MODULE" <<'PY'
 import os
@@ -87,4 +87,4 @@ PY
 
 # A ordem dos imports mudou com o nome do módulo.
 if command -v gofmt >/dev/null 2>&1; then gofmt -w backend; fi
-echo "pronto. Confira com: git diff --stat && make be-test android-test ios-test"
+echo "done. Check with: git diff --stat && make be-test android-test ios-test"

@@ -1,0 +1,352 @@
+package api
+
+import (
+	"context"
+	"log/slog"
+	"net/http"
+	"strings"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/enosads/app-starter/backend/internal/auth"
+	"github.com/enosads/app-starter/backend/internal/authz"
+	"github.com/enosads/app-starter/backend/internal/db/sqlc"
+	"github.com/enosads/app-starter/backend/internal/health"
+	"github.com/enosads/app-starter/backend/internal/mail"
+	"github.com/enosads/app-starter/backend/internal/media"
+)
+
+// Deps são as dependências do servidor. É um struct, e não uma lista de
+// parâmetros: sete argumentos posicionais viram troca silenciosa de um pelo outro.
+type Deps struct {
+	Auth    *auth.Service
+	Queries sqlc.Querier
+	// Pool é usado só onde precisa de transação (ver inTx). Pode ser nil em
+	// teste que não escreva.
+	Pool  *pgxpool.Pool
+	Log   *slog.Logger
+	Media media.Storage
+	// RelaxLimits desliga o rate limit por IP (dev/testes locais).
+	RelaxLimits bool
+	// DevRoutes expõe as rotas de conveniência de desenvolvimento.
+	DevRoutes bool
+	// MediaEnabled é falso quando não há armazenamento utilizável: o presign
+	// responde 503 e o resto da API segue funcionando.
+	MediaEnabled bool
+	// PasswordResetEnabled diz se dá para **entregar** o código de redefinição.
+	// Em dev é sempre verdadeiro (o `mail.LogMailer` escreve o código no
+	// terminal); em produção exige mailer de verdade — ver `forgotPassword`.
+	PasswordResetEnabled bool
+	Mailer               mail.Mailer
+	// MailEnabled diz se existe mailer que entrega na caixa de alguém.
+	MailEnabled bool
+	// PublicBaseURL é a raiz pública do servidor, para os links que saem dele.
+	PublicBaseURL string
+	// SessionSecret assina o cookie do caderno de testes.
+	SessionSecret []byte
+	// Health é o vigia do processo, e é quem responde o `/readyz`. Nil em
+	// teste: a rota então responde "ok" sem inventar medição (ver `readyz.go`).
+	Health *health.Monitor
+}
+
+type Server struct {
+	svc                  *auth.Service
+	q                    sqlc.Querier
+	pool                 *pgxpool.Pool
+	log                  *slog.Logger
+	media                media.Storage
+	relaxLimits          bool
+	devRoutes            bool
+	mediaEnabled         bool
+	passwordResetEnabled bool
+	mailer               mail.Mailer
+	mailEnabled          bool
+	publicBaseURL        string
+	sessionSecret        []byte
+	authz                *authz.Loader
+	health               *health.Monitor
+}
+
+func NewServer(d Deps) *Server {
+	return &Server{
+		svc:                  d.Auth,
+		q:                    d.Queries,
+		pool:                 d.Pool,
+		log:                  d.Log,
+		media:                d.Media,
+		relaxLimits:          d.RelaxLimits,
+		devRoutes:            d.DevRoutes,
+		mediaEnabled:         d.MediaEnabled,
+		passwordResetEnabled: d.PasswordResetEnabled,
+		mailer:               d.Mailer,
+		// A conjunção aqui é o que poupa cada handler de conferir as duas coisas.
+		mailEnabled:   d.MailEnabled && d.Mailer != nil,
+		publicBaseURL: strings.TrimSuffix(d.PublicBaseURL, "/"),
+		sessionSecret: d.SessionSecret,
+		authz:         authz.NewLoader(d.Queries),
+		health:        d.Health,
+	}
+}
+
+// inTx roda fn numa transação. sqlc.New(tx) satisfaz Querier, então o handler
+// continua falando com a mesma interface de sempre.
+//
+//nolint:unused // a fatia de exemplo grava numa tabela só; a primeira que gravar em duas usa isto
+func (s *Server) inTx(ctx context.Context, fn func(q sqlc.Querier) error) error {
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx) //nolint:errcheck // no caminho feliz o commit já aconteceu
+	if err := fn(sqlc.New(tx)); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
+}
+
+// actorFrom monta o contexto de acesso da requisição: anônimo quando não há
+// usuário, com as permissões carregadas quando há.
+func (s *Server) actorFrom(ctx context.Context) (authz.Actor, error) {
+	u, ok := optionalUserIn(ctx)
+	if !ok {
+		return authz.Anonymous, nil
+	}
+	return s.authz.ActorFor(ctx, u)
+}
+
+func validationError(message string) error {
+	return errorf(http.StatusUnprocessableEntity, "validation", message)
+}
+
+// --- payloads ---
+
+type userJSON struct {
+	ID        uuid.UUID `json:"id"`
+	Name      string    `json:"name" example:"Maria Silva"`
+	Email     string    `json:"email" example:"maria@example.com"`
+	Roles     []string  `json:"roles" doc:"Permissões do usuário. Vazio para quem não tem nenhuma — é com isto que o app decide esconder as ações de gestão"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
+type sessionJSON struct {
+	AccessToken     string    `json:"access_token" doc:"Vale 15 minutos; mande em Authorization: Bearer"`
+	AccessExpiresAt time.Time `json:"access_expires_at"`
+	RefreshToken    string    `json:"refresh_token" doc:"Vale 30 dias e é rotacionado a cada uso"`
+	User            userJSON  `json:"user"`
+}
+
+func (s *Server) userJSON(ctx context.Context, u sqlc.User) userJSON {
+	return userJSON{ID: u.ID, Name: u.Name, Email: u.Email, Roles: s.userRoles(ctx, u), CreatedAt: u.CreatedAt}
+}
+
+// userRoles lista as permissões do usuário. Vai junto no /v1/me e na sessão:
+// sem isso o app pediria /v1/me logo depois de entrar só para saber se desenha
+// o botão de publicar.
+//
+// Falha vira lista vazia: o app apenas esconde as ações de gestão, e o backend
+// continua sendo o portão de verdade.
+func (s *Server) userRoles(ctx context.Context, u sqlc.User) []string {
+	rows, err := s.q.ListUserRoles(ctx, u.ID)
+	if err != nil {
+		s.log.Error("não foi possível carregar as permissões do usuário", "err", err, "user_id", u.ID)
+		return []string{}
+	}
+	roles := make([]string, 0, len(rows))
+	for _, r := range rows {
+		roles = append(roles, string(r))
+	}
+	return roles
+}
+
+func (s *Server) sessionJSON(ctx context.Context, sess auth.Session) sessionJSON {
+	return sessionJSON{
+		AccessToken:     sess.AccessToken,
+		AccessExpiresAt: sess.AccessExpiresAt,
+		RefreshToken:    sess.RefreshToken,
+		User:            s.userJSON(ctx, sess.User),
+	}
+}
+
+// --- operações públicas ---
+
+type healthOutput struct {
+	Body struct {
+		Status string `json:"status" example:"ok"`
+	}
+}
+
+// healthz é liveness, e **não pode tocar o banco** (ADR 02): reprovar nele faz o
+// orquestrador matar a máquina. Quem prova o banco é o `/readyz`.
+func (s *Server) healthz(_ context.Context, _ *struct{}) (*healthOutput, error) {
+	out := &healthOutput{}
+	out.Body.Status = "ok"
+	return out, nil
+}
+
+type appOutput struct {
+	Body struct {
+		Features map[string]bool `json:"features" doc:"As bandeiras gravadas. Chave ausente quer dizer 'fique com o valor de fábrica do app'"`
+	}
+}
+
+// getApp é o que o app busca no boot, com ou sem conta.
+func (s *Server) getApp(ctx context.Context, _ *struct{}) (*appOutput, error) {
+	out := &appOutput{}
+	out.Body.Features = s.currentFlags(ctx)
+	return out, nil
+}
+
+// --- autenticação ---
+
+type sessionOutput struct {
+	Body sessionJSON
+}
+
+// As restrições de valor (formato de e-mail, tamanho de senha) ficam
+// documentadas mas não são declaradas como schema: quem valida é o service, que
+// responde em português e é o que o app mostra. Ao schema cabe a estrutura.
+type registerInput struct {
+	Body struct {
+		Name     string `json:"name" doc:"Nome completo"`
+		Email    string `json:"email"`
+		Password string `json:"password" doc:"Mínimo de 8 caracteres"`
+	}
+}
+
+func (s *Server) register(ctx context.Context, in *registerInput) (*sessionOutput, error) {
+	sess, err := s.svc.Register(ctx, auth.RegisterInput{
+		Name: in.Body.Name, Email: in.Body.Email, Password: in.Body.Password,
+	})
+	if err != nil {
+		return nil, businessError(s.log, err)
+	}
+	return &sessionOutput{Body: s.sessionJSON(ctx, sess)}, nil
+}
+
+type loginInput struct {
+	Body struct {
+		Email    string `json:"email"`
+		Password string `json:"password"`
+	}
+}
+
+func (s *Server) login(ctx context.Context, in *loginInput) (*sessionOutput, error) {
+	sess, err := s.svc.Login(ctx, in.Body.Email, in.Body.Password)
+	if err != nil {
+		return nil, businessError(s.log, err)
+	}
+	return &sessionOutput{Body: s.sessionJSON(ctx, sess)}, nil
+}
+
+type refreshInput struct {
+	Body struct {
+		RefreshToken string `json:"refresh_token"`
+	}
+}
+
+func (s *Server) refresh(ctx context.Context, in *refreshInput) (*sessionOutput, error) {
+	sess, err := s.svc.Refresh(ctx, in.Body.RefreshToken)
+	if err != nil {
+		return nil, businessError(s.log, err)
+	}
+	return &sessionOutput{Body: s.sessionJSON(ctx, sess)}, nil
+}
+
+type forgotPasswordInput struct {
+	Body struct {
+		Email string `json:"email"`
+	}
+}
+
+func (s *Server) forgotPassword(ctx context.Context, in *forgotPasswordInput) (*struct{}, error) {
+	// **O portão vem antes de tocar no banco**, e por dois motivos.
+	//
+	// Sem mailer de verdade o `mail.LogMailer` aceita a mensagem e escreve o
+	// corpo no log — com o código de seis dígitos dentro. Em produção isso é uma
+	// escada: quem lê o log redefine a senha de qualquer conta. E como este
+	// handler responde 204 exista ou não a conta, a pessoa do outro lado espera
+	// para sempre por um e-mail que ninguém mandou.
+	//
+	// 503 não vaza nada sobre a conta: ele é sobre a configuração do servidor, e
+	// sai **antes** de qualquer consulta.
+	if !s.passwordResetEnabled {
+		return nil, errorf(http.StatusServiceUnavailable, "password_reset_unavailable",
+			"a redefinição de senha por e-mail está indisponível no momento")
+	}
+	if err := s.svc.ForgotPassword(ctx, in.Body.Email); err != nil {
+		return nil, businessError(s.log, err)
+	}
+	// 204 sempre — não revela se o e-mail existe.
+	return nil, nil
+}
+
+type resetPasswordInput struct {
+	Body struct {
+		Email       string `json:"email"`
+		Code        string `json:"code" doc:"Código de 6 dígitos enviado por e-mail"`
+		NewPassword string `json:"new_password" doc:"Mínimo de 8 caracteres"`
+	}
+}
+
+func (s *Server) resetPassword(ctx context.Context, in *resetPasswordInput) (*struct{}, error) {
+	if err := s.svc.ResetPassword(ctx, in.Body.Email, in.Body.Code, in.Body.NewPassword); err != nil {
+		return nil, businessError(s.log, err)
+	}
+	return nil, nil
+}
+
+type logoutInput struct {
+	Body struct {
+		RefreshToken string `json:"refresh_token"`
+	}
+}
+
+func (s *Server) logout(ctx context.Context, in *logoutInput) (*struct{}, error) {
+	if err := s.svc.Logout(ctx, userIn(ctx).ID, in.Body.RefreshToken); err != nil {
+		return nil, businessError(s.log, err)
+	}
+	return nil, nil
+}
+
+// --- perfil ---
+
+type userOutput struct {
+	Body userJSON
+}
+
+func (s *Server) me(ctx context.Context, _ *struct{}) (*userOutput, error) {
+	return &userOutput{Body: s.userJSON(ctx, userIn(ctx))}, nil
+}
+
+type changePasswordInput struct {
+	Body struct {
+		CurrentPassword string `json:"current_password,omitempty" doc:"Dispensável em conta que ainda não tem senha"`
+		NewPassword     string `json:"new_password" doc:"Pelo menos 8 caracteres"`
+	}
+}
+
+// changePassword derruba todas as sessões, inclusive a de quem pediu: o app
+// entra de novo com a senha nova.
+func (s *Server) changePassword(ctx context.Context, in *changePasswordInput) (*struct{}, error) {
+	if err := s.svc.ChangePassword(ctx, userIn(ctx).ID, in.Body.CurrentPassword, in.Body.NewPassword); err != nil {
+		return nil, businessError(s.log, err)
+	}
+	return nil, nil
+}
+
+type deleteMeInput struct {
+	Body struct {
+		Password string `json:"password,omitempty" doc:"Obrigatória quando a conta tem senha"`
+	}
+}
+
+// deleteMe exclui a conta de quem pediu. As lojas exigem que dê para fazer isso
+// **dentro do app**.
+func (s *Server) deleteMe(ctx context.Context, in *deleteMeInput) (*struct{}, error) {
+	if err := s.svc.DeleteAccount(ctx, userIn(ctx).ID, in.Body.Password); err != nil {
+		return nil, businessError(s.log, err)
+	}
+	return nil, nil
+}

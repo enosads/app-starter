@@ -1,0 +1,15 @@
+# Decisões de arquitetura
+
+Uma ADR por decisão que tem **alternativa descartada e custo para voltar atrás**. O que é só "faça assim" vai para as
+[convenções](../conventions.md). Decisão que muda ganha adendo com data, e o texto antigo fica.
+
+| nº | decisão |
+|---:|---|
+| 01 | [PR e CI/CD](01-pr-and-cicd.md) |
+| 02 | [Observabilidade](02-observability.md) |
+| 03 | [O caderno de testes](03-test-notebook.md) |
+| 04 | [Permissões](04-roles.md) |
+| 05 | [A sessão expirada](05-expired-session.md) |
+| 06 | [Homologação](06-homolog.md) |
+| 07 | [Cache de leitura](07-read-cache.md) |
+| 08 | [Tela ou folha](08-ui.md) |

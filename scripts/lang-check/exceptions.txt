@@ -1,0 +1,26 @@
+# Palavras que o dicionário pt-BR tem e o inglês não, mas que são nome próprio
+# ou termo do domínio sem tradução que preste. Uma por linha; `#` comenta.
+# Antes de acrescentar, pergunte: existe palavra inglesa para isso? Se existe,
+# o nome é que está errado.
+
+# Nome próprio e sigla brasileira sem equivalente que preste.
+pix
+cep
+cpf
+cnpj
+
+# Inglês técnico que o dicionário en_US não traz, mas o pt-BR traz por acaso.
+uri
+repo
+repos
+util
+param
+nano           # withNano (Go)
+https
+huma           # o framework HTTP do backend
+num            # reflect.NumField
+nio            # java.nio
+siv            # AES256_SIV
+cmp
+rgb
+bom            # BOM (bill of materials) do Compose

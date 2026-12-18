@@ -1,0 +1,52 @@
+# Produção. Quem publica é o `.github/workflows/deploy.yml`, no merge para a `main`.
+# À mão, de dentro de `backend/`:
+#
+#   flyctl deploy --build-arg VERSION="$(git rev-parse HEAD)"
+#
+# Segredos (`flyctl secrets set`): DATABASE_URL e JWT_SECRET são obrigatórios. Os
+# opcionais, cada um com o seu caminho degradado, estão no `.env.example`.
+app = "starter-api"
+primary_region = "gru"
+
+[build]
+  dockerfile = "Dockerfile"
+
+[env]
+  ENV = "prod"
+  PORT = "8080"
+  MIGRATE_ON_START = "1"
+  PUBLIC_BASE_URL = "https://starter-api.fly.dev"
+
+  # O remetente tem de ser do domínio verificado no Resend. Sem isto vale o
+  # padrão do código, que só entrega na caixa do dono da conta.
+  # EMAIL_FROM = "Starter <nao-responda@mail.example.com>"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+
+  # **Uma máquina sempre acordada, e isto não é desperdício.** O proxy do Fly só
+  # enxerga tráfego de entrada; goroutine ele não vê. Com o piso em zero a
+  # máquina dorme no silêncio da madrugada e os workers dormem junto. O
+  # `auto_stop` fica de pé para o caso de o tráfego pedir uma segunda máquina; o
+  # que muda é o **piso**. Há teste lendo este arquivo (ADR 02).
+  min_machines_running = 1
+
+  [[http_service.checks]]
+    interval = "30s"
+    timeout = "5s"
+    grace_period = "10s"
+    # **De propósito `/healthz`, e não `/readyz`** (ADR 02). Este check é do
+    # orquestrador: reprovar aqui mata e reinicia a máquina. Se ele tocasse o
+    # banco, uma oscilação do Postgres viraria laço de reinício — que não
+    # conserta banco nenhum e ainda derruba o que estava de pé. Quem pergunta
+    # "o banco responde?" é o `/readyz`, e quem escuta essa resposta é a sonda
+    # externa, cuja reação é avisar uma pessoa, não matar o processo.
+    method = "GET"
+    path = "/healthz"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "512mb"

@@ -1,0 +1,31 @@
+-- name: CreateUser :one
+INSERT INTO users (name, email, password_hash)
+VALUES ($1, $2, $3)
+RETURNING *;
+
+-- name: GetUserByEmail :one
+SELECT * FROM users
+WHERE email = $1 AND deleted_at IS NULL;
+
+-- name: GetUserByID :one
+SELECT * FROM users
+WHERE id = $1 AND deleted_at IS NULL;
+
+-- name: UpdatePassword :exec
+UPDATE users
+SET password_hash = $2, updated_at = now()
+WHERE id = $1 AND deleted_at IS NULL;
+
+-- name: AnonymizeUser :exec
+-- Excluir conta anonimiza em vez de apagar: o que a pessoa escreveu continua
+-- tendo um autor, sem dado pessoal nenhum.
+UPDATE users
+SET name          = 'Conta excluída',
+    email         = 'deleted+' || id || '@deleted.invalid',
+    password_hash = NULL,
+    deleted_at    = now(),
+    updated_at    = now()
+WHERE id = $1 AND deleted_at IS NULL;
+
+-- name: DeleteUserRoles :exec
+DELETE FROM user_roles WHERE user_id = $1;

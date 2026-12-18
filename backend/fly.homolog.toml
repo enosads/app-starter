@@ -1,0 +1,49 @@
+# O ambiente de **homologação** (ADR 06). Deploy manual, de propósito, e de
+# dentro de `backend/`:
+#
+#   flyctl deploy -c fly.homolog.toml --build-arg VERSION="$(git rev-parse --short HEAD)"
+#
+# Segredos: DATABASE_URL, de um cluster **próprio**, e um JWT_SECRET que não é o
+# de produção — token de lá não vale aqui, e é assim que se quer.
+#
+# **Sem PUSHOVER_* e sem ALERT_EMAIL_TO.** Alarme de homolog acordando alguém às
+# 3h é como se aprende a ignorar alarme.
+app = "starter-homolog"
+primary_region = "gru"
+
+[build]
+  dockerfile = "Dockerfile"
+
+[env]
+  # **`prod`, e este é o ponto do ambiente** (ADR 06). Com `dev` o servidor
+  # registraria `/v1/dev/*` — inclusive a promoção a `admin` — num host público.
+  # Ensaio que liga portas que produção mantém fechadas não ensaia produção.
+  ENV = "prod"
+  PORT = "8080"
+  MIGRATE_ON_START = "1"
+
+  # Rotula o alarme e o Sentry: um erro no log diz de onde veio.
+  ALERT_ENV = "homolog"
+  PUBLIC_BASE_URL = "https://starter-homolog.fly.dev"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+
+  # Acordada aqui também, e pela razão de produção: os workers são goroutines, e
+  # é o comportamento deles que se quer ensaiar.
+  min_machines_running = 1
+
+  [[http_service.checks]]
+    interval = "30s"
+    timeout = "5s"
+    grace_period = "10s"
+    # `/healthz`, como em produção (ADR 02).
+    method = "GET"
+    path = "/healthz"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "512mb"

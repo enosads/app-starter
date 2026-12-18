@@ -1,0 +1,321 @@
+name: ci
+
+# Todas as verificações de pull request, num arquivo só (ADR 01).
+#
+# Por que um arquivo só: todo job é cobrado arredondado para cima, em minuto inteiro, e
+# um workflow por área faz um PR só de docs pagar por jobs que não fazem nada.
+#
+# Os checks obrigatórios são sete (`test-backend`, `smoke`, `lint`, `build`, `test-ios`,
+# `check`, `rules`), e a proteção da `main` os exige **por nome**: nome exigido que deixa
+# de existir trava o merge para sempre.
+#
+# Por que não há `paths:` no gatilho: check obrigatório + `paths:` = PR **pendente para
+# sempre**, porque um workflow que não dispara nunca reporta. Job **pulado por `if:`**, ao
+# contrário, reporta e conta como aprovado. Então o gatilho é sempre, e quem decide o que
+# roda é o `changes`.
+#
+# Por que não roda no push para a `main`: o PR já rodou tudo. A `main` só publica.
+#
+# Onde roda: no runner do GitHub. Para usar máquina própria, crie a variável de repositório
+# `LINUX_RUNNER` (e `IOS_RUNNER`) com os rótulos em JSON, ex.: `["self-hosted", "Linux"]`.
+# **Nunca em repositório público**: um PR de fork rodaria código de estranho na sua máquina.
+# Por causa dela, o Postgres sobe em porta **sorteada** (dois jobs na mesma máquina não
+# brigam) e o cache do GitHub só liga no runner do GitHub.
+on:
+  pull_request:
+  workflow_dispatch: # roda tudo, sem filtro
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  # O `paths-filter` pega a lista de arquivos do PR pela API, e isso não cabe em
+  # `contents` — sem esta linha ele responde 403.
+  pull-requests: read
+
+jobs:
+  # O `changes` faz também as regras que valem para todo arquivo (links dos docs e idioma
+  # dos identificadores): são de segundos, e um job à parte cobraria um minuto por PR. O
+  # check se chama `rules`. O preço: regra reprovada aqui **pula** os demais jobs.
+  changes:
+    name: rules
+    runs-on: ${{ fromJSON(vars.LINUX_RUNNER || '"ubuntu-latest"') }}
+    outputs:
+      # Disparo manual roda tudo: ali não há "antes" com que comparar, e quem
+      # apertou o botão quer que rode.
+      backend: ${{ github.event_name == 'workflow_dispatch' && 'true' || steps.filter.outputs.backend }}
+      android: ${{ github.event_name == 'workflow_dispatch' && 'true' || steps.filter.outputs.android }}
+      ios: ${{ github.event_name == 'workflow_dispatch' && 'true' || steps.filter.outputs.ios }}
+      probe: ${{ github.event_name == 'workflow_dispatch' && 'true' || steps.filter.outputs.probe }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        id: filter
+        if: github.event_name != 'workflow_dispatch'
+        with:
+          # `scripts/**` está no backend porque o smoke roda aqui: mudar o smoke tem de
+          # rodar o smoke. Mexer neste arquivo roda tudo: é a única forma de provar uma
+          # mudança no próprio CI.
+          filters: |
+            backend:
+              - 'backend/**'
+              - 'scripts/**'
+              - '.github/workflows/ci.yml'
+            android:
+              - 'android/**'
+              # Os testes de paridade do Android leem estes: sem eles, mudar a rota ou a
+              # bandeira só aqui não rodaria teste nenhum.
+              - 'ios/App/Sources/Core/Flags.swift'
+              - 'backend/internal/api/features.go'
+              - 'backend/internal/api/router.go'
+              - 'backend/internal/api/dev.go'
+              - '.github/workflows/ci.yml'
+            ios:
+              - 'ios/**'
+              - 'backend/internal/api/dev.go'
+              - 'scripts/ios-sim.sh'
+              - '.github/workflows/ci.yml'
+            probe:
+              - 'ops/probe/**'
+              - '.github/workflows/ci.yml'
+      # O que retestar no caderno (ADR 03): só informa, não reprova.
+      - uses: actions/setup-go@v7
+        if: github.event_name == 'pull_request' && steps.filter.outputs.backend == 'true'
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+          cache: ${{ runner.environment == 'github-hosted' }}
+      - name: O que retestar
+        if: github.event_name == 'pull_request' && steps.filter.outputs.backend == 'true'
+        working-directory: backend
+        run: go run ./cmd/testimpact -base "origin/${{ github.base_ref }}"
+
+      # ── Regras que valem para todo arquivo ──
+      - name: Links dos docs
+        run: ./scripts/check-docs-links.sh
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        id: python
+        with:
+          python-version: "3.13"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: runner.environment == 'github-hosted'
+        with:
+          path: .cache/lang-check
+          key: lang-check-${{ steps.python.outputs.python-version }}-${{ hashFiles('scripts/check-identifier-language.py', 'scripts/lang-check/requirements.txt') }}
+      - name: Idioma dos identificadores (autoteste)
+        run: ./scripts/check-identifier-language.sh --self-test
+      - name: Idioma dos identificadores
+        run: ./scripts/check-identifier-language.sh ${{ github.event_name == 'pull_request' && format('--touched origin/{0}', github.base_ref) || '' }}
+
+  # ── Backend ────────────────────────────────────────────────────────────────
+
+  lint:
+    needs: changes
+    if: needs.changes.outputs.backend == 'true'
+    runs-on: ${{ fromJSON(vars.LINUX_RUNNER || '"ubuntu-latest"') }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+          cache: ${{ runner.environment == 'github-hosted' }}
+      - uses: golangci/golangci-lint-action@v9
+        with:
+          # A mesma versão que roda na máquina, e a mesma que o
+          # `backend/.golangci.yml` diz no cabeçalho. Versão flutuante aqui
+          # significa PR vermelho por linter novo que ninguém pediu.
+          version: v2.12.2
+          working-directory: backend
+          skip-cache: ${{ runner.environment == 'self-hosted' }}
+
+  test:
+    # O rótulo é o nome do check obrigatório, e tem de ser único no repositório:
+    # "test" sozinho já foi uma exigência ambígua (ADR 01).
+    name: test-backend
+    needs: changes
+    if: needs.changes.outputs.backend == 'true'
+    runs-on: ${{ fromJSON(vars.LINUX_RUNNER || '"ubuntu-latest"') }}
+    defaults:
+      run:
+        working-directory: backend
+    services:
+      # Mesma major que produção e que o docker-compose local. A porta do
+      # host é sorteada (ver o cabeçalho).
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: starter
+          POSTGRES_PASSWORD: starter
+          POSTGRES_DB: starter
+        ports: ["5432"]
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+          cache: ${{ runner.environment == 'github-hosted' }}
+      - run: go vet ./...
+      # O sqlc valida sintaxe e coluna; quem deduz o tipo dos parâmetros é o
+      # Postgres. Sem este passo, uma consulta de funcionalidade desligada por
+      # falta de segredo chega em produção sem nunca ter sido executada.
+      - run: go run ./cmd/sqlcprepare -migrate
+        env:
+          DATABASE_URL: postgres://starter:starter@localhost:${{ job.services.postgres.ports['5432'] }}/starter?sslmode=disable
+      # No CI o teste do schema **falha** sem a URL, em vez de pular: teste que
+      # pula sozinho deixa o CI verde sem ter provado nada.
+      - run: go test ./... -race
+        env:
+          DATABASE_URL: postgres://starter:starter@localhost:${{ job.services.postgres.ports['5432'] }}/starter?sslmode=disable
+      - run: go build ./...
+      # O gate do deploy, provado com `flyctl` e `curl` falsos. Aqui, e não no
+      # deploy, porque no deploy ele só roda depois do merge.
+      - name: Gate do deploy (cenários e sabotagens)
+        run: ../scripts/deploy-gate-test.sh
+      - name: Numeração das versões do app
+        run: ../scripts/next-version-test.sh
+
+  # A pergunta que teste de unidade não responde: a aplicação **sobe e responde**?
+  smoke:
+    needs: changes
+    if: needs.changes.outputs.backend == 'true'
+    runs-on: ${{ fromJSON(vars.LINUX_RUNNER || '"ubuntu-latest"') }}
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: starter
+          POSTGRES_PASSWORD: starter
+          POSTGRES_DB: starter
+        ports: ["5432"]
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      JWT_SECRET: segredo-de-ci-nao-usar-em-prod
+      PUBLIC_BASE_URL: http://localhost:8080
+      ENV: dev
+      MIGRATE_ON_START: "1"
+    steps:
+      - uses: actions/checkout@v7
+      # Aqui, e não no `env:` do job: o `job.services` só existe dentro dos passos.
+      - name: Endereço do Postgres
+        run: echo "DATABASE_URL=postgres://starter:starter@localhost:${{ job.services.postgres.ports['5432'] }}/starter?sslmode=disable" >> "$GITHUB_ENV"
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+          cache: ${{ runner.environment == 'github-hosted' }}
+
+      - name: Compilar o servidor
+        working-directory: backend
+        run: go build -o /tmp/starter-server ./cmd/server
+
+      - name: Subir o servidor
+        working-directory: backend
+        run: |
+          /tmp/starter-server > /tmp/servidor.log 2>&1 &
+          echo $! > /tmp/servidor.pid
+          for _ in $(seq 1 60); do
+            if [ "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/readyz)" = "200" ]; then
+              echo "servidor pronto"; exit 0
+            fi
+            sleep 1
+          done
+          echo "::error::o servidor não ficou pronto em 60 s"; cat /tmp/servidor.log; exit 1
+
+      - name: Smoke
+        run: ./scripts/smoke.sh http://localhost:8080
+
+      # `always()`: é na rodada vermelha que o log do servidor explica o que houve.
+      - name: Log do servidor
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: log-do-servidor
+          path: /tmp/servidor.log
+          if-no-files-found: warn
+
+  # ── Android ────────────────────────────────────────────────────────────────
+
+  build:
+    needs: changes
+    if: needs.changes.outputs.android == 'true'
+    runs-on: ${{ fromJSON(vars.LINUX_RUNNER || '"ubuntu-latest"') }}
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-disabled: ${{ runner.environment == 'self-hosted' }}
+      - name: Testes unitários
+        run: ./gradlew :app:testDebugUnitTest
+      - name: Build
+        run: ./gradlew :app:assembleDebug
+
+  # ── iOS ────────────────────────────────────────────────────────────────────
+
+  ios:
+    name: test-ios
+    needs: changes
+    if: needs.changes.outputs.ios == 'true'
+    # Imagem fixa, e não `macos-latest`: o `latest` troca de Xcode sem aviso. Trocar aqui é
+    # trocar também no `ios-testflight.yml`.
+    runs-on: ${{ fromJSON(vars.IOS_RUNNER || '"xcode-27"') }}
+    defaults:
+      run:
+        working-directory: ios
+    steps:
+      - uses: actions/checkout@v7
+      # Fixado porque a imagem traz várias versões, e o `scripts/ios-sim.sh` escolhe o
+      # runtime de simulador mais novo, que um Xcode anterior não roda.
+      - name: Selecionar o Xcode
+        if: runner.environment == 'github-hosted'
+        run: sudo xcode-select -s /Applications/Xcode_27.2.app
+      - name: Instalar XcodeGen
+        run: command -v xcodegen || brew install xcodegen
+      - name: Gerar projeto
+        run: xcodegen generate
+      - name: Testes (simulador)
+        run: |
+          xcodebuild -project Starter.xcodeproj -scheme Starter \
+            -destination "platform=iOS Simulator,id=$(../scripts/ios-sim.sh)" \
+            -derivedDataPath DerivedData \
+            CODE_SIGNING_ALLOWED=NO test
+
+  # ── Sonda de fora (ops/probe) ──────────────────────────────────────────────
+
+  check:
+    needs: changes
+    if: needs.changes.outputs.probe == 'true'
+    runs-on: ${{ fromJSON(vars.LINUX_RUNNER || '"ubuntu-latest"') }}
+    defaults:
+      run:
+        working-directory: ops/probe
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: ops/probe/package-lock.json
+      - run: npm ci
+      - run: npm run check

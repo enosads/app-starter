@@ -1,0 +1,30 @@
+# A sonda de fora (ADR 02).
+#
+# Publicar:
+#   cd ops/probe
+#   npx wrangler kv namespace create ESTADO   # cole o id devolvido abaixo
+#   npx wrangler secret put PUSHOVER_TOKEN
+#   npx wrangler secret put PUSHOVER_USER
+#   npx wrangler deploy
+#
+# Conferir sem publicar: `npm run dev` (ver o README) e depois
+#   curl "http://localhost:8787/__scheduled?cron=*/2+*+*+*+*"
+name = "starter-probe"
+main = "src/index.ts"
+compatibility_date = "2026-08-01"
+
+[triggers]
+# A cada dois minutos. Com duas falhas seguidas para alarmar, o pior caso entre
+# a queda e o aviso no celular é de quatro minutos — e um deploy, que derruba a
+# rota por segundos, passa despercebido.
+crons = ["*/2 * * * *"]
+
+[vars]
+ALVO = "https://starter-api.fly.dev/readyz"
+AMBIENTE = "prod"
+
+# Estado entre execuções: uma chave só, escrita **apenas na virada**. O plano
+# gratuito dá 1.000 escritas por dia; assim são umas poucas por semana.
+[[kv_namespaces]]
+binding = "ESTADO"
+id = "COLE_AQUI_O_ID_DO_KV"

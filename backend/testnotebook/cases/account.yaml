@@ -1,0 +1,62 @@
+feature: account
+title: Conta e acesso
+order: 1
+paths:
+  - "ios/App/Sources/Features/Account/**"
+  - "ios/App/Sources/Core/AuthSession.swift"
+  - "ios/App/Sources/Core/APIClient.swift"
+  - "ios/App/Sources/Core/KeychainStore.swift"
+  - "android/app/src/main/java/com/example/starter/ui/Account*.kt"
+  - "android/app/src/main/java/com/example/starter/data/AuthRepository.kt"
+  - "android/app/src/main/java/com/example/starter/data/TokenStore.kt"
+  - "android/app/src/main/java/com/example/starter/data/Api.kt"
+  - "backend/internal/auth/**"
+  - "backend/internal/authz/**"
+cases:
+  - id: account.sign-up
+    title: Criar conta pelo app
+    platforms: [ios, android]
+    audience: everyone
+    requirements: [RF-01]
+    steps:
+      - Sem conta, abra a aba Perfil e toque em Entrar.
+      - Toque em Criar conta, preencha nome, e-mail e senha e confirme.
+    expected: >-
+      A conta entra direto, sem passo de confirmação, e o Perfil mostra o seu nome.
+
+  - id: account.wrong-password
+    title: Senha errada explica o que houve
+    platforms: [ios, android]
+    audience: everyone
+    requirements: [RF-02]
+    steps:
+      - Saia da conta, toque em Entrar e digite o e-mail certo com a senha errada.
+    expected: >-
+      Aparece "e-mail ou senha incorretos". A tela continua aberta, com o e-mail preenchido.
+
+  - id: account.expired-session
+    title: Sessão encerrada pede login sem esvaziar a tela
+    platforms: [ios, android]
+    audience: technical
+    needs: [two-devices]
+    requirements: [RF-02]
+    steps:
+      - Entre com a mesma conta em dois aparelhos.
+      - No primeiro, troque a senha (Perfil → Trocar senha).
+      - No segundo, espere 15 minutos e puxe a lista de avisos para atualizar.
+    expected: >-
+      No segundo aparelho a folha de login sobe por cima da tela, dizendo que a sessão expirou. Os
+      avisos continuam visíveis atrás dela.
+
+  - id: account.delete
+    title: Excluir a conta
+    platforms: [ios, android]
+    audience: everyone
+    needs: [second-account]
+    requirements: [RF-05]
+    steps:
+      - Com uma conta que você pode perder, vá em Perfil → Excluir conta.
+      - Digite a senha e confirme.
+      - Tente entrar de novo com o mesmo e-mail e senha.
+    expected: >-
+      O app volta a ficar sem conta, e a tentativa de entrar responde "e-mail ou senha incorretos".

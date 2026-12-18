@@ -1,0 +1,53 @@
+# 1 — Requisitos
+
+O que o app faz, do ponto de vista de quem usa. Cada requisito tem um número que **nunca é
+reaproveitado**: o caderno de testes cita estes números em `requirements:`, e um teste do backend
+(`testnotebook/catalog_test.go`) reprova o caso que cita um número que não existe aqui.
+
+> Os requisitos abaixo descrevem a fatia de exemplo (avisos). Ao começar o seu projeto, troque-os pelos
+> seus e mantenha os de conta, bandeira, caderno e operação, que já estão implementados.
+
+## Requisitos funcionais
+
+### Conta
+
+- **RF-01 Cadastro.** A pessoa cria a conta com nome, e-mail e senha de pelo menos 8 caracteres.
+- **RF-02 Sessão.** A sessão se renova sozinha. Quando morre de vez, a folha de entrar sobe por cima da
+  tela em que a pessoa estava ([ADR 05](adr/05-expired-session.md)).
+- **RF-03 Recuperar a senha.** Um código de uso único chega por e-mail e vale 30 minutos. A resposta é
+  a mesma para e-mail com e sem conta.
+- **RF-04 Trocar a senha.** Pede a senha atual e encerra todas as sessões.
+- **RF-05 Excluir a conta.** Pede a senha e apaga os dados da pessoa. É exigência das duas lojas.
+
+### Avisos (a fatia de exemplo)
+
+- **RF-06 Ler sem conta.** A lista de avisos é aberta.
+- **RF-07 Publicar e apagar.** Só quem tem a permissão `publish`.
+- **RF-08 Ler sem internet.** A última lista carregada continua na tela, com a faixa dizendo de quando
+  ela é ([ADR 07](adr/07-read-cache.md)).
+- **RF-09 Ligar função sem publicar versão.** Compartilhar um aviso aparece só com a bandeira
+  `note_share` ligada.
+
+### Qualidade e operação
+
+- **RF-10 Caderno de testes.** Quem tem a permissão `tests` abre o caderno pelo app, segue os casos e
+  marca o resultado com comentário e foto ([ADR 03](adr/03-test-notebook.md)).
+- **RF-11 Prontidão.** O servidor diz se consegue trabalhar (`/readyz`), separado de estar vivo
+  (`/healthz`) ([ADR 02](adr/02-observability.md)).
+
+## Matriz de permissões
+
+| Ação | Sem conta | Com conta | `publish` | `tests` | `admin` |
+|---|---|---|---|---|---|
+| Ler avisos | sim | sim | sim | sim | sim |
+| Publicar e apagar avisos | — | — | sim | — | sim |
+| Caderno de testes | — | — | — | sim | sim |
+| Ligar e desligar bandeira | — | — | — | — | sim |
+
+`admin` contém as demais. O detalhe está na [ADR 04](adr/04-roles.md).
+
+## Requisitos não funcionais
+
+- **RNF-01 Custo.** Uma máquina pequena sempre acordada e um Postgres pequeno.
+- **RNF-02 Degradar, não cair.** Credencial que falta desliga só o que dependia dela.
+- **RNF-03 Acessibilidade.** Texto acompanha o tamanho do sistema; todo botão de ícone tem rótulo.

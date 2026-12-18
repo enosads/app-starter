@@ -1,0 +1,115 @@
+package com.example.starter.ui
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.example.starter.data.ApiException
+import com.example.starter.data.AuthRepository
+import com.example.starter.data.ChangePasswordRequest
+import com.example.starter.data.EmailRequest
+import com.example.starter.data.FeatureFlags
+import com.example.starter.data.PasswordRequest
+import com.example.starter.data.ReadCache
+import com.example.starter.data.ResetPasswordRequest
+import com.example.starter.data.User
+import kotlinx.coroutines.launch
+
+/** Quem está usando o app. */
+class AccountViewModel(private val repository: AuthRepository, private val cache: ReadCache) : ViewModel() {
+    var user by mutableStateOf<User?>(null)
+        private set
+
+    /** A sessão morreu sozinha: a folha de login sobe por cima da tela (ADR 05). */
+    var expired by mutableStateOf(false)
+        private set
+
+    var busy by mutableStateOf(false)
+        private set
+    var error by mutableStateOf<String?>(null)
+
+    init {
+        viewModelScope.launch { repository.sessionDidExpire.collect { expired = true } }
+    }
+
+    /**
+     * Ao abrir e ao voltar do segundo plano. Falha aqui não é erro de tela: as bandeiras ficam
+     * no último valor conhecido.
+     */
+    fun refresh() {
+        viewModelScope.launch {
+            runCatching { repository.call { app() } }.onSuccess { FeatureFlags.apply(it.features) }
+            if (repository.hasSession) {
+                runCatching { repository.call { me() } }.onSuccess { user = it }
+            }
+        }
+    }
+
+    /** Uma ação de formulário: trava o botão, e a falha vira a frase na tela. */
+    private fun submit(onDone: () -> Unit = {}, block: suspend () -> Unit) {
+        if (busy) return
+        busy = true
+        error = null
+        viewModelScope.launch {
+            try {
+                block()
+                onDone()
+            } catch (e: ApiException) {
+                error = e.message
+            } finally {
+                busy = false
+            }
+        }
+    }
+
+    private fun enter(entered: User) {
+        cache.clear()
+        user = entered
+        expired = false
+    }
+
+    private fun leave() {
+        repository.clearSession()
+        cache.clear()
+        user = null
+        expired = false
+    }
+
+    fun signIn(email: String, password: String, onDone: () -> Unit) =
+        submit(onDone) { enter(repository.signIn(email.trim(), password)) }
+
+    fun signUp(name: String, email: String, password: String, onDone: () -> Unit) =
+        submit(onDone) { enter(repository.signUp(name.trim(), email.trim(), password)) }
+
+    fun requestPasswordCode(email: String, onDone: () -> Unit) =
+        submit(onDone) { repository.call { forgotPassword(EmailRequest(email.trim())) } }
+
+    fun resetPassword(email: String, code: String, password: String, onDone: () -> Unit) = submit(onDone) {
+        repository.call { resetPassword(ResetPasswordRequest(email.trim(), code.trim(), password)) }
+        enter(repository.signIn(email.trim(), password))
+    }
+
+    /** O servidor derruba todas as sessões, inclusive esta: entra de novo com a senha nova. */
+    fun changePassword(current: String, new: String, onDone: () -> Unit) = submit(onDone) {
+        repository.call { changePassword(ChangePasswordRequest(current, new)) }
+        user?.let { enter(repository.signIn(it.email, new)) }
+    }
+
+    fun deleteAccount(password: String, onDone: () -> Unit) = submit(onDone) {
+        repository.call { deleteAccount(PasswordRequest(password)) }
+        leave()
+    }
+
+    fun signOut() {
+        viewModelScope.launch {
+            repository.signOut()
+            leave()
+        }
+    }
+
+    /** Fechou a folha de sessão expirada sem entrar. */
+    fun giveUp() = leave()
+
+    fun openTestNotebook(open: (String) -> Unit) = submit { open(repository.testNotebookUrl()) }
+}

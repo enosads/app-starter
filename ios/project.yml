@@ -1,0 +1,101 @@
+name: Starter
+options:
+  bundleIdPrefix: com.example
+  developmentLanguage: pt-BR
+  deploymentTarget:
+    iOS: "17.0"
+  createIntermediateGroups: true
+
+# Três configurações, e não duas (ADR 06). A `Homolog` é a `Debug` apontada para o
+# servidor de ensaio, com um bundle próprio para os dois conviverem no aparelho de
+# quem testa. `Release` fica **presa em produção**: o TestFlight arquiva por ela.
+configs:
+  Debug: debug
+  Homolog: debug
+  Release: release
+
+settings:
+  base:
+    SWIFT_VERSION: "5.10"
+    # Só para build local: o envio ao TestFlight troca os dois (a versão sai de
+    # `scripts/next-version.sh`, ADR 01). Não suba este número à mão.
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    # O seu time da Apple, para instalar em aparelho e enviar ao TestFlight.
+    DEVELOPMENT_TEAM: ""
+    CODE_SIGN_STYLE: Automatic
+
+targets:
+  Starter:
+    type: application
+    platform: iOS
+    sources:
+      - path: App/Sources
+      - path: App/Resources/Assets.xcassets
+      # O manifesto de privacidade, que a Apple exige na revisão. Dado novo que o
+      # app passe a coletar entra nele no mesmo PR.
+      - path: App/Resources/PrivacyInfo.xcprivacy
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.example.starter
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        APP_DISPLAY_NAME: Starter
+        TARGETED_DEVICE_FAMILY: "1"
+      configs:
+        Homolog:
+          PRODUCT_BUNDLE_IDENTIFIER: com.example.starter.homolog
+          APP_DISPLAY_NAME: Starter homolog
+          # `DEBUG` junto porque a configuração **é** a de depuração; `HOMOLOG` é o
+          # que o `Config.swift` lê, e ele testa este primeiro.
+          SWIFT_ACTIVE_COMPILATION_CONDITIONS: DEBUG HOMOLOG
+    info:
+      path: App/Generated/Info.plist
+      properties:
+        CFBundleDisplayName: "$(APP_DISPLAY_NAME)"
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+        ITSAppUsesNonExemptEncryption: false
+        # Permite chamar http://localhost:8080 em desenvolvimento.
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+
+  StarterTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: App/Tests
+    dependencies:
+      - target: Starter
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.example.starter.tests
+        GENERATE_INFOPLIST_FILE: YES
+
+# Declarados, e não autocriados pelo xcodebuild: só assim há onde dizer "este roda
+# no homolog". O `make ios-test`, o `ci.yml` e o `ios-testflight.yml` usam o primeiro.
+schemes:
+  Starter:
+    build:
+      targets:
+        Starter: all
+        StarterTests: [test]
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets: [StarterTests]
+    archive:
+      config: Release
+  Starter-Homolog:
+    build:
+      targets:
+        Starter: all
+    run:
+      config: Homolog
+    archive:
+      config: Homolog

@@ -1,0 +1,26 @@
+package com.example.starter
+
+import com.example.starter.data.Role
+import com.example.starter.data.User
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** As permissões do app são as do `parseRole` do backend (ADR 04). */
+class RoleParityTest {
+    @Test
+    fun rolesMatchTheBackend() {
+        val backend = Regex("""case sqlc\.Role(\w+):""").findAll(repoFile("backend/internal/api/dev.go"))
+            .map { it.groupValues[1].replace(Regex("(?<=.)(?=\\p{Lu})"), "_").lowercase() }.toSet()
+        assertTrue("o parser não achou nenhum papel no dev.go", backend.isNotEmpty())
+        assertEquals(backend, Role.entries.map { it.wire }.toSet())
+    }
+
+    @Test
+    fun adminContainsEveryPermission() {
+        val admin = User("1", "Ana", "ana@example.com", listOf("admin"))
+        assertTrue(Role.entries.all(admin::can))
+        assertFalse(admin.copy(roles = listOf("publish")).can(Role.TESTS))
+    }
+}

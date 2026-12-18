@@ -1,0 +1,6 @@
+# Segredos do `wrangler dev`. Nunca commitados: o token do Pushover mora aqui
+# quando se roda a sonda na máquina, e em produção ele mora no `wrangler secret`.
+.dev.vars
+
+node_modules/
+.wrangler/

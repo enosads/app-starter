@@ -1,0 +1,208 @@
+name: ios-testflight
+
+# Sobe o app para o TestFlight. **Não** a cada merge (ADR 01): minuto de macOS conta 10× na
+# cota. Sai de dois jeitos:
+#
+# - **à mão**, pela aba Actions (`workflow_dispatch`): envia sempre;
+# - **uma vez por noite** (`schedule`): envia só se `ios/**` mudou na `main` desde a véspera.
+#
+# É um workflow separado do `ci.yml` porque aquele verifica PR e este publica a `main`:
+# juntar os dois deixaria um descuido mandar build de PR para o TestFlight.
+#
+# Ligue com a variável de repositório `TESTFLIGHT=1`, a variável `APPLE_TEAM_ID` e os
+# secrets `APP_STORE_CONNECT_PRIVATE_KEY`, `APP_STORE_CONNECT_KEY_ID` e
+# `APP_STORE_CONNECT_ISSUER_ID`. Sem a variável, o envio é **pulado**. E ponha à mão a
+# primeira tag, `app-v0.1.0`: é dela que o `scripts/next-version.sh` conta.
+on:
+  schedule:
+    # 09:00 UTC = 06:00 em Brasília: o build da noite está no TestFlight de manhã.
+    - cron: "0 9 * * *"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Versão (X.Y.Z). Vazio = calcula sozinha; preencha só no lançamento: 1.0.0"
+        required: false
+        default: ""
+
+# Sem `cancel-in-progress`: cancelar um envio pela metade deixa o número de build
+# queimado na App Store Connect, e o próximo é recusado como duplicado. Envios
+# enfileiram.
+concurrency:
+  group: ios-testflight
+
+permissions:
+  contents: read
+
+jobs:
+  changes:
+    if: vars.TESTFLIGHT == '1'
+    runs-on: ${{ fromJSON(vars.IOS_RUNNER || '"ubuntu-latest"') }}
+    outputs:
+      ios: ${{ github.event_name == 'workflow_dispatch' && 'true' || steps.recent.outputs.ios }}
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      # O histórico inteiro traz as tags `app-v*`, de onde sai a versão.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      # Calculada aqui, e não no `testflight`: versão recusada falha antes de gastar o
+      # runner caro. A regra está em `scripts/next-version.sh` (ADR 01).
+      - name: Versão deste envio
+        id: version
+        env:
+          CHOSEN: ${{ inputs.version }}
+        run: |
+          version=$(./scripts/next-version.sh "$CHOSEN")
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "Versão do app: $version" >> "$GITHUB_STEP_SUMMARY"
+      # 25 horas, e não 24: o cron do GitHub atrasa, às vezes por dezenas de
+      # minutos, e um commit na borda não pode cair entre duas noites. Repetir
+      # um envio na borda custa um build; perder um custa um dia.
+      - name: O iOS mudou desde a noite passada?
+        id: recent
+        if: github.event_name == 'schedule'
+        run: |
+          if [ -n "$(git log --since='25 hours ago' --format=%H -- ios .github/workflows/ios-testflight.yml)" ]; then
+            echo "ios=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ios=false" >> "$GITHUB_OUTPUT"
+            echo "nada novo em ios/ nas últimas 25 horas"
+          fi
+
+  testflight:
+    needs: changes
+    if: needs.changes.outputs.ios == 'true' && vars.TESTFLIGHT == '1'
+    # Imagem fixa, e não `macos-latest`: o `latest` troca de Xcode sem aviso, e a App Store
+    # Connect recusa app feito com SDK antigo. Subir de imagem é um PR próprio, e trocar
+    # aqui é trocar também no `ci.yml`.
+    runs-on: ${{ fromJSON(vars.IOS_RUNNER || '"xcode-27"') }}
+    defaults:
+      run:
+        working-directory: ios
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # O número do build sai da contagem de commits, e para contar é preciso
+          # ter o histórico inteiro.
+          fetch-depth: 0
+
+      - name: Selecionar o Xcode
+        if: runner.environment == 'github-hosted'
+        run: sudo xcode-select -s /Applications/Xcode_27.2.app
+      - name: Instalar XcodeGen
+        run: command -v xcodegen || brew install xcodegen
+
+      - name: Gerar projeto
+        run: xcodegen generate
+
+      # A chave é de conta, não de repositório: com ela o `xcodebuild` baixa o
+      # perfil e assina com o certificado de distribuição da nuvem
+      # (`-allowProvisioningUpdates`, no exportar), e é ela também que autentica o
+      # envio. Fica num arquivo porque é assim que o xcodebuild a
+      # aceita; o runner é efêmero e morre com ele.
+      - name: Chave da App Store Connect
+        env:
+          P8: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/asc"
+          printf '%s\n' "$P8" > "$RUNNER_TEMP/asc/key.p8"
+          chmod 600 "$RUNNER_TEMP/asc/key.p8"
+
+      # A App Store Connect recusa build repetido: o par
+      # (CFBundleShortVersionString, CFBundleVersion) tem de ser inédito. A
+      # contagem de commits da `main` é monotônica, não depende de estado guardado
+      # em lugar nenhum, e ainda diz de qual commit o build saiu.
+      - name: Número do build
+        id: numero
+        run: echo "build=$(git rev-list --count HEAD)" >> "$GITHUB_OUTPUT"
+
+      # Arquiva **sem assinar**. Assinando aqui, a assinatura automática criaria um
+      # certificado de desenvolvimento novo a cada envio, porque o runner é efêmero, até a
+      # Apple recusar por excesso. A assinatura que importa é a de distribuição, no passo de
+      # exportar, com o certificado que a Apple guarda na nuvem.
+      - name: Arquivar
+        run: |
+          xcodebuild -project Starter.xcodeproj -scheme Starter \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/Starter.xcarchive" \
+            CODE_SIGNING_ALLOWED=NO \
+            MARKETING_VERSION=${{ needs.changes.outputs.version }} \
+            CURRENT_PROJECT_VERSION=${{ steps.numero.outputs.build }} \
+            archive
+
+      # ATENÇÃO, quando o app ganhar permissões (push, Sign in with Apple): o arquivo sem
+      # assinatura não carrega permissão **nenhuma**, e o exportar só repassa as que encontra
+      # nele, sem erro em lugar nenhum. Grave-as aqui, entre arquivar e exportar:
+      #
+      #   codesign --force --sign - --generate-entitlement-der \
+      #     --entitlements App/Starter.entitlements \
+      #     "$RUNNER_TEMP/Starter.xcarchive/Products/Applications/Starter.app"
+
+      # `destination: upload` faz o próprio `-exportArchive` enviar, sem `altool`
+      # no meio. `manageAppVersionAndBuildNumber: false` impede o Xcode de
+      # reescrever o número que o passo acima escolheu.
+      - name: Opções de exportação
+        env:
+          APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
+        run: |
+          cat > "$RUNNER_TEMP/ExportOptions.plist" <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>teamID</key><string>$APPLE_TEAM_ID</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>manageAppVersionAndBuildNumber</key><false/>
+            <key>uploadSymbols</key><true/>
+          </dict>
+          </plist>
+          PLIST
+
+      - name: Exportar e enviar ao TestFlight
+        run: |
+          xcodebuild -exportArchive \
+            -archivePath "$RUNNER_TEMP/Starter.xcarchive" \
+            -exportPath "$RUNNER_TEMP/export" \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$RUNNER_TEMP/asc/key.p8" \
+            -authenticationKeyID '${{ secrets.APP_STORE_CONNECT_KEY_ID }}' \
+            -authenticationKeyIssuerID '${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}'
+
+      # Numa máquina fixa a chave não pode sobrar.
+      - name: Apagar a chave
+        if: always()
+        run: rm -f "$RUNNER_TEMP/asc/key.p8"
+
+      # O log do `-exportArchive` é onde a App Store Connect explica uma recusa. Sem isto,
+      # uma falha aqui vira "exit 65" e mais nada.
+      - name: Guardar o log da exportação
+        if: always()
+        run: |
+          cp -R "$RUNNER_TEMP/export" "$RUNNER_TEMP/saida" 2>/dev/null || true
+          find "$RUNNER_TEMP" -name '*.log' -maxdepth 3 -exec cp {} "$RUNNER_TEMP/saida/" \; 2>/dev/null || true
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: testflight-export
+          path: ${{ runner.temp }}/saida
+          if-no-files-found: ignore
+
+  # A tag marca a versão como usada, e é dela que o próximo envio conta. Só depois
+  # do envio aceito: envio que falhou não queima número. Num job à parte porque é
+  # o único que escreve no repositório, e longe da chave da App Store Connect.
+  tag:
+    needs: [changes, testflight]
+    runs-on: ${{ fromJSON(vars.IOS_RUNNER || '"ubuntu-latest"') }}
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - name: Marcar a versão enviada
+        env:
+          VERSION: ${{ needs.changes.outputs.version }}
+        run: |
+          git tag "app-v$VERSION"
+          git push origin "refs/tags/app-v$VERSION"

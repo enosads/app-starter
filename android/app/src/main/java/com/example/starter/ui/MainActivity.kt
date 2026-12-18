@@ -1,0 +1,142 @@
+package com.example.starter.ui
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.lifecycle.compose.LifecycleStartEffect
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import com.example.starter.StarterApplication
+import com.example.starter.data.Role
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        val app = application as StarterApplication
+        val factory = viewModelFactory {
+            initializer { AccountViewModel(app.repository, app.cache) }
+            initializer { NotesViewModel(app.repository, app.cache) }
+        }
+        setContent {
+            StarterTheme { Root(viewModel(factory = factory), viewModel(factory = factory)) }
+        }
+    }
+}
+
+private enum class Screen(val title: String, val icon: ImageVector? = null) {
+    NOTES("Avisos", Icons.Filled.Notifications),
+    PROFILE("Perfil", Icons.Filled.Person),
+    CHANGE_PASSWORD("Trocar senha"),
+    DELETE_ACCOUNT("Excluir conta"),
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun Root(account: AccountViewModel, notes: NotesViewModel) {
+    val navigation = rememberNavController()
+    val entry by navigation.currentBackStackEntryAsState()
+    val screen = Screen.entries.find { it.name == entry?.destination?.route } ?: Screen.NOTES
+    var signingIn by rememberSaveable { mutableStateOf(false) }
+    var composing by rememberSaveable { mutableStateOf(false) }
+    val canPublish = account.user?.can(Role.PUBLISH) == true
+
+    // Ao abrir e a cada volta do segundo plano: é assim que uma bandeira ligada agora chega
+    // a quem já está com o app aberto.
+    LifecycleStartEffect(Unit) {
+        account.refresh()
+        onStopOrDispose { }
+    }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(screen.title) },
+                navigationIcon = {
+                    if (screen.icon == null) {
+                        IconButton(onClick = { navigation.popBackStack() }) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Voltar")
+                        }
+                    }
+                },
+            )
+        },
+        bottomBar = {
+            NavigationBar {
+                for (tab in Screen.entries) {
+                    val icon = tab.icon ?: continue
+                    NavigationBarItem(
+                        selected = screen == tab,
+                        onClick = {
+                            navigation.navigate(tab.name) {
+                                popUpTo(Screen.NOTES.name)
+                                launchSingleTop = true
+                            }
+                        },
+                        icon = { Icon(icon, contentDescription = null) },
+                        label = { Text(tab.title) },
+                    )
+                }
+            }
+        },
+        floatingActionButton = {
+            if (screen == Screen.NOTES && canPublish) {
+                FloatingActionButton(onClick = { composing = true }) {
+                    Icon(Icons.Filled.Add, contentDescription = "Publicar aviso")
+                }
+            }
+        },
+    ) { padding ->
+        NavHost(navigation, startDestination = Screen.NOTES.name, modifier = Modifier.padding(padding)) {
+            composable(Screen.NOTES.name) { NotesScreen(notes, canPublish) }
+            composable(Screen.PROFILE.name) {
+                AccountScreen(
+                    account,
+                    onSignIn = { signingIn = true },
+                    onChangePassword = { navigation.navigate(Screen.CHANGE_PASSWORD.name) },
+                    onDeleteAccount = { navigation.navigate(Screen.DELETE_ACCOUNT.name) },
+                )
+            }
+            composable(Screen.CHANGE_PASSWORD.name) { ChangePasswordScreen(account, { navigation.popBackStack() }) }
+            composable(Screen.DELETE_ACCOUNT.name) { DeleteAccountScreen(account, { navigation.popBackStack() }) }
+        }
+    }
+
+    if (composing) NoteEditorSheet(notes) { composing = false }
+    // A sessão expirada sobe **por cima** da tela, e mora aqui para valer em todas (ADR 05).
+    // Fechar sem entrar é desistir da conta neste aparelho.
+    if (signingIn || account.expired) {
+        SignInSheet(account) {
+            signingIn = false
+            if (account.expired) account.giveUp()
+        }
+    }
+}

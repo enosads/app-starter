@@ -1,0 +1,27 @@
+# Dependências locais de desenvolvimento. Produção usa Postgres gerenciado.
+# A porta 5433 desvia de um Postgres que já rode na 5432; com dois projetos deste
+# template na mesma máquina, dê outra a um deles (POSTGRES_PORT).
+services:
+  postgres:
+    image: postgres:18-alpine
+    container_name: starter-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-starter}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-starter}
+      POSTGRES_DB: ${POSTGRES_DB:-starter}
+      POSTGRES_INITDB_ARGS: "--encoding=UTF-8 --locale=C"
+    ports:
+      - "${POSTGRES_PORT:-5433}:5432"
+    volumes:
+      - starter_postgres_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U starter -d starter"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+volumes:
+  starter_postgres_data:
+    name: starter_postgres_data

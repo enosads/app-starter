@@ -1,0 +1,125 @@
+name: deploy
+
+# Publica o backend no merge para a `main`. Não verifica: quem verifica é o
+# `ci.yml`, no pull request (ADR 01).
+#
+# O gatilho é sempre e o filtro de caminhos decide, como no resto do
+# repositório (ADR 01) — aqui não há check obrigatório, mas a regra vale igual
+# para não haver duas. O filtro é um **passo** do próprio `deploy`, e não um job
+# à parte, que cobraria um minuto inteiro em todo merge.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch: # deploy manual (aba Actions)
+
+# Na `main` **enfileira**, nunca cancela: cancelar no meio de um deploy deixaria
+# produção num estado que ninguém pediu.
+concurrency:
+  group: deploy-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    # Habilite criando a variável de repositório FLY_DEPLOY=1
+    # (e FLY_APP, se o app não se chamar `starter-api`) e o secret FLY_API_TOKEN
+    # (`flyctl tokens create deploy`).
+    #
+    # Sem `test` nem `smoke` antes: os dois rodaram no PR (`ci.yml`). O que
+    # segura um build que não sobe é o gate do `/readyz` mais abaixo, com o
+    # rollback. O risco aceito (ADR 01): a proteção não exige branch
+    # atualizada, então dois PRs verdes separados podem quebrar juntos — o gate
+    # pega o que não sobe; um teste quebrado só aparece no próximo PR.
+    if: >-
+      github.ref == 'refs/heads/main'
+      && vars.FLY_DEPLOY == '1'
+    runs-on: ${{ fromJSON(vars.LINUX_RUNNER || '"ubuntu-latest"') }}
+    concurrency: deploy-backend
+    env:
+      FLY_APP: ${{ vars.FLY_APP || 'starter-api' }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        id: filter
+        if: github.event_name != 'workflow_dispatch'
+        with:
+          # Em `push` compara com o commit anterior da própria branch.
+          base: ${{ github.ref }}
+          filters: |
+            backend:
+              - 'backend/**'
+              - 'scripts/deploy-gate.sh'
+              - '.github/workflows/deploy.yml'
+      # Disparo manual publica sempre. Daqui em diante, todo passo pergunta isto;
+      # sem backend mudado o job termina verde sem ter publicado nada.
+      - name: Publicar?
+        id: go
+        env:
+          MANUAL: ${{ github.event_name == 'workflow_dispatch' }}
+          BACKEND: ${{ steps.filter.outputs.backend }}
+        run: |
+          if [ "$MANUAL" = "true" ] || [ "$BACKEND" = "true" ]; then
+            echo "deploy=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "deploy=false" >> "$GITHUB_OUTPUT"
+            echo "nada de backend neste merge: sem deploy"
+          fi
+      # Fixada por SHA, e não em `@master`: quem controla aquele repositório
+      # poderia trocar o que roda no nosso deploy sem a gente saber. Quem propõe a
+      # atualização é o dependabot.
+      - uses: superfly/flyctl-actions/setup-flyctl@ed8efb33836e8b2096c7fd3ba1c8afe303ebbff1 # 1.6
+        if: steps.go.outputs.deploy == 'true'
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+
+      # Guardado **antes** de subir o novo: depois do deploy quebrado, saber
+      # para onde voltar é a diferença entre um minuto fora do ar e uma noite.
+      - name: Guardar a release atual
+        if: steps.go.outputs.deploy == 'true'
+        id: atual
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+        run: |
+          ref=$(flyctl releases --image --json -a "$FLY_APP" \
+            | jq -r '[.[] | select(.Status == "complete")][0].ImageRef // ""')
+          echo "imagem=$ref" >> "$GITHUB_OUTPUT"
+          echo "release atual: ${ref:-nenhuma}"
+
+      # VERSION vira o `main.version`, que o `/readyz` publica como `version`.
+      # É o que o gate abaixo compara.
+      - name: Deploy
+        if: steps.go.outputs.deploy == 'true'
+        working-directory: backend
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+        run: flyctl deploy --remote-only -a "$FLY_APP" --build-arg VERSION="$GITHUB_SHA"
+
+      # Comparar a **versão**, e não só o 200, porque num deploy rolante a
+      # máquina antiga responde enquanto a nova sobe quebrada. **Esperar depois
+      # de achar** (carência de 60 s): sensor que mede atraso não pode ser lido no
+      # instante zero.
+      #
+      # E perguntar a **cada máquina**, não ao balanceador: a
+      # lista vem do `flyctl machines list` e cada uma é perguntada pelo header
+      # `fly-force-instance-id`, conferindo no `.machine` do corpo que foi ela
+      # quem respondeu. A lógica mora no script para poder ser provada fora
+      # daqui — `scripts/deploy-gate-test.sh`, que roda no `test-backend`.
+      - name: O /readyz de cada máquina confirma que este build subiu
+        if: steps.go.outputs.deploy == 'true'
+        id: gate
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+        run: ./scripts/deploy-gate.sh "$FLY_APP" "https://$FLY_APP.fly.dev" "$GITHUB_SHA"
+
+      # Voltar sozinho. Não existe `flyctl releases rollback`; o que existe é
+      # subir de novo a imagem anterior, que é o que esta linha faz.
+      - name: Rollback
+        if: failure() && steps.gate.outcome == 'failure' && steps.atual.outputs.imagem != ''
+        working-directory: backend
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+        run: |
+          echo "::warning::voltando para ${{ steps.atual.outputs.imagem }}"
+          flyctl deploy --image "${{ steps.atual.outputs.imagem }}" -a "$FLY_APP" --yes

@@ -1,0 +1,326 @@
+package alert_test
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/enosads/app-starter/backend/internal/alert"
+)
+
+// espiao é um canal que guarda o que recebeu.
+type spy struct {
+	mu          sync.Mutex
+	receivedAll []alert.Incident
+	err         error
+}
+
+func (e *spy) Notify(_ context.Context, in alert.Incident) error {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if e.err != nil {
+		return e.err
+	}
+	e.receivedAll = append(e.receivedAll, in)
+	return nil
+}
+
+func (e *spy) count() int {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return len(e.receivedAll)
+}
+
+// TestBrokenChannelDoesNotSilenceTheOther é a razão de o `MultiNotifier` existir.
+//
+// Dois canais existem porque um deles pode estar fora. Se o fan-out parasse no
+// primeiro erro, o e-mail passaria a depender de o Pushover estar de pé — e a
+// primeira vez que isso apareceria seria num incidente de verdade, sem ninguém
+// para notar que o segundo canal não saiu.
+func TestBrokenChannelDoesNotSilenceTheOther(t *testing.T) {
+	broken := &spy{err: errors.New("cota estourada")}
+	good := &spy{}
+	m := alert.MultiNotifier{Channels: []alert.Notifier{broken, good}}
+
+	if err := m.Notify(context.Background(), alert.Incident{Key: "x", Title: "t"}); err != nil {
+		t.Fatalf("entregar a um canal já é entregar, mas veio erro: %v", err)
+	}
+	if good.count() != 1 {
+		t.Errorf("o canal bom recebeu %d incidentes, esperava 1", good.count())
+	}
+}
+
+// TestAllChannelsDownReturnsError é o outro lado: quando ninguém aceita, quem
+// chamou precisa saber, senão o silêncio vira sucesso.
+func TestAllChannelsDownReturnsError(t *testing.T) {
+	m := alert.MultiNotifier{Channels: []alert.Notifier{
+		&spy{err: errors.New("um")},
+		&spy{err: errors.New("dois")},
+	}}
+	err := m.Notify(context.Background(), alert.Incident{Key: "x"})
+	if err == nil {
+		t.Fatal("nenhum canal aceitou e mesmo assim não veio erro")
+	}
+	if !strings.Contains(err.Error(), "um") || !strings.Contains(err.Error(), "dois") {
+		t.Errorf("os dois erros deviam aparecer juntos, veio: %v", err)
+	}
+}
+
+// TestIncidentDoesNotRepeatInWindow — o vigia olha a cada 30 s, e um pool saturado
+// por meia hora é o mesmo problema em sessenta leituras.
+func TestIncidentDoesNotRepeatInWindow(t *testing.T) {
+	e := &spy{}
+	clock := time.Date(2026, 8, 21, 10, 0, 0, 0, time.UTC)
+	th := alert.NewThrottled(e, 15*time.Minute)
+	th.Now = func() time.Time { return clock }
+
+	inc := alert.Incident{Key: "pool.saturado", Title: "pool saturado", Severity: alert.Critical}
+	for i := 0; i < 40; i++ {
+		if err := th.Notify(context.Background(), inc); err != nil {
+			t.Fatalf("passada %d: %v", i, err)
+		}
+		clock = clock.Add(30 * time.Second)
+	}
+	// Quinze minutos de janela contra quarenta leituras de 30 s (vinte minutos de
+	// relógio): cabe a primeira e mais uma, ao cruzar a janela.
+	if e.count() != 2 {
+		t.Errorf("o mesmo incidente saiu %d vezes em 20 min de leituras, esperava 2", e.count())
+	}
+}
+
+// TestIncidentReturnsAfterWindow — o outro extremo do mesmo defeito: uma
+// deduplicação que nunca solta faz um incidente que piorou parecer ter parado.
+func TestIncidentReturnsAfterWindow(t *testing.T) {
+	e := &spy{}
+	clock := time.Date(2026, 8, 21, 10, 0, 0, 0, time.UTC)
+	th := alert.NewThrottled(e, 15*time.Minute)
+	th.Now = func() time.Time { return clock }
+
+	inc := alert.Incident{Key: "db.fora", Title: "banco fora"}
+	_ = th.Notify(context.Background(), inc)
+	clock = clock.Add(16 * time.Minute)
+	_ = th.Notify(context.Background(), inc)
+
+	if e.count() != 2 {
+		t.Errorf("depois da janela o incidente devia voltar a avisar; saiu %d vez(es)", e.count())
+	}
+}
+
+// TestResolvedOnlyGoesOutIfWasOpen — "resolvido" de um incidente que nunca
+// aconteceu é ruído, e ruído num alarme é o começo do fim da confiança nele.
+func TestResolvedOnlyGoesOutIfWasOpen(t *testing.T) {
+	e := &spy{}
+	th := alert.NewThrottled(e, time.Minute)
+
+	end := alert.Incident{Key: "worker.mudo", Title: "worker voltou", Resolved: true}
+	_ = th.Notify(context.Background(), end)
+	if e.count() != 0 {
+		t.Fatalf("resolvido sem abertura saiu mesmo assim (%d)", e.count())
+	}
+
+	_ = th.Notify(context.Background(), alert.Incident{Key: "worker.mudo", Title: "worker mudo"})
+	_ = th.Notify(context.Background(), end)
+	if e.count() != 2 {
+		t.Errorf("abertura + resolvido deviam ser 2 mensagens, foram %d", e.count())
+	}
+	if len(th.OpenKeys()) != 0 {
+		t.Errorf("depois do resolvido a chave devia sair da lista de abertos: %v", th.OpenKeys())
+	}
+}
+
+// TestPushoverSendsWhatTheContractAsks confere o formulário, o prefixo do
+// ambiente e a prioridade — os três lugares em que um engano faz o alarme sair
+// e não acordar ninguém.
+func TestPushoverSendsWhatTheContractAsks(t *testing.T) {
+	var received url.Values
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_ = r.ParseForm()
+		received = r.Form
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte(`{"status":1,"request":"abc"}`))
+	}))
+	defer srv.Close()
+
+	n := alert.NewPushover("tok", "usr", "prod")
+	n.HTTP = srv.Client()
+	// O endpoint é constante no driver; o teste bate no servidor de mentira
+	// por um transporte que redireciona, para não deixar a URL configurável só
+	// por causa de teste — configurável, ela vira o lugar por onde um segredo
+	// vaza.
+	n.HTTP.Transport = detour{target: srv.URL, base: srv.Client().Transport}
+
+	err := n.Notify(context.Background(), alert.Incident{
+		Key: "db.fora", Title: "banco fora", Body: "ping falhou", Severity: alert.Critical,
+	})
+	if err != nil {
+		t.Fatalf("pushover: %v", err)
+	}
+	if got := received.Get("title"); got != "[prod] banco fora" {
+		t.Errorf("título = %q, esperava o ambiente na frente", got)
+	}
+	if got := received.Get("priority"); got != "1" {
+		t.Errorf("prioridade de incidente grave = %q, esperava 1 (fura o silêncio)", got)
+	}
+	if received.Get("token") != "tok" || received.Get("user") != "usr" {
+		t.Errorf("credenciais não foram no formulário: %v", received)
+	}
+
+	_ = n.Notify(context.Background(), alert.Incident{
+		Key: "db.fora", Title: "banco voltou", Severity: alert.Critical, Resolved: true,
+	})
+	if got := received.Get("priority"); got != "0" {
+		t.Errorf("recuperação = prioridade %q, e ela nunca deve furar o silêncio", got)
+	}
+	if got := received.Get("title"); !strings.HasPrefix(got, "[prod] resolvido: ") {
+		t.Errorf("título de recuperação = %q", got)
+	}
+}
+
+// TestPushoverExplainsTheRefusal — sem o motivo no erro, um alarme que não chega
+// vira investigação.
+func TestPushoverExplainsTheRefusal(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusBadRequest)
+		_, _ = w.Write([]byte(`{"user":"invalid","errors":["user identifier is not a valid user"],"status":0}`))
+	}))
+	defer srv.Close()
+
+	n := alert.NewPushover("tok", "errado", "prod")
+	n.HTTP = srv.Client()
+	n.HTTP.Transport = detour{target: srv.URL, base: srv.Client().Transport}
+
+	err := n.Notify(context.Background(), alert.Incident{Key: "x", Title: "t"})
+	if err == nil || !strings.Contains(err.Error(), "not a valid user") {
+		t.Errorf("o motivo da recusa devia vir no erro, veio: %v", err)
+	}
+}
+
+// desvio manda qualquer requisição para o servidor de teste, preservando o
+// caminho. É o que permite o endpoint continuar constante no driver.
+type detour struct {
+	target string
+	base   http.RoundTripper
+}
+
+func (d detour) RoundTrip(r *http.Request) (*http.Response, error) {
+	u := strings.TrimSuffix(d.target, "/") + r.URL.Path
+	novo := r.Clone(r.Context())
+	var err error
+	if novo.URL, err = novo.URL.Parse(u); err != nil {
+		return nil, err
+	}
+	novo.Host = novo.URL.Host
+	return d.base.RoundTrip(novo)
+}
+
+// O boot é acontecimento, e não estado. Sem isto ele ficaria para sempre na
+// lista de incidentes em aberto do `/readyz`, e quem abrisse a rota na terça
+// leria que o processo "está subindo" desde domingo.
+func TestEphemeralDoesNotOpenIncident(t *testing.T) {
+	e := &spy{}
+	th := alert.NewThrottled(e, alert.DefaultCooldown)
+
+	boot := alert.Incident{Key: "processo.boot", Title: "subiu", Ephemeral: true}
+	if err := th.Notify(context.Background(), boot); err != nil {
+		t.Fatalf("efêmero devolveu erro: %v", err)
+	}
+	if len(th.OpenKeys()) != 0 {
+		t.Errorf("o efêmero abriu incidente: %v", th.OpenKeys())
+	}
+
+	// E não entra no cooldown: dois boots seguidos são dois boots.
+	if err := th.Notify(context.Background(), boot); err != nil {
+		t.Fatalf("segundo efêmero devolveu erro: %v", err)
+	}
+	if e.count() != 2 {
+		t.Errorf("o efêmero passou %d vezes, esperava 2", e.count())
+	}
+}
+
+// TestBrokenChannelLeavesLogTrace é o outro lado de
+// TestBrokenChannelDoesNotSilenceTheOther, e nasceu de um defeito real: o
+// `LogNotifier` fecha a fila de canais e **nunca** falha, então o fan-out
+// sempre tinha um sucesso, sempre devolvia `nil`, e a recusa do Pushover não
+// aparecia em lugar nenhum. Em produção isso significava uma chave errada, uma
+// cota estourada ou um teste vencido matarem o alarme sem uma linha de log —
+// exatamente o verde que não prova nada que este pacote existe para não
+// repetir.
+//
+// Continuar entregando é certo; continuar **calado** não é.
+func TestBrokenChannelLeavesLogTrace(t *testing.T) {
+	var buf bytes.Buffer
+	m := alert.MultiNotifier{
+		Channels: []alert.Notifier{
+			&spy{err: errors.New("pushover recusou por cota (429)")},
+			&spy{},
+		},
+		Log: slog.New(slog.NewTextHandler(&buf, &slog.HandlerOptions{Level: slog.LevelWarn})),
+	}
+
+	if err := m.Notify(context.Background(), alert.Incident{Key: "db.fora", Title: "t"}); err != nil {
+		t.Fatalf("um canal aceitou, não devia vir erro: %v", err)
+	}
+
+	saida := buf.String()
+	if saida == "" {
+		t.Fatal("o canal recusou e o log ficou vazio: a falha do alarme é invisível")
+	}
+	if !strings.Contains(saida, "db.fora") {
+		t.Errorf("o rastro não diz de qual incidente se trata: %s", saida)
+	}
+	if !strings.Contains(saida, "429") {
+		t.Errorf("o rastro não diz por que o canal recusou: %s", saida)
+	}
+	if strings.Contains(saida, "level=ERROR") {
+		t.Error("recusa de canal como ERROR fecha o laço com o escalador do health")
+	}
+}
+
+// TestPushoverNeverSendsBlankMessage — a guarda no lugar onde a regra mora.
+//
+// O Pushover recusa `message` em branco com 400, e quem escreve um incidente
+// daqui a um ano não vai lembrar disso. O `Monitor` também se cuida (ver
+// `TestNoIncidentGoesOutWithoutBody`), mas ele não é o único que pode chamar o
+// driver — e a regra é do Pushover, não do vigia.
+func TestPushoverNeverSendsBlankMessage(t *testing.T) {
+	var received url.Values
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_ = r.ParseForm()
+		received = r.Form
+		// O que a API de verdade faz quando `message` vem vazia.
+		if strings.TrimSpace(r.Form.Get("message")) == "" {
+			w.WriteHeader(http.StatusBadRequest)
+			_, _ = w.Write([]byte(`{"message":"cannot be blank","status":0}`))
+			return
+		}
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte(`{"status":1,"request":"abc"}`))
+	}))
+	defer srv.Close()
+
+	n := alert.NewPushover("tok", "usr", "prod")
+	n.HTTP = srv.Client()
+	n.HTTP.Transport = detour{target: srv.URL, base: srv.Client().Transport}
+
+	err := n.Notify(context.Background(), alert.Incident{
+		Key: "worker.mudo.0x5a000044", Title: "o worker lembrete voltou a bater",
+		Severity: alert.Warning, Resolved: true,
+	})
+	if err != nil {
+		t.Fatalf("incidente sem corpo tinha de chegar assim mesmo: %v", err)
+	}
+	if got := received.Get("message"); strings.TrimSpace(got) == "" {
+		t.Error("mensagem foi em branco — o Pushover recusa com 400")
+	}
+	if got := received.Get("message"); got != "o worker lembrete voltou a bater" {
+		t.Errorf("sem corpo, a mensagem é o título; veio %q", got)
+	}
+}

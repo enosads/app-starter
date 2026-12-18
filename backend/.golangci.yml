@@ -1,0 +1,33 @@
+# Configuração do golangci-lint — versionada para que a máquina e o CI cobrem o
+# mesmo. O par desta linha é a versão fixada no workflow (`.github/workflows/
+# ci.yml`, job `lint`): **v2.12.2**. Mudar uma sem a outra faz o CI e a
+# máquina discordarem, que é o defeito que este arquivo existe para não ter.
+#
+# **A versão fixada não basta: o Go com que o binário foi construído também
+# conta.** O golangci-lint recusa um módulo cujo `go` é mais novo que o Go dele,
+# e o CI não sente porque a `golangci-lint-action` baixa o binário oficial; na máquina, `go install`
+# carimba o Go local. Quando o `make be-lint` disser "the Go language version
+# (goX) used to build golangci-lint is lower than the targeted Go version",
+# reinstale **a mesma v2.12.2** com a toolchain do módulo:
+#
+#     GOTOOLCHAIN=go1.26.0 go install \
+#       github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.12.2
+version: "2"
+
+linters:
+  # O conjunto padrão — errcheck, govet, ineffassign, staticcheck, unused —.
+  # Escrito por extenso porque o padrão do golangci-lint pode mudar entre versões, e um linter que entra
+  # sozinho numa atualização vira um PR vermelho sem ninguém ter pedido.
+  default: standard
+
+  exclusions:
+    # `internal/db/sqlc/` é gerado (`make sqlc-gen`) e não se edita à mão: achado
+    # ali não tem conserto possível no arquivo. `lax` reconhece o cabeçalho
+    # "Code generated ... DO NOT EDIT.".
+    generated: lax
+
+issues:
+  # Sem teto: o padrão mostra **3** achados de mesmo texto e 50 por linter —
+  # some 3, aparecem mais 3. Num PR isso é uma rodada vermelha por lote; aqui o vermelho sai inteiro de uma vez.
+  max-issues-per-linter: 0
+  max-same-issues: 0

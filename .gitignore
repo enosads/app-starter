@@ -1,0 +1,42 @@
+# macOS
+.DS_Store
+
+# Go
+backend/bin/
+backend/coverage.out
+backend/.env
+# Gerado por `make api-spec` para revisar o contrato local; não versionado.
+backend/openapi.json
+
+# Xcode / XcodeGen (o .xcodeproj e o Info.plist saem do `make ios-gen`)
+ios/*.xcodeproj/
+ios/App/Generated/
+ios/DerivedData*/
+ios/build/
+*.xcuserstate
+xcuserdata/
+
+# Android
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/.kotlin/
+android/app/google-services.json
+
+# IDEs
+.idea/
+.vscode/
+
+# Segredos e chaves, nunca no repositório
+*.jks
+*.keystore
+*.p8
+*.pem
+.env
+.dev.vars
+
+# Caches locais
+.cache/
+__pycache__/
+node_modules/

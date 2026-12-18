@@ -1,0 +1,43 @@
+feature: operations
+title: Operação
+order: 3
+paths:
+  - "ios/App/Sources/Core/Flags.swift"
+  - "android/app/src/main/java/com/example/starter/data/Flags.kt"
+  - "backend/internal/api/features.go"
+  - "backend/internal/api/test_notebook*.go"
+  - "backend/internal/health/**"
+  - "backend/testnotebook/*.go"
+cases:
+  - id: operations.notebook-sign-in
+    title: O caderno abre pelo app
+    platforms: [ios, android]
+    audience: everyone
+    needs: ["permission:tests"]
+    requirements: [RF-10]
+    steps:
+      - No app, abra Perfil → Caderno de testes.
+      - Copie o endereço que abriu e cole numa janela anônima.
+    expected: >-
+      O navegador abre a lista de rodadas já com o seu nome. Na janela anônima, o caderno pede para
+      entrar pelo app.
+
+  - id: operations.feature-flag
+    title: Ligar o compartilhamento de avisos sem publicar versão nova
+    platforms: [ios, android]
+    audience: technical
+    needs: ["permission:admin"]
+    requirements: [RF-09]
+    steps:
+      - Ligue a bandeira com PUT /v1/features/note_share e o corpo {"enabled":true}.
+      - Mande o app para o segundo plano e volte.
+    expected: Cada aviso passa a ter o botão de compartilhar. Desligando a bandeira, ele some.
+
+  - id: operations.readyz
+    title: A prontidão diz a versão no ar
+    platforms: [web]
+    audience: technical
+    requirements: [RF-11]
+    steps:
+      - Abra /readyz no navegador.
+    expected: Responde 200, com status ok e a versão igual à do último commit publicado.

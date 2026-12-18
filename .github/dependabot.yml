@@ -1,0 +1,31 @@
+# Atualização de dependência com data marcada. **Mensal**, e não semanal, de
+# propósito: num repositório de uma pessoa, PR de bump toda semana vira ruído
+# que se aprende a fechar sem ler — e o dia em que um deles for a correção de
+# segurança que importa, ele será fechado sem ler também.
+version: 2
+updates:
+  - package-ecosystem: gomod
+    directory: /backend
+    schedule: { interval: monthly }
+    open-pull-requests-limit: 5
+    commit-message: { prefix: "chore" }
+
+  - package-ecosystem: gradle
+    directory: /android
+    schedule: { interval: monthly }
+    open-pull-requests-limit: 5
+    commit-message: { prefix: "chore" }
+
+  - package-ecosystem: npm
+    directory: /ops/probe
+    schedule: { interval: monthly }
+    open-pull-requests-limit: 5
+    commit-message: { prefix: "chore" }
+
+  # As actions são o único lugar onde uma dependência roda com o token do
+  # repositório. Vale saber quando saem versões novas.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: monthly }
+    open-pull-requests-limit: 5
+    commit-message: { prefix: "chore" }

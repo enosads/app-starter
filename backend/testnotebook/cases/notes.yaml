@@ -1,0 +1,52 @@
+feature: notes
+title: Avisos
+order: 2
+paths:
+  - "ios/App/Sources/Features/Notes/**"
+  - "android/app/src/main/java/com/example/starter/ui/Notes*.kt"
+  - "backend/internal/api/notes.go"
+  - "backend/internal/db/queries/notes.sql"
+cases:
+  - id: notes.read-without-account
+    title: Ler os avisos sem conta
+    platforms: [ios, android]
+    audience: everyone
+    requirements: [RF-06]
+    steps:
+      - Saia da conta, ou instale o app de novo.
+      - Abra a aba Avisos.
+    expected: >-
+      A lista aparece sem pedir login, do aviso mais novo para o mais velho. Não há botão de publicar.
+
+  - id: notes.publish
+    title: Publicar um aviso
+    platforms: [ios, android]
+    audience: everyone
+    needs: ["permission:publish"]
+    requirements: [RF-07]
+    steps:
+      - Na aba Avisos, toque no botão de mais.
+      - Escreva um título e um texto e toque em Publicar.
+    expected: >-
+      A folha fecha e o aviso novo aparece no topo da lista, com o título e o texto que você escreveu.
+
+  - id: notes.delete
+    title: Apagar um aviso
+    platforms: [ios, android]
+    audience: everyone
+    needs: ["permission:publish"]
+    requirements: [RF-07]
+    steps:
+      - Toque no botão de apagar de um aviso e confirme.
+    expected: O aviso some da lista, e continua fora dela depois de atualizar.
+
+  - id: notes.offline
+    title: A última lista aparece sem internet
+    platforms: [ios, android]
+    audience: everyone
+    requirements: [RF-08]
+    steps:
+      - Com internet, abra a aba Avisos e espere a lista.
+      - Ligue o modo avião, feche o app e abra de novo.
+    expected: >-
+      A mesma lista aparece, com uma faixa avisando que o conteúdo é o último salvo.

@@ -1,0 +1,188 @@
+package com.example.starter.data
+
+import java.io.IOException
+import java.net.ConnectException
+import java.net.NoRouteToHostException
+import java.net.UnknownHostException
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.serialization.json.Json
+import okhttp3.Authenticator
+import okhttp3.Interceptor
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.Response
+import okhttp3.Route
+import retrofit2.HttpException
+import retrofit2.Retrofit
+import retrofit2.converter.kotlinx.serialization.asConverterFactory
+
+/** Erro cuja frase já foi escrita para a tela. */
+class ApiException(
+    val code: String,
+    message: String,
+    /**
+     * O pedido **não saiu do aparelho**. `SocketTimeoutException` fica de fora: dizer "sem
+     * conexão" a quem está com sinal cheio é o app mentindo sobre o que sabe.
+     */
+    val offline: Boolean = false,
+) : Exception(message)
+
+/**
+ * A renovação da sessão morreu **na rede**. Lançada de dentro do `Authenticator`: devolver
+ * `null` ali entregaria ao chamador o 401 original, e falta de sinal viraria logout.
+ */
+class OfflineException(cause: Throwable) : IOException("a renovação da sessão não saiu do aparelho", cause)
+
+/** Anda pela cadeia de causas porque o OkHttp embrulha. */
+internal fun Throwable.isOffline(): Boolean = generateSequence(this) { it.cause }.take(5).any {
+    it is OfflineException || it is UnknownHostException || it is ConnectException || it is NoRouteToHostException
+}
+
+/**
+ * Fala com a API: anexa o token, renova em 401 e é o **único** lugar que decide que a sessão
+ * morreu (ADR 05).
+ */
+class AuthRepository(private val tokens: TokenVault, private val baseUrl: String) {
+    private val json = Json { ignoreUnknownKeys = true }
+
+    /**
+     * A sessão morreu sem que ninguém tenha pedido. Sair pela porta não passa por aqui. O
+     * lugar no buffer existe porque o aviso chega de uma linha de execução do OkHttp.
+     */
+    private val expirations = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    val sessionDidExpire: SharedFlow<Unit> = expirations
+
+    /** Apaga a credencial **e avisa**. O único caminho da morte involuntária. */
+    private fun expireSession() {
+        tokens.clear()
+        expirations.tryEmit(Unit)
+    }
+
+    private val authInterceptor = Interceptor { chain ->
+        val access = tokens.accessToken
+        val request = chain.request()
+        chain.proceed(if (access == null) request else request.withToken(access))
+    }
+
+    private fun Request.withToken(token: String) =
+        newBuilder().header("Authorization", "Bearer $token").build()
+
+    /** Em 401 de pedido que levou token, renova uma vez e repete. */
+    private val refresher = object : Authenticator {
+        override fun authenticate(route: Route?, response: Response): Request? {
+            val used = response.request.header("Authorization")?.removePrefix("Bearer ")
+            // Sem token no pedido não há sessão a renovar: é senha errada, ou visitante.
+            if (used == null || response.priorResponse != null) return null
+            // Serializado: duas renovações usariam o mesmo refresh token, e o servidor trata
+            // o reuso como roubo. Quem esperou o lock aproveita o token do primeiro.
+            val fresh = synchronized(this) {
+                tokens.accessToken?.takeIf { it != used } ?: renew()
+            }
+            return fresh?.let { response.request.withToken(it) }
+        }
+    }
+
+    private fun renew(): String? {
+        val refresh = tokens.refreshToken
+        if (refresh == null) {
+            expireSession()
+            return null
+        }
+        val response = try {
+            refreshApi.refresh(RefreshRequest(refresh)).execute()
+        } catch (e: IOException) {
+            // Transitório: **não apaga o token**.
+            throw OfflineException(e)
+        } catch (e: RuntimeException) {
+            // Corpo que não decodifica. Tem de sair daqui como `IOException`: qualquer outra
+            // atravessa a linha de execução do OkHttp e derruba o app.
+            throw IOException("a renovação da sessão respondeu o que não se entende", e)
+        }
+        if (response.code() == 401) {
+            expireSession()
+            return null
+        }
+        // 500 do banco, ou resposta que não se entende: transitório também.
+        val session = response.body() ?: throw IOException("a renovação respondeu ${response.code()}")
+        return try {
+            tokens.store(session)
+            session.accessToken
+        } catch (_: TokenStoreException) {
+            // A sessão nova veio e o aparelho não a guardou: o próximo pedido não a acharia.
+            expireSession()
+            null
+        }
+    }
+
+    /** Síncrona porque o `Authenticator` é. */
+    private interface RefreshApi {
+        @retrofit2.http.POST("v1/auth/refresh")
+        fun refresh(@retrofit2.http.Body body: RefreshRequest): retrofit2.Call<Session>
+    }
+
+    private fun retrofit(client: OkHttpClient) = Retrofit.Builder()
+        .baseUrl(baseUrl.trimEnd('/') + "/")
+        .client(client)
+        .addConverterFactory(json.asConverterFactory("application/json".toMediaType()))
+        .build()
+
+    private val refreshApi = retrofit(OkHttpClient()).create(RefreshApi::class.java)
+
+    private val api: Api = retrofit(
+        OkHttpClient.Builder().addInterceptor(authInterceptor).authenticator(refresher).build(),
+    ).create(Api::class.java)
+
+    val hasSession: Boolean get() = tokens.refreshToken != null
+
+    /** Toda chamada passa por aqui: o que sai daqui é [ApiException], com frase em português. */
+    suspend fun <T> call(block: suspend Api.() -> T): T = try {
+        val result = api.block()
+        if (result is retrofit2.Response<*> && !result.isSuccessful) throw HttpException(result)
+        result
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: HttpException) {
+        val problem = runCatching {
+            json.decodeFromString<ApiProblem>(e.response()?.errorBody()?.string().orEmpty())
+        }.getOrNull()
+        // O número do status vai no código, para quem lê um relato, e nunca na frase.
+        throw ApiException(problem?.code ?: "http_error_${e.code()}", problem?.detail ?: SERVER_PHRASE)
+    } catch (e: Exception) {
+        if (e.isOffline()) throw ApiException("offline", "Sem conexão com a internet.", offline = true)
+        throw ApiException("network", SERVER_PHRASE)
+    }
+
+    suspend fun signIn(email: String, password: String): User =
+        enter(call { login(LoginRequest(email, password)) })
+
+    suspend fun signUp(name: String, email: String, password: String): User =
+        enter(call { register(RegisterRequest(name, email, password)) })
+
+    private fun enter(session: Session): User {
+        try {
+            tokens.store(session)
+        } catch (e: TokenStoreException) {
+            throw ApiException("token_store", e.message.orEmpty())
+        }
+        return session.user
+    }
+
+    /** Avisar o servidor é gentileza: sem rede, sai do mesmo jeito. */
+    suspend fun signOut() {
+        tokens.refreshToken?.let { token -> runCatching { call { logout(RefreshRequest(token)) } } }
+        tokens.clear()
+    }
+
+    /** Apaga a credencial **sem avisar**: é a saída deliberada. */
+    fun clearSession() = tokens.clear()
+
+    suspend fun testNotebookUrl(): String =
+        baseUrl.trimEnd('/') + "/app/testes/entrar?codigo=" + call { testNotebookSignInCode() }.code
+
+    private companion object {
+        const val SERVER_PHRASE = "Não foi possível falar com o servidor. Tente de novo em instantes."
+    }
+}

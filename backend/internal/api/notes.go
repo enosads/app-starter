@@ -1,0 +1,131 @@
+package api
+
+// A fatia de exemplo: avisos. Pequena de propósito, mas com tudo o que uma fatia
+// costuma ter — leitura pública paginada por cursor, escrita atrás de permissão,
+// validação com mensagem em português e caso no caderno de testes.
+
+import (
+	"context"
+	"net/http"
+	"strings"
+	"time"
+	"unicode/utf8"
+
+	"github.com/google/uuid"
+
+	"github.com/enosads/app-starter/backend/internal/authz"
+	"github.com/enosads/app-starter/backend/internal/db/sqlc"
+)
+
+const notesPageSize = 20
+
+type noteJSON struct {
+	ID        uuid.UUID `json:"id"`
+	Title     string    `json:"title"`
+	Body      string    `json:"body"`
+	CreatedAt time.Time `json:"created_at"`
+}
+
+func noteToJSON(n sqlc.Note) noteJSON {
+	return noteJSON{ID: n.ID, Title: n.Title, Body: n.Body, CreatedAt: n.CreatedAt}
+}
+
+type listNotesInput struct {
+	Cursor string `query:"cursor" doc:"O next_cursor da página anterior. Opaco: não o monte à mão"`
+}
+
+type listNotesOutput struct {
+	Body struct {
+		Notes      []noteJSON `json:"notes"`
+		NextCursor string     `json:"next_cursor,omitempty" doc:"Ausente na última página"`
+	}
+}
+
+// listNotes é leitura do portão aberto: quem não tem conta também lê.
+func (s *Server) listNotes(ctx context.Context, in *listNotesInput) (*listNotesOutput, error) {
+	at, id, err := decodeCursorDesc(in.Cursor)
+	if err != nil {
+		return nil, errorf(http.StatusBadRequest, "invalid_cursor", "cursor inválido")
+	}
+	rows, err := s.q.ListNotes(ctx, sqlc.ListNotesParams{BeforeAt: at, BeforeID: id, PageLimit: notesPageSize + 1})
+	if err != nil {
+		return nil, businessError(s.log, err)
+	}
+	out := &listNotesOutput{}
+	if len(rows) > notesPageSize {
+		rows = rows[:notesPageSize]
+		last := rows[len(rows)-1]
+		out.Body.NextCursor = encodeCursor(last.CreatedAt, last.ID)
+	}
+	out.Body.Notes = make([]noteJSON, 0, len(rows))
+	for _, n := range rows {
+		out.Body.Notes = append(out.Body.Notes, noteToJSON(n))
+	}
+	return out, nil
+}
+
+// requirePublish é o portão da escrita. A tela também esconde o botão, mas quem
+// barra é aqui.
+func (s *Server) requirePublish(ctx context.Context) (authz.Actor, error) {
+	actor, err := s.actorFrom(ctx)
+	if err != nil {
+		return actor, businessError(s.log, err)
+	}
+	if !actor.CanPublish() {
+		return actor, errorf(http.StatusForbidden, "forbidden", "você não tem permissão para publicar avisos")
+	}
+	return actor, nil
+}
+
+type createNoteInput struct {
+	Body struct {
+		Title string `json:"title" doc:"De 1 a 120 caracteres"`
+		Body  string `json:"body,omitempty" doc:"Até 4000 caracteres"`
+	}
+}
+
+type noteOutput struct {
+	Body noteJSON
+}
+
+func (s *Server) createNote(ctx context.Context, in *createNoteInput) (*noteOutput, error) {
+	actor, err := s.requirePublish(ctx)
+	if err != nil {
+		return nil, err
+	}
+	title, body := strings.TrimSpace(in.Body.Title), strings.TrimSpace(in.Body.Body)
+	if title == "" || utf8.RuneCountInString(title) > 120 {
+		return nil, validationError("o título vai de 1 a 120 caracteres")
+	}
+	if utf8.RuneCountInString(body) > 4000 {
+		return nil, validationError("o texto vai até 4000 caracteres")
+	}
+	author := actor.UserID
+	n, err := s.q.CreateNote(ctx, sqlc.CreateNoteParams{AuthorID: &author, Title: title, Body: body})
+	if err != nil {
+		return nil, businessError(s.log, err)
+	}
+	return &noteOutput{Body: noteToJSON(n)}, nil
+}
+
+type noteIDInput struct {
+	ID string `path:"id"`
+}
+
+func (s *Server) deleteNote(ctx context.Context, in *noteIDInput) (*struct{}, error) {
+	if _, err := s.requirePublish(ctx); err != nil {
+		return nil, err
+	}
+	id, err := uuid.Parse(in.ID)
+	if err != nil {
+		return nil, errorf(http.StatusNotFound, "not_found", "não encontrado")
+	}
+	n, err := s.q.DeleteNote(ctx, id)
+	if err != nil {
+		return nil, businessError(s.log, err)
+	}
+	if n == 0 {
+		return nil, errorf(http.StatusNotFound, "not_found", "não encontrado")
+	}
+	return nil, nil
+}

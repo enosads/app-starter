@@ -11,7 +11,7 @@ import retrofit2.http.Path
 import retrofit2.http.Query
 
 // As duas marcas abaixo dizem o que a rota faz **sem sessão**; sem marca, exige login. São
-// marcas de leitura: quem decide é o middleware do `router.go`, e o `PublicRoutesTest`
+// marcas de leitura: quem decide é o middleware da rota no backend, e o `PublicRoutesTest`
 // confere cada uma contra ele, por reflexão.
 
 /** O backend **não olha o token**. */

@@ -107,9 +107,7 @@ kotlin {
 // UP-TO-DATE com o relatório velho.
 tasks.withType<Test>().configureEach {
     inputs.files(
-        rootProject.file("../backend/internal/api/router.go"),
-        rootProject.file("../backend/internal/api/features.go"),
-        rootProject.file("../backend/internal/api/dev.go"),
+        rootProject.fileTree("../backend/internal/api") { include("*.go") },
         rootProject.file("../ios/App/Sources/Core/Flags.swift"),
     ).withPathSensitivity(PathSensitivity.RELATIVE)
 }

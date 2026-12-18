@@ -13,7 +13,7 @@ MIGRATE_ON_START ?= 1
 .PHONY: help compose-up compose-down migrate-up migrate-down migrate-create sqlc-gen sqlc-prepare \
         be-build be-test be-run be-lint be-fmt be-tidy smoke deploy-gate-test next-version-test \
         api-docs api-spec docs-check lang-check lang-check-shrink test-impact \
-        ios-gen ios-build ios-test android-build android-test
+        size-check size-check-shrink db-rehearse ios-gen ios-build ios-test android-build android-test
 
 help:
 	@echo "Backend:"
@@ -37,6 +37,8 @@ help:
 	@echo "  make android-build, android-test"
 	@echo "Rules and delivery:"
 	@echo "  make docs-check       - doc links, anchors and length limits"
+	@echo "  make size-check       - code files stay under 800 lines"
+	@echo "  make db-rehearse      - copies the database, restores it and compares"
 	@echo "  make lang-check       - identifiers, strings and file names in English"
 	@echo "  make lang-check-shrink - removes already renamed names from the baseline"
 	@echo "  make test-impact      - notebook cases this branch asks to retest"
@@ -110,6 +112,17 @@ api-spec:
 # destino, e os arquivos lidos em toda sessão respeitam o teto de linhas.
 docs-check:
 	./scripts/check-docs-links.sh
+
+# Arquivo de código tem teto de 800 linhas; os que já passavam só encolhem.
+size-check:
+	./scripts/check-file-size.py
+
+size-check-shrink:
+	./scripts/check-file-size.py --shrink
+
+# Copia o banco, restaura numa base temporária e compara tabela por tabela.
+db-rehearse:
+	./scripts/db-backup.sh rehearse "$(DATABASE_URL)"
 
 # Código em inglês (nome e texto), só comentário em português, contra uma baseline que só encolhe
 # (scripts/lang-check/baseline.tsv). A primeira execução baixa o dicionário e monta

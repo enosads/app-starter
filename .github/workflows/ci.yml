@@ -70,9 +70,7 @@ jobs:
               # Os testes de paridade do Android leem estes: sem eles, mudar a rota ou a
               # bandeira só aqui não rodaria teste nenhum.
               - 'ios/App/Sources/Core/Flags.swift'
-              - 'backend/internal/api/features.go'
-              - 'backend/internal/api/router.go'
-              - 'backend/internal/api/dev.go'
+              - 'backend/internal/api/*.go'
               - '.github/workflows/ci.yml'
             ios:
               - 'ios/**'
@@ -97,6 +95,8 @@ jobs:
       # ── Regras que valem para todo arquivo ──
       - name: Doc links
         run: ./scripts/check-docs-links.sh
+      - name: Code file size
+        run: ./scripts/check-file-size.py
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         id: python
         with:

@@ -90,79 +90,27 @@ EMAIL="member+$RUN@test.example"
 check "signing up returns a session" ok "$([ -n "$ACCESS" ] && echo ok || echo empty)"
 check "/v1/me belongs to whoever signed in" "$EMAIL" "$(field "$(body GET /v1/me "" "$ACCESS")" "['email']")"
 check "without a token, /v1/me returns 401" 401 "$(status GET /v1/me)"
-DUPLICATE="{\"name\":\"Other\",\"email\":\"$EMAIL\",\"password\":\"$PASSWORD\"}"
-check "a repeated email returns 409" 409 "$(status POST /v1/auth/register "$DUPLICATE")"
-SHORT="{\"name\":\"Short\",\"email\":\"short+$RUN@test.example\",\"password\":\"123\"}"
-check "a short password returns 422" 422 "$(status POST /v1/auth/register "$SHORT")"
-WRONG="{\"email\":\"$EMAIL\",\"password\":\"wrong-123\"}"
-check "a wrong password returns 401" 401 "$(status POST /v1/auth/login "$WRONG")"
+check "the session renews" 200 "$(status POST /v1/auth/refresh "{\"refresh_token\":\"$REFRESH\"}")"
 
-OLD_REFRESH="{\"refresh_token\":\"$REFRESH\"}"
-RENEWED=$(body POST /v1/auth/refresh "$OLD_REFRESH")
-NEW_REFRESH=$(field "$RENEWED" "['refresh_token']")
-check "renewing replaces the refresh token" ok \
-  "$([ -n "$NEW_REFRESH" ] && [ "$NEW_REFRESH" != "$REFRESH" ] && echo ok || echo same)"
-check "reusing the old refresh token returns 401" 401 "$(status POST /v1/auth/refresh "$OLD_REFRESH")"
-STOLEN="{\"refresh_token\":\"$NEW_REFRESH\"}"
-check "and takes the new one down too (theft detection)" 401 "$(status POST /v1/auth/refresh "$STOLEN")"
-FORGOT="{\"email\":\"nobody+$RUN@test.example\"}"
-check "asking for a code for an email with no account returns 204" 204 "$(status POST /v1/auth/password/forgot "$FORGOT")"
-
-echo "== notes: open reading, writing with permission"
-NOTE_TITLE="Note $RUN"
-NOTE="{\"title\":\"$NOTE_TITLE\",\"body\":\"Note text.\"}"
-check "without an account, the list opens" 200 "$(status GET /v1/notes)"
-check "without an account, publishing returns 401" 401 "$(status POST /v1/notes "$NOTE")"
+echo "== notes: publish, read without an account, delete"
+NOTE="{\"title\":\"Note $RUN\",\"body\":\"Note text.\"}"
 check "without permission, publishing returns 403" 403 "$(status POST /v1/notes "$NOTE" "$ACCESS")"
 check "getting the Publish permission returns 204" 204 "$(status POST /v1/dev/promote '{"role":"publish"}' "$ACCESS")"
-CREATED=$(body POST /v1/notes "$NOTE" "$ACCESS")
-NOTE_ID=$(field "$CREATED" "['id']")
-check "with the permission, it publishes" "$NOTE_TITLE" "$(field "$CREATED" "['title']")"
-check "the note is first in the list, for someone without an account" "$NOTE_ID" \
+NOTE_ID=$(field "$(body POST /v1/notes "$NOTE" "$ACCESS")" "['id']")
+check "the note is first in the list, for someone without an account" "${NOTE_ID:-empty}" \
   "$(field "$(body GET /v1/notes)" "['notes'][0]['id']")"
-check "an empty title returns 422" 422 "$(status POST /v1/notes '{"title":"  "}' "$ACCESS")"
-check "a made-up cursor returns 400" 400 "$(status GET "/v1/notes?cursor=xyz")"
 check "deleting returns 204" 204 "$(status DELETE "/v1/notes/$NOTE_ID" "" "$ACCESS")"
-check "deleting again returns 404" 404 "$(status DELETE "/v1/notes/$NOTE_ID" "" "$ACCESS")"
-
-echo "== feature flags"
-check "without Admin, turning one on returns 403" 403 "$(status PUT /v1/features/note_share '{"enabled":true}' "$ACCESS")"
-status POST /v1/dev/promote '{"role":"admin"}' "$ACCESS" > /dev/null
-BEFORE=$(field "$(body GET /v1/app)" "['features'].get('note_share', False)")
-check "Admin turns it on" 200 "$(status PUT /v1/features/note_share '{"enabled":true}' "$ACCESS")"
-check "and the app sees it on boot, without an account" True "$(field "$(body GET /v1/app)" "['features']['note_share']")"
-check "an unknown flag returns 422" 422 "$(status PUT /v1/features/does_not_exist '{"enabled":true}' "$ACCESS")"
-# Devolve a bandeira ao que era: ela vale para todo mundo, inclusive para a próxima rodada.
-RESTORE=$([ "$BEFORE" = "True" ] && echo '{"enabled":true}' || echo '{"enabled":false}')
-status PUT /v1/features/note_share "$RESTORE" "$ACCESS" > /dev/null
 
 echo "== the test notebook: the API (ADR 03)"
 TESTER=$(field "$(new_account tester)" "['access_token']")
-check "without an account, the catalog returns 401" 401 "$(status GET /v1/test-notebook/catalog)"
-check "without Tests, the catalog returns 403" 403 "$(status GET /v1/test-notebook/catalog "" "$TESTER")"
-check "without Tests, the entry code returns 403" 403 "$(status POST /v1/test-notebook/sign-in-code "" "$TESTER")"
 status POST /v1/dev/promote '{"role":"tests"}' "$TESTER" > /dev/null
 check "with Tests, the catalog opens" 200 "$(status GET /v1/test-notebook/catalog "" "$TESTER")"
-check "Admin reads the catalog as a superset" 200 "$(status GET /v1/test-notebook/catalog "" "$ACCESS")"
-
 NEW_RUN="{\"name\":\"Smoke $RUN\",\"ios_build\":\"0.1 (1)\"}"
 RUN_ID=$(field "$(body POST /v1/test-notebook/runs "$NEW_RUN" "$TESTER")" "['id']")
 check "opening a run returns an id" ok "$([ -n "$RUN_ID" ] && echo ok || echo empty)"
 RESULTS="/v1/test-notebook/runs/$RUN_ID/results"
 MARK='{"case_id":"notes.publish","platform":"ios","status":"passed"}'
 check "marking as passed returns 200" 200 "$(status PUT "$RESULTS" "$MARK" "$TESTER")"
-MARK='{"case_id":"notes.publish","platform":"android","status":"failed","comment":" "}'
-check "a failure without a comment returns 422" 422 "$(status PUT "$RESULTS" "$MARK" "$TESTER")"
-MARK='{"case_id":"notes.publish","platform":"android","status":"failed","comment":"the note disappeared"}'
-check "a failure with a comment returns 200" 200 "$(status PUT "$RESULTS" "$MARK" "$TESTER")"
-MARK='{"case_id":"notes.does-not-exist","platform":"ios","status":"passed"}'
-check "a case that does not exist returns 422" 422 "$(status PUT "$RESULTS" "$MARK" "$TESTER")"
-MARK='{"case_id":"notes.publish","platform":"web","status":"passed"}'
-check "a platform the case does not have returns 422" 422 "$(status PUT "$RESULTS" "$MARK" "$TESTER")"
-MARK='{"case_id":"notes.publish","platform":"ios","status":"blocked","comment":"no device"}'
-status PUT "$RESULTS" "$MARK" "$TESTER" > /dev/null
-DETAIL=$(body GET "/v1/test-notebook/runs/$RUN_ID" "" "$TESTER")
-check "marking again replaces: two marks, not three" 2 "$(field "$DETAIL" "['results'].__len__()")"
 
 echo "== the test notebook: the pages"
 JAR=$(mktemp)
@@ -204,10 +152,8 @@ HEADERS=$(curl -s -D - -o /dev/null -b "$JAR" "$BASE/app/tests" | tr '[:upper:]'
 check "the page has a CSP, and no script" ok \
   "$(python3 -c "import sys; h=sys.argv[1]; print('ok' if 'content-security-policy' in h and 'script-src' not in h else 'missing')" "$HEADERS")"
 check "closing the run returns 200" 200 "$(status POST "/v1/test-notebook/runs/$RUN_ID/close" "" "$TESTER")"
-check "a closed run takes no marks (409)" 409 "$(status PUT "$RESULTS" "$MARK" "$TESTER")"
 
 echo "== deleting the account (and cleaning up this run)"
-check "a wrong password does not delete (403)" 403 "$(status DELETE /v1/me '{"password":"wrong-123"}' "$ACCESS")"
 CONFIRM="{\"password\":\"$PASSWORD\"}"
 check "deleting returns 204" 204 "$(status DELETE /v1/me "$CONFIRM" "$ACCESS")"
 check "the deleted account's token is no longer valid" 401 "$(status GET /v1/me "" "$ACCESS")"

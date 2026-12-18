@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 
+	"github.com/danielgtaylor/huma/v2"
 	"github.com/enosads/app-starter/backend/internal/media"
 )
 
@@ -60,4 +61,18 @@ func (s *Server) presignMedia(ctx context.Context, in *presignInput) (*presignOu
 		out.Body.Uploads = append(out.Body.Uploads, up)
 	}
 	return out, nil
+}
+
+// mediaRoutes registra as rotas: mídia.
+func (s *Server) mediaRoutes(api huma.API) {
+	huma.Register(api, huma.Operation{
+		OperationID: "presign-media",
+		Method:      http.MethodPost,
+		Path:        "/v1/media/presign",
+		Summary:     "Sign the file upload",
+		Description: "Returns the signed URL of each file. The app PUTs straight to the bucket and sends back only the `key`.",
+		Tags:        []string{tagMedia},
+		Security:    requiresAuth,
+		Middlewares: huma.Middlewares{asHumaMiddleware(s.authenticated)},
+	}, s.presignMedia)
 }

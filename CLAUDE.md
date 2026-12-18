@@ -35,14 +35,15 @@ lugar só) · `06-homolog` (o ensaio roda `ENV=prod`) · `07-read-cache` (a últ
 
 ## Mapa do código
 
-- **`backend/internal/api/`**: handlers HTTP. `router.go` é o mapa de rotas.
+- **`backend/internal/api/`**: handlers HTTP. Cada domínio registra as próprias rotas (`<domínio>Routes`, no arquivo dele);
+  o `router.go` só as chama.
 - **`backend/internal/`**: `auth`, `authz` (permissões), `db/queries` (SQL) e `db/sqlc` (gerado, **não
   editar**), `health` (o vigia), `testfix` (a fila do notebook), `media`, `mail`, `alert`.
 - **`backend/testnotebook/`**: os casos do notebook (`cases/`) e o que cada PR pede para retestar (`touched/`).
 - **`backend/migrations/`**: SQL numerado. Migração nova nunca reescreve uma existente.
 - **`ios/App/Sources/`**: `Core/` (`APIClient`, `AuthSession`, `ReadCache`, `Flags`) e `Features/<Domínio>/`.
 - **`android/app/src/main/java/com/example/starter/`**: `data/` e `ui/`.
-- **`scripts/smoke.sh`**: a API de ponta a ponta. **`ops/probe/`**: a sonda de fora.
+- **`scripts/smoke.sh`**: os fluxos principais. A regra de cada rota é testada em Go (`newAPI(t)`). **`ops/probe/`**: a sonda de fora.
 
 Os dois apps espelham os mesmos domínios: mexeu no contrato do backend, verifique iOS **e** Android.
 
@@ -52,7 +53,7 @@ Os dois apps espelham os mesmos domínios: mexeu no contrato do backend, verifiq
 - **Matar o servidor local:** `lsof -ti:8080 | xargs kill`. Sem isso o smoke roda contra um build antigo.
 - **`make android-build` não executa os testes.** O que o CI roda é o `make android-test`.
 - **Rota nova no Android pede a marca certa** (`@OpenRoute` / `@OptionalSession` / nenhuma): o
-  `PublicRoutesTest` compara com o portão do `router.go`.
+  `PublicRoutesTest` compara com o portão das rotas do backend.
 - **Bandeira existe em três lugares**: `knownFlags` no `features.go` e `factoryDefaults` no `Flags.swift` e no
   `Flags.kt`. O `FlagParityTest` compara.
 - **Permissão nova tem vários elos** (`docs/conventions.md`). O que se esquece é o `parseRole`.
@@ -71,6 +72,7 @@ Os dois apps espelham os mesmos domínios: mexeu no contrato do backend, verifiq
   `check`, `rules`. Nome exigido que deixa de existir trava o merge para sempre.
 - **Nunca ponha `paths:` no `on:`.** Quem decide o que roda é o job `changes`.
 - **O deploy espera o `/readyz` de cada máquina** responder com a versão deste build, e reverte sozinho.
+- **Arquivo de código tem teto de 800 linhas** (`make size-check`): passou, divida por domínio.
 - **Lint em zero.** Action nova entra fixada por SHA, com a tag em comentário ao lado.
 - **O título do PR decide a versão do app**: `feat:` sobe o número do meio, o resto sobe o último.
 

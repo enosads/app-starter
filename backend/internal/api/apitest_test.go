@@ -1,0 +1,139 @@
+package api_test
+
+// A API inteira num teste de Go: o router de verdade, com Postgres de verdade, num banco
+// só deste teste. É aqui que mora a regra de cada rota. O `scripts/smoke.sh` fica com os
+// fluxos principais, contra o servidor de pé.
+
+import (
+	"context"
+	"encoding/json"
+	"io"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/enosads/app-starter/backend/internal/api"
+	"github.com/enosads/app-starter/backend/internal/auth"
+	"github.com/enosads/app-starter/backend/internal/db"
+	"github.com/enosads/app-starter/backend/internal/db/dbtest"
+	"github.com/enosads/app-starter/backend/internal/db/sqlc"
+	"github.com/enosads/app-starter/backend/internal/mail"
+	"github.com/enosads/app-starter/backend/internal/media"
+)
+
+const testPassword = "test-password-123"
+
+type testAPI struct {
+	t    *testing.T
+	url  string
+	pool *pgxpool.Pool
+}
+
+func newAPI(t *testing.T) testAPI {
+	t.Helper()
+	// Cada teste tem o próprio banco, então rodam todos ao mesmo tempo.
+	t.Parallel()
+	pool, err := db.NewPool(context.Background(), dbtest.Migrated(t, db.Migrate))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(pool.Close)
+	log := slog.New(slog.DiscardHandler)
+	secret := []byte("test-secret")
+	queries := sqlc.New(pool)
+	mailer := mail.LogMailer{Log: log}
+	server := httptest.NewServer(api.NewServer(api.Deps{
+		Auth:    auth.NewService(queries, mailer, log, secret, time.Hour, time.Hour, time.Hour),
+		Queries: queries, Pool: pool, Log: log, Mailer: mailer,
+		Media: media.NewDev("http://media.test", secret), MediaEnabled: true,
+		RelaxLimits: true, PasswordResetEnabled: true, SessionSecret: secret,
+	}).Router())
+	t.Cleanup(server.Close)
+	return testAPI{t: t, url: server.URL, pool: pool}
+}
+
+type reply struct {
+	status int
+	body   []byte
+}
+
+// call manda `body` como JSON, com o token se houver.
+func (a testAPI) call(method, path string, body any, token string) reply {
+	a.t.Helper()
+	var payload io.Reader
+	if body != nil {
+		raw, err := json.Marshal(body)
+		if err != nil {
+			a.t.Fatal(err)
+		}
+		payload = strings.NewReader(string(raw))
+	}
+	req, err := http.NewRequestWithContext(context.Background(), method, a.url+path, payload)
+	if err != nil {
+		a.t.Fatal(err)
+	}
+	req.Header.Set("Content-Type", "application/json")
+	if token != "" {
+		req.Header.Set("Authorization", "Bearer "+token)
+	}
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		a.t.Fatal(err)
+	}
+	defer func() { _ = res.Body.Close() }()
+	raw, err := io.ReadAll(res.Body)
+	if err != nil {
+		a.t.Fatal(err)
+	}
+	return reply{status: res.StatusCode, body: raw}
+}
+
+// want chama e cobra o status. O corpo entra na mensagem: é ele que diz o motivo.
+func (a testAPI) want(status int, method, path string, body any, token string) reply {
+	a.t.Helper()
+	r := a.call(method, path, body, token)
+	if r.status != status {
+		a.t.Errorf("%s %s = %d, want %d\n%s", method, path, r.status, status, r.body)
+	}
+	return r
+}
+
+func decode[T any](t *testing.T, r reply) T {
+	t.Helper()
+	var v T
+	if err := json.Unmarshal(r.body, &v); err != nil {
+		t.Fatalf("unreadable body (%d): %v\n%s", r.status, err, r.body)
+	}
+	return v
+}
+
+type obj map[string]any
+
+type session struct {
+	AccessToken  string `json:"access_token"`
+	RefreshToken string `json:"refresh_token"`
+	User         struct {
+		ID    string `json:"id"`
+		Email string `json:"email"`
+	} `json:"user"`
+}
+
+// signUp cria a conta e concede as permissões direto no banco: a rota que promove só
+// existe em desenvolvimento.
+func (a testAPI) signUp(name string, roles ...string) session {
+	a.t.Helper()
+	s := decode[session](a.t, a.want(http.StatusCreated, "POST", "/v1/auth/register",
+		obj{"name": name, "email": name + "@example.com", "password": testPassword}, ""))
+	for _, role := range roles {
+		if _, err := a.pool.Exec(context.Background(),
+			"insert into user_roles (user_id, role) values ($1, $2)", s.User.ID, role); err != nil {
+			a.t.Fatal(err)
+		}
+	}
+	return s
+}

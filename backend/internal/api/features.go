@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/danielgtaylor/huma/v2"
 	"github.com/enosads/app-starter/backend/internal/db/sqlc"
 )
 
@@ -122,4 +123,29 @@ func (s *Server) currentFlags(ctx context.Context) map[string]bool {
 		out[f.Key] = f.Enabled
 	}
 	return out
+}
+
+// appRoutes registra as rotas: app e bandeiras.
+func (s *Server) appRoutes(api huma.API, limits routeLimits) {
+	huma.Register(api, huma.Operation{
+		OperationID: "get-app",
+		Method:      http.MethodGet,
+		Path:        "/v1/app",
+		Summary:     "What the app fetches on boot",
+		Description: "**Public, no sign-in.** Brings the feature flags. A missing key means the app's factory value applies.",
+		Tags:        []string{tagApp},
+		Middlewares: huma.Middlewares{asHumaMiddleware(limits.publicRead)},
+	}, s.getApp)
+
+	huma.Register(api, huma.Operation{
+		OperationID: "put-feature-flag",
+		Method:      http.MethodPut,
+		Path:        "/v1/features/{key}",
+		Summary:     "Turn an app feature on or off",
+		Description: "Requires **Admin**. The flag is **presentation only**: when off, it hides the screen — it does not revoke permissions or remove routes.\n\n" +
+			"A key the server does not know returns **422**. Read them from `features` in `GET /v1/app`.",
+		Tags:        []string{tagApp},
+		Security:    requiresAuth,
+		Middlewares: huma.Middlewares{asHumaMiddleware(s.authenticated)},
+	}, s.putFeatureFlag)
 }

@@ -13,6 +13,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/danielgtaylor/huma/v2"
 	"github.com/enosads/app-starter/backend/internal/authz"
 	"github.com/enosads/app-starter/backend/internal/db/sqlc"
 )
@@ -128,4 +129,41 @@ func (s *Server) deleteNote(ctx context.Context, in *noteIDInput) (*struct{}, er
 		return nil, errorf(http.StatusNotFound, "not_found", "not found")
 	}
 	return nil, nil
+}
+
+// noteRoutes registra as rotas: avisos (a fatia de exemplo).
+func (s *Server) noteRoutes(api huma.API, limits routeLimits) {
+	huma.Register(api, huma.Operation{
+		OperationID: "list-notes",
+		Method:      http.MethodGet,
+		Path:        "/v1/notes",
+		Summary:     "List the notes",
+		Description: "**Public, no sign-in.** Newest first, paginated by cursor.",
+		Tags:        []string{tagNotes},
+		Middlewares: huma.Middlewares{asHumaMiddleware(limits.publicRead), asHumaMiddleware(s.optionalAuth)},
+	}, s.listNotes)
+
+	huma.Register(api, huma.Operation{
+		OperationID:   "create-note",
+		Method:        http.MethodPost,
+		Path:          "/v1/notes",
+		Summary:       "Publish a note",
+		Description:   "Requires **Publish**.",
+		Tags:          []string{tagNotes},
+		Security:      requiresAuth,
+		DefaultStatus: http.StatusCreated,
+		Middlewares:   huma.Middlewares{asHumaMiddleware(s.authenticated)},
+	}, s.createNote)
+
+	huma.Register(api, huma.Operation{
+		OperationID:   "delete-note",
+		Method:        http.MethodDelete,
+		Path:          "/v1/notes/{id}",
+		Summary:       "Delete a note",
+		Description:   "Requires **Publish**.",
+		Tags:          []string{tagNotes},
+		Security:      requiresAuth,
+		DefaultStatus: http.StatusNoContent,
+		Middlewares:   huma.Middlewares{asHumaMiddleware(s.authenticated)},
+	}, s.deleteNote)
 }

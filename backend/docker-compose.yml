@@ -1,6 +1,11 @@
 # Dependências locais de desenvolvimento. Produção usa Postgres gerenciado.
 # A porta 5433 desvia de um Postgres que já rode na 5432; com dois projetos deste
 # template na mesma máquina, dê outra a um deles (POSTGRES_PORT).
+#
+# O `name` não é enfeite: sem ele o Docker usa o nome da pasta, que é `backend` em todo
+# projeto feito deste template, e o `compose-up` de um remove o Postgres do outro.
+name: starter
+
 services:
   postgres:
     image: postgres:18-alpine

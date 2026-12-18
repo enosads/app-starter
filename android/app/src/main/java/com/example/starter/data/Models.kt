@@ -50,10 +50,9 @@ data class ApiProblem(
 
     /** Código estável, extraído do [type]: `/errors/invalid-credentials` vira `invalid_credentials`. */
     val code: String get() = type?.substringAfterLast('/')?.replace('-', '_') ?: "unknown"
-
-    private companion object {
-        /** O texto do Huma. O `TestUnknownFieldMessage` do backend o prende. */
-        const val UNKNOWN_FIELD = "unexpected property"
-        const val OUTDATED_SERVER = "The server does not know part of this screen yet. Try again later."
-    }
 }
+
+// Fora da classe: um `companion` privado esconde o leitor do JSON no aparelho.
+/** O texto do Huma. O `TestUnknownFieldMessage` do backend o prende. */
+private const val UNKNOWN_FIELD = "unexpected property"
+private const val OUTDATED_SERVER = "The server does not know part of this screen yet. Try again later."

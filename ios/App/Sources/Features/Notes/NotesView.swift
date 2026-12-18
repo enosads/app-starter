@@ -14,10 +14,10 @@ struct NotesView: View {
                 if let notice = model.notice {
                     Label(notice.text(), systemImage: "icloud.slash")
                         .font(.footnote)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Palette.supportingText)
                 }
                 if let error = model.error {
-                    Text(error).foregroundStyle(.red)
+                    Text(error).foregroundStyle(Palette.errorText)
                 }
                 ForEach(model.notes) { note in
                     row(note)
@@ -64,19 +64,21 @@ struct NotesView: View {
                 Spacer()
                 if Flags.noteShare {
                     ShareLink(item: "\(note.title)\n\n\(note.body)") {
-                        Image(systemName: "square.and.arrow.up")
+                        Image(systemName: "square.and.arrow.up").touchTarget()
                     }
                     .accessibilityLabel("Share note")
                 }
                 if canPublish {
-                    Button("Delete note", systemImage: "trash", role: .destructive) { deleting = note }
-                        .labelStyle(.iconOnly)
+                    Button(role: .destructive) { deleting = note } label: {
+                        Image(systemName: "trash").touchTarget()
+                    }
+                    .accessibilityLabel("Delete note")
                 }
             }
             if !note.body.isEmpty { Text(note.body) }
             Text(note.createdAt, format: .dateTime.day().month().hour().minute())
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Palette.supportingText)
         }
         // Sem isto, o toque na linha aciona todos os botões dela.
         .buttonStyle(.borderless)

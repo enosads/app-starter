@@ -8,7 +8,23 @@ paths:
   - "backend/internal/api/test_notebook*.go"
   - "backend/internal/health/**"
   - "backend/testnotebook/*.go"
+  - "ios/App/Sources/Core/AppVersion.swift"
+  - "ios/App/Sources/Features/UpdateRequiredView.swift"
+  - "android/app/src/main/java/com/example/starter/data/AppVersion.kt"
+  - "android/app/src/main/java/com/example/starter/ui/UpdateRequiredScreen.kt"
 cases:
+  - id: operations.minimum-version
+    title: An app that is too old asks to be updated
+    platforms: [ios, android]
+    audience: technical
+    steps:
+      - On the rehearsal server, set MIN_IOS_VERSION and MIN_ANDROID_VERSION above the installed version.
+      - Send the app to the background and come back.
+      - Unset both and come back again.
+    expected: >-
+      "Update the app" takes over the whole app, with a button when the store address is set. With both
+      unset, the app opens again.
+
   - id: operations.notebook-sign-in
     title: The notebook opens from the app
     platforms: [ios, android]

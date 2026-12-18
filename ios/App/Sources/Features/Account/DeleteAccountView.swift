@@ -12,7 +12,7 @@ struct DeleteAccountView: View {
         Form {
             Section {
                 SecureField("Password", text: $password).textContentType(.password)
-                if let error { Text(error).foregroundStyle(.red) }
+                if let error { Text(error).foregroundStyle(Palette.errorText) }
             } footer: {
                 Text("The account and your data are deleted, and this cannot be undone.")
             }

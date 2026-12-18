@@ -149,17 +149,17 @@ class AuthRepository(private val tokens: TokenVault, private val baseUrl: String
             json.decodeFromString<ApiProblem>(e.response()?.errorBody()?.string().orEmpty())
         }.getOrNull()
         // O número do status vai no código, para quem lê um relato, e nunca na frase.
-        throw ApiException(problem?.code ?: "http_error_${e.code()}", problem?.detail ?: SERVER_PHRASE)
+        throw ApiException(problem?.code ?: "http_error_${e.code()}", problem?.screenPhrase ?: SERVER_PHRASE)
     } catch (e: Exception) {
         if (e.isOffline()) throw ApiException("offline", "No internet connection.", offline = true)
         throw ApiException("network", SERVER_PHRASE)
     }
 
     suspend fun signIn(email: String, password: String): User =
-        enter(call { login(LoginRequest(email, password)) })
+        enter(call { login(LoginRequest(email = email, password = password)) })
 
     suspend fun signUp(name: String, email: String, password: String): User =
-        enter(call { register(RegisterRequest(name, email, password)) })
+        enter(call { register(RegisterRequest(name = name, email = email, password = password)) })
 
     private fun enter(session: Session): User {
         try {

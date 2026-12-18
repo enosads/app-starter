@@ -61,6 +61,20 @@ enum Fixture {
     {"access_token":"fresh","refresh_token":"r2","user":\(user)}
     """
 
+    /// O fonte de cada tela, sem os comentários.
+    static func screens() throws -> [(name: String, text: String)] {
+        let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .appendingPathComponent("../Sources/Features").standardizedFileURL
+        let files = FileManager.default.enumerator(at: folder, includingPropertiesForKeys: nil)?
+            .compactMap { $0 as? URL }.filter { $0.pathExtension == "swift" } ?? []
+        guard !files.isEmpty else { throw CocoaError(.fileNoSuchFile) }
+        return try files.map { file in
+            let lines = try String(contentsOf: file, encoding: .utf8).components(separatedBy: "\n")
+            let code = lines.map { $0.trimmingCharacters(in: .whitespaces).hasPrefix("//") ? "" : $0 }
+            return (file.lastPathComponent, code.joined(separator: "\n"))
+        }
+    }
+
     /// Um arquivo do monorepo, achado subindo a partir deste teste.
     static func repoFile(_ path: String) throws -> String {
         var directory = URL(fileURLWithPath: #filePath).deletingLastPathComponent()

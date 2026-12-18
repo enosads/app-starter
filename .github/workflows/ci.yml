@@ -64,6 +64,8 @@ jobs:
             backend:
               - 'backend/**'
               - 'scripts/**'
+              # Gerados do contrato: editados à mão, é o backend que tem de reprovar.
+              - '**/GeneratedModels.*'
               - '.github/workflows/ci.yml'
             android:
               - 'android/**'
@@ -178,6 +180,8 @@ jobs:
         env:
           DATABASE_URL: postgres://starter:starter@localhost:${{ job.services.postgres.ports['5432'] }}/starter?sslmode=disable
       - run: go build ./...
+      - name: App models match the API contract
+        run: ../scripts/gen-models.py --check
       # O gate do deploy, provado com `flyctl` e `curl` falsos. Aqui, e não no
       # deploy, porque no deploy ele só roda depois do merge.
       - name: Deploy gate (scenarios and sabotage)

@@ -65,3 +65,15 @@ func TestDeletingANoteTwice(t *testing.T) {
 	a.want(http.StatusNoContent, "DELETE", "/v1/notes/"+n.ID, nil, token)
 	a.want(http.StatusNotFound, "DELETE", "/v1/notes/"+n.ID, nil, token)
 }
+
+// Os dois apps reconhecem este texto para dizer "o servidor está atrasado" em vez de "dados
+// inválidos". Se uma versão do Huma o mudar, a frase some calada: é aqui que se descobre.
+func TestUnknownFieldMessage(t *testing.T) {
+	a := newAPI(t)
+	token := a.signUp("publisher", "publish").AccessToken
+	r := decode[struct{ Errors []struct{ Message string } }](t,
+		a.want(http.StatusUnprocessableEntity, "POST", "/v1/notes", obj{"title": "Hi", "from_the_future": 1}, token))
+	if len(r.Errors) != 1 || r.Errors[0].Message != "unexpected property" {
+		t.Errorf("errors = %+v", r.Errors)
+	}
+}

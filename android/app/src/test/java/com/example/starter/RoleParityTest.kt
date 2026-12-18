@@ -1,6 +1,6 @@
 package com.example.starter
 
-import com.example.starter.data.Role
+import com.example.starter.data.Role import com.example.starter.data.can
 import com.example.starter.data.User
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

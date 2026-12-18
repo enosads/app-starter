@@ -87,7 +87,7 @@ class NotesViewModel(private val repository: AuthRepository, private val cache: 
     }
 
     fun publish(title: String, body: String, onDone: () -> Unit) = act {
-        val note = repository.call { createNote(NoteRequest(title.trim(), body)) }
+        val note = repository.call { createNote(NoteRequest(title = title.trim(), body = body)) }
         replace(listOf(note) + notes)
         onDone()
     }

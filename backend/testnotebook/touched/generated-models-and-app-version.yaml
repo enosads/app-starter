@@ -1,0 +1,3 @@
+# O cofre do Android mudou: quem estava com a conta aberta entra de novo, uma vez.
+cases: [account.*, notes.publish, operations.minimum-version]
+note: The app has new text colors, stores the session differently on Android and can be told to update.

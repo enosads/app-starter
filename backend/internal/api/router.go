@@ -1,9 +1,11 @@
 package api
 
 import (
+	"encoding/json"
 	"net/http"
 	"time"
 
+	"github.com/danielgtaylor/huma/v2"
 	"github.com/danielgtaylor/huma/v2/adapters/humachi"
 	"github.com/go-chi/chi/v5"
 	"golang.org/x/time/rate"
@@ -34,6 +36,17 @@ type routeLimits struct {
 // `<domínio>Routes`; aqui fica só a chamada. O teste de paridade do Android lê os blocos
 // `huma.Operation{` de todos os arquivos desta pasta: mantenha a forma.
 func (s *Server) Router() http.Handler {
+	r, _ := s.build()
+	return r
+}
+
+// OpenAPI é o contrato das rotas de produção, em JSON. Não toca em banco nem em rede.
+func (s *Server) OpenAPI() ([]byte, error) {
+	_, api := s.build()
+	return json.MarshalIndent(api.OpenAPI(), "", "  ")
+}
+
+func (s *Server) build() (chi.Router, huma.API) {
 	useCompatibleErrors()
 
 	r := chi.NewRouter()
@@ -68,7 +81,7 @@ func (s *Server) Router() http.Handler {
 	s.mediaRoutes(api)
 	s.testNotebookRoutes(api)
 	s.developmentRoutes(api, r)
-	return r
+	return r, api
 }
 
 // rateLimit devolve o middleware de rate limit, ou um passa-tudo quando os

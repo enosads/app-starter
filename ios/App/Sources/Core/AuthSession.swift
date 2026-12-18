@@ -13,6 +13,9 @@ final class AuthSession {
     private let cache: ReadCache
     @ObservationIgnored private var observer: NSObjectProtocol?
 
+    /// Preenchido quando o servidor recusa esta versão do app (ADR 10).
+    private(set) var requiredUpdate: AppRelease?
+
     init(api: APIClient = .shared, cache: ReadCache = .shared) {
         self.api = api
         self.cache = cache
@@ -31,6 +34,9 @@ final class AuthSession {
     func refresh() async {
         if let info: AppInfo = try? await api.get("/v1/app") {
             FeatureFlags.shared.apply(info.features)
+            requiredUpdate = info.ios.flatMap {
+                AppVersion.isBelow(AppVersion.installed, minimum: $0.minVersion) ? $0 : nil
+            }
         }
         guard await api.hasSession else { return }
         if let me: User = try? await api.get("/v1/me", auth: .required) { user = me }
@@ -47,27 +53,27 @@ final class AuthSession {
 
     func signIn(email: String, password: String) async throws {
         try await enter(api.send(
-            "POST", "/v1/auth/login", body: ["email": email, "password": password], auth: .none
+            "POST", "/v1/auth/login", body: LoginRequest(email: email, password: password), auth: .none
         ))
     }
 
     func signUp(name: String, email: String, password: String) async throws {
         try await enter(api.send(
             "POST", "/v1/auth/register",
-            body: ["name": name, "email": email, "password": password], auth: .none
+            body: RegisterRequest(name: name, email: email, password: password), auth: .none
         ))
     }
 
     func requestPasswordCode(email: String) async throws {
         let _: APIClient.Empty = try await api.send(
-            "POST", "/v1/auth/password/forgot", body: ["email": email], auth: .none
+            "POST", "/v1/auth/password/forgot", body: EmailRequest(email: email), auth: .none
         )
     }
 
     func resetPassword(email: String, code: String, newPassword: String) async throws {
         let _: APIClient.Empty = try await api.send(
             "POST", "/v1/auth/password/reset",
-            body: ["email": email, "code": code, "new_password": newPassword], auth: .none
+            body: ResetPasswordRequest(email: email, code: code, newPassword: newPassword), auth: .none
         )
     }
 
@@ -84,7 +90,7 @@ final class AuthSession {
     func signOut() async {
         if let token = await api.refreshToken {
             let _: APIClient.Empty? = try? await api.send(
-                "POST", "/v1/auth/logout", body: ["refresh_token": token]
+                "POST", "/v1/auth/logout", body: RefreshRequest(refreshToken: token)
             )
         }
         await leave()
@@ -96,13 +102,13 @@ final class AuthSession {
     /// O servidor derruba todas as sessões, inclusive esta: entra de novo com a senha nova.
     func changePassword(current: String, new: String) async throws {
         let _: APIClient.Empty = try await api.send(
-            "PUT", "/v1/me/password", body: ["current_password": current, "new_password": new]
+            "PUT", "/v1/me/password", body: ChangePasswordRequest(newPassword: new, currentPassword: current)
         )
         if let email = user?.email { try await signIn(email: email, password: new) }
     }
 
     func deleteAccount(password: String) async throws {
-        let _: APIClient.Empty = try await api.send("DELETE", "/v1/me", body: ["password": password])
+        let _: APIClient.Empty = try await api.send("DELETE", "/v1/me", body: PasswordRequest(password: password))
         await leave()
     }
 
@@ -111,8 +117,7 @@ final class AuthSession {
     /// O app troca a própria sessão por um código de uso único que vale 60 segundos, e o
     /// navegador o troca por um cookie.
     func testNotebookURL() async throws -> URL {
-        struct Code: Decodable { let code: String }
-        let response: Code = try await api.send("POST", "/v1/test-notebook/sign-in-code")
+        let response: TestNotebookSignInCode = try await api.send("POST", "/v1/test-notebook/sign-in-code")
         return Config.apiBaseURL.appendingPathComponent("app/tests/enter")
             .appending(queryItems: [URLQueryItem(name: "code", value: response.code)])
     }

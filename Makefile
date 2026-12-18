@@ -12,7 +12,7 @@ MIGRATE_ON_START ?= 1
 
 .PHONY: help compose-up compose-down migrate-up migrate-down migrate-create sqlc-gen sqlc-prepare \
         be-build be-test be-run be-lint be-fmt be-tidy smoke deploy-gate-test next-version-test \
-        api-docs api-spec docs-check lang-check lang-check-shrink test-impact \
+        api-docs api-spec api-gen api-check docs-check lang-check lang-check-shrink test-impact \
         size-check size-check-shrink db-rehearse ios-gen ios-build ios-test android-build android-test
 
 help:
@@ -30,6 +30,7 @@ help:
 	@echo "  make sqlc-prepare     - prepares every generated query on the database (finds type errors)"
 	@echo "  make smoke            - the API end to end via curl (server running)"
 	@echo "  make api-docs         - opens the API docs (server running)"
+	@echo "  make api-gen          - generates the models of both apps from the API"
 	@echo "  make api-spec         - saves the OpenAPI spec to backend/openapi.json"
 	@echo "iOS:"
 	@echo "  make ios-gen, ios-build, ios-test"
@@ -103,10 +104,17 @@ next-version-test:
 api-docs:
 	open http://localhost:8080/docs
 
-# Útil para revisar mudanças de contrato no diff de um PR.
+# O contrato em JSON, sem servidor nem banco.
 api-spec:
-	curl -s http://localhost:8080/openapi.json | python3 -m json.tool > backend/openapi.json
+	cd backend && $(GO) run ./cmd/openapi > openapi.json
 	@echo "spec saved to backend/openapi.json"
+
+# Os modelos dos dois apps, gerados do contrato (ADR 09). Mexeu na API, rode.
+api-gen:
+	./scripts/gen-models.py
+
+api-check:
+	./scripts/gen-models.py --check
 
 # Todo link relativo aponta para arquivo que existe, toda #âncora existe no
 # destino, e os arquivos lidos em toda sessão respeitam o teto de linhas.

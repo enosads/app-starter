@@ -25,3 +25,13 @@ func TestAlertNeedsARealChannel(t *testing.T) {
 		t.Error("a recipient with a mailer should count")
 	}
 }
+
+// Valor torto trancaria o app de todo mundo, ou de ninguém. O servidor prefere não subir.
+func TestMinimumVersionMustBeAVersion(t *testing.T) {
+	for value, ok := range map[string]bool{"": true, "1.4.0": true, "2": true, "v1.4": false, "latest": false} {
+		t.Setenv("MIN_IOS_VERSION", value)
+		if _, err := Load(); (err == nil) != ok {
+			t.Errorf("MIN_IOS_VERSION=%q: %v", value, err)
+		}
+	}
+}

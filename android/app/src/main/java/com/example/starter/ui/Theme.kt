@@ -8,8 +8,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 
 // O mesmo destaque do `AccentColor` do iOS.
-private val lightColors = lightColorScheme(primary = Color(0xFF1F5FBF))
-private val darkColors = darkColorScheme(primary = Color(0xFF8AB8FF))
+internal val lightColors = lightColorScheme(primary = Color(0xFF1F5FBF))
+internal val darkColors = darkColorScheme(primary = Color(0xFF8AB8FF))
 
 @Composable
 fun StarterTheme(content: @Composable () -> Unit) {

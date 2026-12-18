@@ -36,6 +36,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.example.starter.StarterApplication
 import com.example.starter.data.Role
+import com.example.starter.data.can
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -74,6 +75,11 @@ private fun Root(account: AccountViewModel, notes: NotesViewModel) {
     LifecycleStartEffect(Unit) {
         account.refresh()
         onStopOrDispose { }
+    }
+
+    account.requiredUpdate?.let { release ->
+        UpdateRequiredScreen(release.storeUrl)
+        return
     }
 
     Scaffold(

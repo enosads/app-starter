@@ -5,7 +5,9 @@ package config
 
 import (
 	"errors"
+	"fmt"
 	"os"
+	"regexp"
 	"strings"
 	"time"
 )
@@ -51,6 +53,10 @@ type Config struct {
 	// PublicBaseURL é a raiz pública do servidor.
 	PublicBaseURL string
 
+	// A versão mínima de cada app (ADR 10). Vazia = nenhuma versão é recusada.
+	MinIOSVersion, MinAndroidVersion string
+	IOSStoreURL, AndroidStoreURL     string
+
 	// ClientIPHeader é o cabeçalho em que o proxy da frente escreve o IP de quem
 	// chama. Só o limite de tentativas usa.
 	ClientIPHeader string
@@ -88,6 +94,11 @@ func Load() (Config, error) {
 
 		PublicBaseURL: env("PUBLIC_BASE_URL", "http://localhost:8080"),
 
+		MinIOSVersion:     strings.TrimSpace(os.Getenv("MIN_IOS_VERSION")),
+		MinAndroidVersion: strings.TrimSpace(os.Getenv("MIN_ANDROID_VERSION")),
+		IOSStoreURL:       strings.TrimSpace(os.Getenv("IOS_STORE_URL")),
+		AndroidStoreURL:   strings.TrimSpace(os.Getenv("ANDROID_STORE_URL")),
+
 		ClientIPHeader: strings.TrimSpace(os.Getenv("CLIENT_IP_HEADER")),
 	}
 	if len(cfg.JWTSecret) == 0 {
@@ -101,8 +112,18 @@ func Load() (Config, error) {
 	if len(cfg.MediaSigningKey) == 0 {
 		cfg.MediaSigningKey = cfg.JWTSecret
 	}
+	for name, v := range map[string]string{
+		"MIN_IOS_VERSION": cfg.MinIOSVersion, "MIN_ANDROID_VERSION": cfg.MinAndroidVersion,
+	} {
+		// Valor torto aqui trancaria o app de todo mundo, ou de ninguém, sem aviso.
+		if v != "" && !versionPattern.MatchString(v) {
+			return cfg, fmt.Errorf("%s must look like 1.4.0, got %q", name, v)
+		}
+	}
 	return cfg, nil
 }
+
+var versionPattern = regexp.MustCompile(`^\d+(\.\d+){0,2}$`)
 
 // MediaConfigured diz se há credencial de R2 suficiente para o driver real.
 func (c Config) MediaConfigured() bool {

@@ -5,7 +5,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.starter.BuildConfig
 import com.example.starter.data.ApiException
+import com.example.starter.data.AppRelease
 import com.example.starter.data.AuthRepository
 import com.example.starter.data.ChangePasswordRequest
 import com.example.starter.data.EmailRequest
@@ -14,6 +16,7 @@ import com.example.starter.data.PasswordRequest
 import com.example.starter.data.ReadCache
 import com.example.starter.data.ResetPasswordRequest
 import com.example.starter.data.User
+import com.example.starter.data.isBelow
 import kotlinx.coroutines.launch
 
 /** Quem está usando o app. */
@@ -23,6 +26,10 @@ class AccountViewModel(private val repository: AuthRepository, private val cache
 
     /** A sessão morreu sozinha: a folha de login sobe por cima da tela (ADR 05). */
     var expired by mutableStateOf(false)
+        private set
+
+    /** Preenchido quando o servidor recusa esta versão do app (ADR 10). */
+    var requiredUpdate by mutableStateOf<AppRelease?>(null)
         private set
 
     var busy by mutableStateOf(false)
@@ -39,7 +46,10 @@ class AccountViewModel(private val repository: AuthRepository, private val cache
      */
     fun refresh() {
         viewModelScope.launch {
-            runCatching { repository.call { app() } }.onSuccess { FeatureFlags.apply(it.features) }
+            runCatching { repository.call { app() } }.onSuccess { info ->
+                FeatureFlags.apply(info.features)
+                requiredUpdate = info.android?.takeIf { isBelow(BuildConfig.VERSION_NAME, it.minVersion) }
+            }
             if (repository.hasSession) {
                 runCatching { repository.call { me() } }.onSuccess { user = it }
             }
@@ -86,13 +96,13 @@ class AccountViewModel(private val repository: AuthRepository, private val cache
         submit(onDone) { repository.call { forgotPassword(EmailRequest(email.trim())) } }
 
     fun resetPassword(email: String, code: String, password: String, onDone: () -> Unit) = submit(onDone) {
-        repository.call { resetPassword(ResetPasswordRequest(email.trim(), code.trim(), password)) }
+        repository.call { resetPassword(ResetPasswordRequest(email = email.trim(), code = code.trim(), newPassword = password)) }
         enter(repository.signIn(email.trim(), password))
     }
 
     /** O servidor derruba todas as sessões, inclusive esta: entra de novo com a senha nova. */
     fun changePassword(current: String, new: String, onDone: () -> Unit) = submit(onDone) {
-        repository.call { changePassword(ChangePasswordRequest(current, new)) }
+        repository.call { changePassword(ChangePasswordRequest(currentPassword = current, newPassword = new)) }
         user?.let { enter(repository.signIn(it.email, new)) }
     }
 

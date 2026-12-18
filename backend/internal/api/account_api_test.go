@@ -2,6 +2,7 @@ package api_test
 
 import (
 	"net/http"
+	"strings"
 	"testing"
 )
 
@@ -62,5 +63,13 @@ func TestFeatureFlagsNeedAdmin(t *testing.T) {
 	app := decode[struct{ Features map[string]bool }](t, a.want(http.StatusOK, "GET", "/v1/app", nil, ""))
 	if !app.Features["note_share"] {
 		t.Error("the app does not see the flag without an account")
+	}
+}
+
+// O app velho ignora o que não conhece: o campo só existe quando há versão recusada.
+func TestMinimumVersionIsOnlySentWhenSet(t *testing.T) {
+	a := newAPI(t)
+	if r := a.want(http.StatusOK, "GET", "/v1/app", nil, ""); strings.Contains(string(r.body), "min_version") {
+		t.Errorf("no version is refused, and the app received one: %s", r.body)
 	}
 }

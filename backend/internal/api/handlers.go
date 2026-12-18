@@ -49,6 +49,9 @@ type Deps struct {
 	PublicBaseURL string
 	// SessionSecret assina o cookie do test notebook.
 	SessionSecret []byte
+	// IOSRelease e AndroidRelease são a versão mínima de cada app. Nil = nenhuma recusada.
+	IOSRelease     *AppRelease
+	AndroidRelease *AppRelease
 	// Health é o vigia do processo, e é quem responde o `/readyz`. Nil em
 	// teste: a rota então responde "ok" sem inventar medição (ver `readyz.go`).
 	Health *health.Monitor
@@ -71,6 +74,8 @@ type Server struct {
 	sessionSecret        []byte
 	authz                *authz.Loader
 	health               *health.Monitor
+	iosRelease           *AppRelease
+	androidRelease       *AppRelease
 }
 
 func NewServer(d Deps) *Server {
@@ -92,6 +97,7 @@ func NewServer(d Deps) *Server {
 		sessionSecret: d.SessionSecret,
 		authz:         authz.NewLoader(d.Queries),
 		health:        d.Health,
+		iosRelease:    d.IOSRelease, androidRelease: d.AndroidRelease,
 	}
 }
 
@@ -128,7 +134,7 @@ func validationError(message string) error {
 // --- payloads ---
 
 type userJSON struct {
-	ID        uuid.UUID `json:"id"`
+	ID        uuid.UUID `json:"id" format:"uuid"`
 	Name      string    `json:"name" example:"Maria Silva"`
 	Email     string    `json:"email" example:"maria@example.com"`
 	Roles     []string  `json:"roles" doc:"The user's permissions. Empty for someone who has none — this is how the app decides to hide management actions"`
@@ -193,13 +199,22 @@ func (s *Server) healthz(_ context.Context, _ *struct{}) (*healthOutput, error) 
 type appOutput struct {
 	Body struct {
 		Features map[string]bool `json:"features" doc:"The stored flags. A missing key means 'keep the app's factory value'"`
+		IOS      *AppRelease     `json:"ios,omitempty" doc:"Missing when no iPhone version is refused"`
+		Android  *AppRelease     `json:"android,omitempty" doc:"Missing when no Android version is refused"`
 	}
+}
+
+// AppRelease é o aviso de "atualize o app" de uma plataforma (ADR 10).
+type AppRelease struct {
+	MinVersion string `json:"min_version" doc:"Below this version the app shows only the update screen" example:"1.4.0"`
+	StoreURL   string `json:"store_url,omitempty" doc:"Where to update. Missing, the screen has no button"`
 }
 
 // getApp é o que o app busca no boot, com ou sem conta.
 func (s *Server) getApp(ctx context.Context, _ *struct{}) (*appOutput, error) {
 	out := &appOutput{}
 	out.Body.Features = s.currentFlags(ctx)
+	out.Body.IOS, out.Body.Android = s.iosRelease, s.androidRelease
 	return out, nil
 }
 

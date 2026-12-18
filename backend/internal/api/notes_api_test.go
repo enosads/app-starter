@@ -33,12 +33,12 @@ func TestNoteLimits(t *testing.T) {
 	token := a.signUp("publisher", "publish").AccessToken
 	for _, note := range []obj{
 		{"title": "   "},
-		{"title": strings.Repeat("á", 121)},
+		{"title": strings.Repeat("\u00e1", 121)},
 		{"title": "Long", "body": strings.Repeat("a", 4001)},
 	} {
 		a.want(http.StatusUnprocessableEntity, "POST", "/v1/notes", note, token)
 	}
-	a.want(http.StatusCreated, "POST", "/v1/notes", obj{"title": strings.Repeat("á", 120)}, token)
+	a.want(http.StatusCreated, "POST", "/v1/notes", obj{"title": strings.Repeat("\u00e1", 120)}, token)
 }
 
 func TestNotesArePaginatedWithoutRepeating(t *testing.T) {

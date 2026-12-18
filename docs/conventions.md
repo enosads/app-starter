@@ -7,7 +7,7 @@ O detalhe do que o [`CLAUDE.md`](../CLAUDE.md) resume. Leia quando o assunto apa
 - Migração em par `.up.sql`/`.down.sql`, seguida de `make sqlc-gen` **e** `make sqlc-prepare`.
   `ALTER TYPE ... ADD VALUE` vai sozinho numa migração.
 - Toda rota nova tem `huma.Operation` completo: é de lá que sai a doc em `/docs` e é de lá que os testes de
-  paridade leem o portão.
+  paridade leem o portão. O `make api-gen` tira dele os modelos dos apps.
 - As rotas moram no arquivo do domínio, num método `<domínio>Routes`. O `router.go` só as chama.
 - Credencial que falta **degrada**: o servidor sobe, avisa no log e desliga só o que dependia dela. É o que
   deixa o CI rodar o smoke sem segredo nenhum.

@@ -90,7 +90,7 @@ func TestResolve(t *testing.T) {
 		ids = append(ids, k.ID)
 	}
 	if !slices.Equal(ids, []string{
-		"notes.publish", "operations.notebook-sign-in",
+		"notes.publish", "operations.minimum-version", "operations.notebook-sign-in",
 		"operations.feature-flag", "operations.readyz",
 	}) {
 		t.Fatalf("got %v", ids)

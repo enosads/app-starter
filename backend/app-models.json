@@ -1,0 +1,18 @@
+{
+  "AppOutputBody": { "name": "AppInfo" },
+  "AppRelease": { "name": "AppRelease" },
+  "UserJSON": { "name": "User", "omit": ["created_at"] },
+  "SessionJSON": { "name": "Session", "omit": ["access_expires_at"] },
+  "NoteJSON": { "name": "Note" },
+  "ListNotesOutputBody": { "name": "NotePage" },
+  "TestSignInCodeOutputBody": { "name": "TestNotebookSignInCode", "omit": ["expires_at"] },
+
+  "LoginInputBody": { "name": "LoginRequest" },
+  "RegisterInputBody": { "name": "RegisterRequest" },
+  "RefreshInputBody": { "name": "RefreshRequest" },
+  "ForgotPasswordInputBody": { "name": "EmailRequest" },
+  "ResetPasswordInputBody": { "name": "ResetPasswordRequest" },
+  "ChangePasswordInputBody": { "name": "ChangePasswordRequest" },
+  "DeleteMeInputBody": { "name": "PasswordRequest" },
+  "CreateNoteInputBody": { "name": "NoteRequest" }
+}

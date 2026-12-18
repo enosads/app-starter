@@ -17,7 +17,7 @@ class ReadCacheTest {
     val folder = TemporaryFolder()
 
     private val cache by lazy { ReadCache(folder.root) }
-    private val notes = listOf(Note("1", "Meeting", "At 7 PM", OffsetDateTime.parse("2026-12-18T10:00:00-03:00")))
+    private val notes = listOf(Note(id = "1", title = "Meeting", body = "At 7 PM", createdAt = OffsetDateTime.parse("2026-12-18T10:00:00-03:00")))
 
     @Test
     fun whatIsStoredIsWhatIsRead() {

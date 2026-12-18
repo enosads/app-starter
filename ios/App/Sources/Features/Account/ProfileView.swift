@@ -36,7 +36,7 @@ struct ProfileView: View {
         Section {
             VStack(alignment: .leading) {
                 Text(user.name).font(.headline)
-                Text(user.email).foregroundStyle(.secondary)
+                Text(user.email).foregroundStyle(Palette.supportingText)
             }
         }
         if user.can(.tests) {

@@ -56,7 +56,7 @@ final class NotesModel {
     }
 
     func publish(title: String, body: String) async throws {
-        let note: Note = try await api.send("POST", "/v1/notes", body: ["title": title, "body": body])
+        let note: Note = try await api.send("POST", "/v1/notes", body: NoteRequest(title: title, body: body))
         notes.insert(note, at: 0)
         await cache.store(notes: notes)
     }

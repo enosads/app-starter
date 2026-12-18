@@ -6,9 +6,11 @@ import java.io.File
 internal fun repoFile(path: String): String = find(path) { it.isFile }.readText()
 
 /** Os fontes Go de uma pasta do monorepo, juntos: as rotas moram no arquivo de cada domínio. */
-internal fun goSources(path: String): String = find(path) { it.isDirectory }
+internal fun goSources(path: String): String = repoDirectory(path)
     .listFiles { file -> file.name.endsWith(".go") && !file.name.endsWith("_test.go") }
     .orEmpty().sorted().joinToString("\n") { it.readText() }
+
+internal fun repoDirectory(path: String): File = find(path) { it.isDirectory }
 
 private fun find(path: String, accept: (File) -> Boolean): File {
     val start = File(System.getProperty("user.dir") ?: ".").absoluteFile

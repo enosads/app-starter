@@ -126,7 +126,6 @@ dependencies {
     implementation(libs.retrofit.kotlinx.serialization)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.okhttp)
-    implementation(libs.androidx.security.crypto)
     testImplementation(libs.junit)
     testImplementation(libs.okhttp.mockwebserver)
 }

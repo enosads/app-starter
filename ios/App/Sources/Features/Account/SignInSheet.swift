@@ -57,7 +57,7 @@ struct SignInSheet: View {
                         SecureField(mode == .useCode ? "New password" : "Password", text: $password)
                             .textContentType(mode == .signIn ? .password : .newPassword)
                     }
-                    if let error { Text(error).foregroundStyle(.red) }
+                    if let error { Text(error).foregroundStyle(Palette.errorText) }
                 }
                 Section {
                     Button(action) { Task { await submit() } }.disabled(sending)

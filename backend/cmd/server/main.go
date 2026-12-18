@@ -178,6 +178,8 @@ func run(cfg config.Config) error {
 		MediaEnabled:   mediaEnabled,
 		RelaxLimits:    devMode,
 		ClientIPHeader: cfg.ClientIPHeader,
+		IOSRelease:     release(cfg.MinIOSVersion, cfg.IOSStoreURL),
+		AndroidRelease: release(cfg.MinAndroidVersion, cfg.AndroidStoreURL),
 		DevRoutes:      devMode,
 		// Em dev o `LogMailer` entrega o código no terminal; em produção, sem
 		// mailer de verdade, a rota recusa em vez de escrever o código no log.
@@ -216,4 +218,11 @@ func run(cfg config.Config) error {
 	shutdownCtx, cancelShutdown := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancelShutdown()
 	return httpServer.Shutdown(shutdownCtx)
+}
+
+func release(minVersion, storeURL string) *api.AppRelease {
+	if minVersion == "" {
+		return nil
+	}
+	return &api.AppRelease{MinVersion: minVersion, StoreURL: storeURL}
 }

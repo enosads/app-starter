@@ -31,7 +31,8 @@ que a tarefa pede:
 verifica, o gate do deploy) · `02-observability` (liveness e readiness, o alarme, a sonda de fora) ·
 `03-test-notebook` (o test notebook) · `04-roles` (permissões) · `05-expired-session` (a sessão morre num
 lugar só) · `06-homolog` (o ensaio roda `ENV=prod`) · `07-read-cache` (a última tela sem internet) ·
-`08-ui` (tela ou folha; vale para toda tela nova).
+`08-ui` (tela ou folha; vale para toda tela nova) · `09-generated-models` (os modelos saem do contrato) ·
+`10-minimum-version` (aposentar versão antiga do app).
 
 ## Mapa do código
 
@@ -45,7 +46,8 @@ lugar só) · `06-homolog` (o ensaio roda `ENV=prod`) · `07-read-cache` (a últ
 - **`android/app/src/main/java/com/example/starter/`**: `data/` e `ui/`.
 - **`scripts/smoke.sh`**: os fluxos principais. A regra de cada rota é testada em Go (`newAPI(t)`). **`ops/probe/`**: a sonda de fora.
 
-Os dois apps espelham os mesmos domínios: mexeu no contrato do backend, verifique iOS **e** Android.
+**Mexeu no contrato, rode `make api-gen`**: os modelos dos dois apps são gerados (ADR 09). Schema novo entra em
+`backend/app-models.json`. No app, chame os gerados com **argumento nomeado**: a ordem segue a struct do Go.
 
 ## Operação (fatos que custam caro redescobrir)
 

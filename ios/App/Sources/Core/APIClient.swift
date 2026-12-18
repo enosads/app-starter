@@ -213,13 +213,13 @@ actor APIClient {
         if status == 401 {
             return .unauthorized(
                 code: problem?.code ?? "unauthorized",
-                message: problem?.detail ?? "Your session expired. Sign in again."
+                message: problem?.screenPhrase ?? "Your session expired. Sign in again."
             )
         }
         // O número do status vai no `code`, para quem lê um relato, e nunca na frase.
         return .server(
             code: problem?.code ?? "http_error_\(status)",
-            message: problem?.detail ?? "Could not reach the server. Try again in a moment."
+            message: problem?.screenPhrase ?? "Could not reach the server. Try again in a moment."
         )
     }
 
@@ -241,7 +241,7 @@ actor APIClient {
         }
         do {
             let session: Session = try await call(
-                "POST", "/v1/auth/refresh", body: ["refresh_token": refresh], auth: .none
+                "POST", "/v1/auth/refresh", body: RefreshRequest(refreshToken: refresh), auth: .none
             )
             try storeSession(session)
         } catch let failure as APIError where failure.isSessionInvalid {

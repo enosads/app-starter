@@ -22,6 +22,14 @@ struct RootView: View {
     @Environment(AuthSession.self) private var session
 
     var body: some View {
+        if let release = session.requiredUpdate {
+            UpdateRequiredView(storeURL: release.storeUrl.flatMap { URL(string: $0) })
+        } else {
+            tabs
+        }
+    }
+
+    private var tabs: some View {
         TabView {
             NotesView()
                 .tabItem { Label("Notes", systemImage: "megaphone") }

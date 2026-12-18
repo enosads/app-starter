@@ -17,7 +17,7 @@ struct NoteEditorSheet: View {
             Form {
                 TextField("Title", text: $title)
                 TextField("Text", text: $text, axis: .vertical).lineLimit(5 ... 12)
-                if let error { Text(error).foregroundStyle(.red) }
+                if let error { Text(error).foregroundStyle(Palette.errorText) }
             }
             .navigationTitle("New note")
             .navigationBarTitleDisplayMode(.inline)

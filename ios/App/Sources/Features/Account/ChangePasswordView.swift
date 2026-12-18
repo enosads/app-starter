@@ -13,7 +13,7 @@ struct ChangePasswordView: View {
             Section {
                 SecureField("Current password", text: $current).textContentType(.password)
                 SecureField("New password", text: $new).textContentType(.newPassword)
-                if let error { Text(error).foregroundStyle(.red) }
+                if let error { Text(error).foregroundStyle(Palette.errorText) }
             } footer: {
                 Text("The other devices you signed in on will ask for the new password.")
             }

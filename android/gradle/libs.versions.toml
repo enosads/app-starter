@@ -4,7 +4,7 @@
 agp = "9.5.3"
 # A partir do AGP 9 o Kotlin é embutido, e aplicar o `org.jetbrains.kotlin.android` junto
 # quebra o build. Esta versão vale para os plugins de `compose` e `serialization`.
-kotlin = "2.4.10"
+kotlin = "2.5.0"
 # O `navigation-compose` 2.10.2 arrasta o Compose 1.12, e o Gradle resolve para o maior.
 # Subir o BOM para 2026.08.00 tira o `material-icons-core` dele: é um PR à parte, com os
 # ícones a migrar.

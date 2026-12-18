@@ -304,6 +304,8 @@ jobs:
             -destination "platform=iOS Simulator,id=$(../scripts/ios-sim.sh)" \
             -derivedDataPath DerivedData \
             CODE_SIGNING_ALLOWED=NO test
+      - name: Every text is in the translation catalog
+        run: ../scripts/ios-strings.py --check
 
   # ── Sonda de fora (ops/probe) ──────────────────────────────────────────────
 

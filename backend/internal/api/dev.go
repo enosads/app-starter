@@ -72,20 +72,20 @@ func (s *Server) devMediaUpload(store *media.DevStorage) http.HandlerFunc {
 		q := r.URL.Query()
 		if err := store.VerifyUpload(key, q.Get("exp"), q.Get("sig")); err != nil {
 			// Mesma resposta que o R2 daria a uma assinatura ruim.
-			writeError(w, http.StatusForbidden, "invalid_signature",
+			writeError(w, r, http.StatusForbidden, "invalid_signature",
 				"invalid or expired upload signature")
 			return
 		}
 		contentType := r.Header.Get("Content-Type")
 		if _, ok := media.ExtensionFor(contentType); !ok {
-			writeError(w, http.StatusBadRequest, "invalid_content_type",
+			writeError(w, r, http.StatusBadRequest, "invalid_content_type",
 				"format not accepted")
 			return
 		}
 		// O limite é por tipo: com MaxImageBytes cravado aqui, todo vídeo seria
 		// cortado em 10 MB — e o smoke acusaria "upload_failed" sem dizer por quê.
 		if err := store.Save(key, contentType, r.Body, media.MaxBytesFor(contentType)); err != nil {
-			writeError(w, http.StatusBadRequest, "upload_failed", err.Error())
+			writeError(w, r, http.StatusBadRequest, "upload_failed", err.Error())
 			return
 		}
 		w.WriteHeader(http.StatusOK)
@@ -101,7 +101,7 @@ func (s *Server) devMediaDownload(store *media.DevStorage) http.HandlerFunc {
 			if errors.Is(err, media.ErrKeyInvalid) {
 				status, code = http.StatusBadRequest, "invalid_id"
 			}
-			writeError(w, status, code, "media not found")
+			writeError(w, r, status, code, "media not found")
 			return
 		}
 		defer func() { _ = f.Close() }()

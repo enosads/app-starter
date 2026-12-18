@@ -11,6 +11,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -22,11 +23,27 @@ import (
 	"github.com/enosads/app-starter/backend/internal/db"
 	"github.com/enosads/app-starter/backend/internal/db/dbtest"
 	"github.com/enosads/app-starter/backend/internal/db/sqlc"
+	"github.com/enosads/app-starter/backend/internal/i18n"
 	"github.com/enosads/app-starter/backend/internal/mail"
 	"github.com/enosads/app-starter/backend/internal/media"
 )
 
 const testPassword = "test-password-123"
+
+// O tradutor é um só para o processo, e os testes rodam ao mesmo tempo: por isso ele se troca
+// aqui. Só quem pede `pt-BR` recebe estas palavras.
+func TestMain(m *testing.M) {
+	translator, err := i18n.New(map[string]map[string]string{"pt-BR": {
+		"wrong email or password":    "FROM THE RULE",
+		"the data sent is invalid":   "FROM HUMA",
+		"invalid or expired session": "FROM THE MIDDLEWARE",
+	}})
+	if err != nil {
+		panic(err)
+	}
+	i18n.Default = translator
+	os.Exit(m.Run())
+}
 
 type testAPI struct {
 	t    *testing.T
@@ -65,6 +82,11 @@ type reply struct {
 // call manda `body` como JSON, com o token se houver.
 func (a testAPI) call(method, path string, body any, token string) reply {
 	a.t.Helper()
+	return a.callIn("", method, path, body, token)
+}
+
+func (a testAPI) callIn(language, method, path string, body any, token string) reply {
+	a.t.Helper()
 	var payload io.Reader
 	if body != nil {
 		raw, err := json.Marshal(body)
@@ -78,6 +100,9 @@ func (a testAPI) call(method, path string, body any, token string) reply {
 		a.t.Fatal(err)
 	}
 	req.Header.Set("Content-Type", "application/json")
+	if language != "" {
+		req.Header.Set("Accept-Language", language)
+	}
 	if token != "" {
 		req.Header.Set("Authorization", "Bearer "+token)
 	}

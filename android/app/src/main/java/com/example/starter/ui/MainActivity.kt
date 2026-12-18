@@ -4,6 +4,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -26,6 +27,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
@@ -34,6 +36,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.example.starter.R
 import com.example.starter.StarterApplication
 import com.example.starter.data.Role
 import com.example.starter.data.can
@@ -53,11 +56,11 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private enum class Screen(val title: String, val icon: ImageVector? = null) {
-    NOTES("Notes", Icons.Filled.Notifications),
-    PROFILE("Profile", Icons.Filled.Person),
-    CHANGE_PASSWORD("Change password"),
-    DELETE_ACCOUNT("Delete account"),
+private enum class Screen(@StringRes val title: Int, val icon: ImageVector? = null) {
+    NOTES(R.string.notes, Icons.Filled.Notifications),
+    PROFILE(R.string.profile, Icons.Filled.Person),
+    CHANGE_PASSWORD(R.string.change_password),
+    DELETE_ACCOUNT(R.string.delete_account),
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -85,11 +88,11 @@ private fun Root(account: AccountViewModel, notes: NotesViewModel) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(screen.title) },
+                title = { Text(stringResource(screen.title)) },
                 navigationIcon = {
                     if (screen.icon == null) {
                         IconButton(onClick = { navigation.popBackStack() }) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
                         }
                     }
                 },
@@ -108,7 +111,7 @@ private fun Root(account: AccountViewModel, notes: NotesViewModel) {
                             }
                         },
                         icon = { Icon(icon, contentDescription = null) },
-                        label = { Text(tab.title) },
+                        label = { Text(stringResource(tab.title)) },
                     )
                 }
             }
@@ -116,7 +119,7 @@ private fun Root(account: AccountViewModel, notes: NotesViewModel) {
         floatingActionButton = {
             if (screen == Screen.NOTES && canPublish) {
                 FloatingActionButton(onClick = { composing = true }) {
-                    Icon(Icons.Filled.Add, contentDescription = "Publish note")
+                    Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.publish_note))
                 }
             }
         },

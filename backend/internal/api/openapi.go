@@ -7,6 +7,7 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/danielgtaylor/huma/v2/adapters/humachi"
+	"github.com/enosads/app-starter/backend/internal/i18n"
 )
 
 // Documentação da API. O OpenAPI 3.1 é gerado a partir dos próprios tipos Go
@@ -56,8 +57,23 @@ func openAPIConfig() huma.Config {
 	// a URL do próprio servidor. Os apps ignorariam o campo, mas ele suja o
 	// contrato e vaza o host — e nada depende dele.
 	config.CreateHooks = nil
+	config.Transformers = append(config.Transformers, translateProblem)
 
 	return config
+}
+
+// translateProblem traduz todo erro na saída, pelo `Accept-Language` do pedido (ADR 11).
+func translateProblem(ctx huma.Context, _ string, v any) (any, error) {
+	problem, ok := v.(*huma.ErrorModel)
+	if !ok {
+		return v, nil
+	}
+	lang := i18n.Default.Language(ctx.Header("Accept-Language"))
+	// Uma cópia: o erro pode ser uma variável do pacote, dividida entre pedidos.
+	translated := *problem
+	translated.Title = i18n.Default.Translate(lang, problem.Title)
+	translated.Detail = i18n.Default.Translate(lang, problem.Detail)
+	return &translated, nil
 }
 
 // Os erros seguem o RFC 9457 (Problem Details), que é o formato nativo do

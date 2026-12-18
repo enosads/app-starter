@@ -2,9 +2,10 @@ package com.example.starter
 
 import com.example.starter.data.ApiProblem
 import com.example.starter.data.ApiProblem.FieldError
+import com.example.starter.data.UiText
+import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotEquals
 import org.junit.Test
 
 class ApiProblemTest {
@@ -12,9 +13,19 @@ class ApiProblemTest {
 
     @Test
     fun fieldTheServerDoesNotKnowIsNotThePersonsMistake() {
-        assertNotEquals("invalid", ApiProblem(detail = "invalid", errors = listOf(unknown)).screenPhrase)
-        assertEquals("invalid", ApiProblem(detail = "invalid", errors = listOf(unknown, FieldError("too short"))).screenPhrase)
-        assertEquals("invalid", ApiProblem(detail = "invalid").screenPhrase)
+        assertEquals(UiText.Resource(R.string.server_outdated), ApiProblem(detail = "invalid", errors = listOf(unknown)).screenPhrase)
+        assertEquals(UiText.Plain("invalid"), ApiProblem(detail = "invalid", errors = listOf(unknown, FieldError("too short"))).screenPhrase)
+        assertEquals(UiText.Plain("invalid"), ApiProblem(detail = "invalid").screenPhrase)
+    }
+
+    /** Lido do JSON, como o app faz: montar o objeto à mão não prova que ele se lê. */
+    @Test
+    fun serverPhraseIsReadFromTheJson() {
+        val json = Json { ignoreUnknownKeys = true }
+        val body = """{"type":"/errors/wrong-password","title":"No permission","status":403,"detail":"wrong password"}"""
+        val problem = json.decodeFromString<ApiProblem>(body)
+        assertEquals("wrong_password", problem.code)
+        assertEquals(UiText.Plain("wrong password"), problem.screenPhrase)
     }
 
     /**

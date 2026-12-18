@@ -1,12 +1,13 @@
 package com.example.starter.data
 
+import com.example.starter.R
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.time.Duration
 import java.time.OffsetDateTime
-import java.time.format.TextStyle
-import java.util.Locale
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
@@ -68,21 +69,19 @@ class ReadCache(private val directory: File) {
 
 /** A faixa que diz que a tela mostra o retrato, e de quando. */
 data class CacheNotice(val offline: Boolean, val savedAt: OffsetDateTime) {
-    fun text(now: OffsetDateTime = OffsetDateTime.now()): String {
-        val prefix = if (offline) "No connection" else "Could not refresh"
-        return "$prefix — showing what you saw ${relativeTime(savedAt, now)}"
-    }
-
-    companion object {
-        /** `today at 19:00`, `yesterday at 19:00`, `on Sep 20 at 19:00`. */
-        fun relativeTime(instant: OffsetDateTime, now: OffsetDateTime): String {
-            val local = instant.withOffsetSameInstant(now.offset)
-            val day = when (local.toLocalDate()) {
-                now.toLocalDate() -> "today"
-                now.toLocalDate().minusDays(1) -> "yesterday"
-                else -> "on ${local.month.getDisplayName(TextStyle.SHORT, Locale.ENGLISH)} ${local.dayOfMonth}"
+    /** Uma frase por caso, e não pedaços somados: a ordem das palavras muda de idioma para idioma. */
+    fun text(now: OffsetDateTime = OffsetDateTime.now()): UiText {
+        val local = savedAt.withOffsetSameInstant(now.offset)
+        val time = local.toLocalTime().format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT))
+        return when (local.toLocalDate()) {
+            now.toLocalDate() ->
+                UiText.Resource(if (offline) R.string.offline_today else R.string.stale_today, time)
+            now.toLocalDate().minusDays(1) ->
+                UiText.Resource(if (offline) R.string.offline_yesterday else R.string.stale_yesterday, time)
+            else -> {
+                val date = local.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM))
+                UiText.Resource(if (offline) R.string.offline_on_date else R.string.stale_on_date, date, time)
             }
-            return "$day at %02d:00".format(Locale.ENGLISH, local.hour)
         }
     }
 }

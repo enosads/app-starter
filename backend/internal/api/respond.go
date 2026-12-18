@@ -7,6 +7,7 @@ import (
 	"net/http"
 
 	"github.com/danielgtaylor/huma/v2"
+	"github.com/enosads/app-starter/backend/internal/i18n"
 	"github.com/jackc/pgx/v5"
 
 	"github.com/enosads/app-starter/backend/internal/auth"
@@ -43,13 +44,14 @@ func businessError(log *slog.Logger, err error) error {
 // writeError escreve um Problem Details fora do fluxo do Huma. É usado pelos
 // middlewares (autenticação e rate limit), que rodam no nível do chi e por isso
 // não podem simplesmente devolver um erro.
-func writeError(w http.ResponseWriter, status int, code, message string) {
+func writeError(w http.ResponseWriter, r *http.Request, status int, code, message string) {
+	lang := i18n.Default.Language(r.Header.Get("Accept-Language"))
 	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(huma.ErrorModel{
 		Type:   problemType(code),
-		Title:  problemTitle(status),
+		Title:  i18n.Default.Translate(lang, problemTitle(status)),
 		Status: status,
-		Detail: message,
+		Detail: i18n.Default.Translate(lang, message),
 	})
 }

@@ -31,7 +31,7 @@ struct DeleteAccountView: View {
             try await session.deleteAccount(password: password)
             dismiss()
         } catch {
-            self.error = error.screenPhrase(fallback: "Could not delete the account.")
+            self.error = error.screenPhrase(fallback: String(localized: "Could not delete the account."))
         }
     }
 }

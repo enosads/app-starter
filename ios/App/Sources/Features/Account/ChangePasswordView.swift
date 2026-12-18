@@ -31,7 +31,7 @@ struct ChangePasswordView: View {
             try await session.changePassword(current: current, new: new)
             dismiss()
         } catch {
-            self.error = error.screenPhrase(fallback: "Could not change the password.")
+            self.error = error.screenPhrase(fallback: String(localized: "Could not change the password."))
         }
     }
 }

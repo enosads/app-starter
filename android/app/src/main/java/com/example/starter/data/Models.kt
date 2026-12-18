@@ -1,5 +1,6 @@
 package com.example.starter.data
 
+import com.example.starter.R
 import java.time.OffsetDateTime
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
@@ -45,14 +46,17 @@ data class ApiProblem(
      * o dado está certo e quem está atrasado é ele: "dados inválidos" mandaria a pessoa procurar
      * um erro que não cometeu.
      */
-    val screenPhrase: String?
-        get() = if (!errors.isNullOrEmpty() && errors.all { it.message == UNKNOWN_FIELD }) OUTDATED_SERVER else detail
+    val screenPhrase: UiText?
+        get() = if (!errors.isNullOrEmpty() && errors.all { it.message == UNKNOWN_FIELD }) {
+            UiText.Resource(R.string.server_outdated)
+        } else {
+            detail?.let(UiText::Plain)
+        }
 
     /** Código estável, extraído do [type]: `/errors/invalid-credentials` vira `invalid_credentials`. */
     val code: String get() = type?.substringAfterLast('/')?.replace('-', '_') ?: "unknown"
 }
 
-// Fora da classe: um `companion` privado esconde o leitor do JSON no aparelho.
+// Fora da classe: um `companion` privado esconde o leitor do JSON, e todo erro viraria "sem servidor".
 /** O texto do Huma. O `TestUnknownFieldMessage` do backend o prende. */
 private const val UNKNOWN_FIELD = "unexpected property"
-private const val OUTDATED_SERVER = "The server does not know part of this screen yet. Try again later."

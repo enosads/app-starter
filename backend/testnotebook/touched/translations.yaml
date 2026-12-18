@@ -1,0 +1,2 @@
+cases: [account.*, notes.*]
+note: Every screen text now comes from the translation files. The wording is the same.

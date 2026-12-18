@@ -41,7 +41,7 @@ struct NoteEditorSheet: View {
             try await publish(trimmedTitle, text)
             dismiss()
         } catch {
-            self.error = error.screenPhrase(fallback: "Could not publish the note.")
+            self.error = error.screenPhrase(fallback: String(localized: "Could not publish the note."))
         }
     }
 }

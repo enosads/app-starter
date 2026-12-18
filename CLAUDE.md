@@ -32,7 +32,7 @@ verifica, o gate do deploy) · `02-observability` (liveness e readiness, o alarm
 `03-test-notebook` (o test notebook) · `04-roles` (permissões) · `05-expired-session` (a sessão morre num
 lugar só) · `06-homolog` (o ensaio roda `ENV=prod`) · `07-read-cache` (a última tela sem internet) ·
 `08-ui` (tela ou folha; vale para toda tela nova) · `09-generated-models` (os modelos saem do contrato) ·
-`10-minimum-version` (aposentar versão antiga do app).
+`10-minimum-version` (aposentar versão antiga do app) · `11-translations` (texto de tela fora do código).
 
 ## Mapa do código
 

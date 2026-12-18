@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Os textos do app (ADR 11). Idioma novo é uma pasta ao lado, como `values-pt-rBR`. -->
+<resources>
+    <string name="back">Back</string>
+    <string name="cancel">Cancel</string>
+    <string name="change_password">Change password</string>
+    <string name="change_password_and_sign_in">Change password and sign in</string>
+    <string name="create_account">Create account</string>
+    <string name="current_password">Current password</string>
+    <string name="delete">Delete</string>
+    <string name="delete_account">Delete account</string>
+    <string name="delete_note">Delete note</string>
+    <string name="delete_the_account_for_good">Delete the account for good?</string>
+    <string name="delete_this_note">Delete this note?</string>
+    <string name="digit_6_digit_code">6-digit code</string>
+    <string name="email">Email</string>
+    <string name="i_already_have_an_account">I already have an account</string>
+    <string name="i_forgot_my_password">I forgot my password</string>
+    <string name="load_more">Load more</string>
+    <string name="name">Name</string>
+    <string name="new_note">New note</string>
+    <string name="new_password">New password</string>
+    <string name="no_internet_connection">No internet connection.</string>
+    <string name="no_notes_yet">No notes yet</string>
+    <string name="notes">Notes</string>
+    <string name="offline_on_date">No connection — showing what you saw on %1$s at %2$s</string>
+    <string name="offline_today">No connection — showing what you saw today at %1$s</string>
+    <string name="offline_yesterday">No connection — showing what you saw yesterday at %1$s</string>
+    <string name="password">Password</string>
+    <string name="profile">Profile</string>
+    <string name="publish">Publish</string>
+    <string name="publish_note">Publish note</string>
+    <string name="recover_password">Recover password</string>
+    <string name="send_code">Send code</string>
+    <string name="server_outdated">The server does not know part of this screen yet. Try again later.</string>
+    <string name="server_unreachable">Could not reach the server. Try again in a moment.</string>
+    <string name="session_not_saved">Could not save your session on this device. Try again.</string>
+    <string name="share_note">Share note</string>
+    <string name="sign_in">Sign in</string>
+    <string name="sign_out">Sign out</string>
+    <string name="stale_on_date">Could not refresh — showing what you saw on %1$s at %2$s</string>
+    <string name="stale_today">Could not refresh — showing what you saw today at %1$s</string>
+    <string name="stale_yesterday">Could not refresh — showing what you saw yesterday at %1$s</string>
+    <string name="test_notebook">Test notebook</string>
+    <string name="text">Text</string>
+    <string name="the_account_and_your_data_are_deleted">The account and your data are deleted, and this cannot be undone.</string>
+    <string name="the_other_devices_you_signed_in_on">The other devices you signed in on will ask for the new password.</string>
+    <string name="this_version_no_longer_works_install_the">This version no longer works. Install the latest one to continue.</string>
+    <string name="title">Title</string>
+    <string name="update">Update</string>
+    <string name="update_the_app">Update the app</string>
+    <string name="you_can_read_the_notes_without_an">You can read the notes without an account.</string>
+    <string name="your_session_expired_sign_in_again_to">Your session expired. Sign in again to continue.</string>
+</resources>

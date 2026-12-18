@@ -1,9 +1,11 @@
 package com.example.starter.data
 
+import com.example.starter.R
 import java.io.IOException
 import java.net.ConnectException
 import java.net.NoRouteToHostException
 import java.net.UnknownHostException
+import java.util.Locale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -22,13 +24,13 @@ import retrofit2.converter.kotlinx.serialization.asConverterFactory
 /** Erro cuja frase já foi escrita para a tela. */
 class ApiException(
     val code: String,
-    message: String,
+    val text: UiText,
     /**
      * O pedido **não saiu do aparelho**. `SocketTimeoutException` fica de fora: dizer "sem
      * conexão" a quem está com sinal cheio é o app mentindo sobre o que sabe.
      */
     val offline: Boolean = false,
-) : Exception(message)
+) : Exception("$code: $text")
 
 /**
  * A renovação da sessão morreu **na rede**. Lançada de dentro do `Authenticator`: devolver
@@ -65,6 +67,12 @@ class AuthRepository(private val tokens: TokenVault, private val baseUrl: String
         val access = tokens.accessToken
         val request = chain.request()
         chain.proceed(if (access == null) request else request.withToken(access))
+    }
+
+    /** O OkHttp não manda o idioma sozinho, e é por ele que o servidor escolhe o da frase (ADR 11). */
+    private val languageInterceptor = Interceptor { chain ->
+        val language = Locale.getDefault().toLanguageTag()
+        chain.proceed(chain.request().newBuilder().header("Accept-Language", language).build())
     }
 
     private fun Request.withToken(token: String) =
@@ -132,7 +140,7 @@ class AuthRepository(private val tokens: TokenVault, private val baseUrl: String
     private val refreshApi = retrofit(OkHttpClient()).create(RefreshApi::class.java)
 
     private val api: Api = retrofit(
-        OkHttpClient.Builder().addInterceptor(authInterceptor).authenticator(refresher).build(),
+        OkHttpClient.Builder().addInterceptor(languageInterceptor).addInterceptor(authInterceptor).authenticator(refresher).build(),
     ).create(Api::class.java)
 
     val hasSession: Boolean get() = tokens.refreshToken != null
@@ -149,10 +157,10 @@ class AuthRepository(private val tokens: TokenVault, private val baseUrl: String
             json.decodeFromString<ApiProblem>(e.response()?.errorBody()?.string().orEmpty())
         }.getOrNull()
         // O número do status vai no código, para quem lê um relato, e nunca na frase.
-        throw ApiException(problem?.code ?: "http_error_${e.code()}", problem?.screenPhrase ?: SERVER_PHRASE)
+        throw ApiException(problem?.code ?: "http_error_${e.code()}", problem?.screenPhrase ?: UiText.Resource(R.string.server_unreachable))
     } catch (e: Exception) {
-        if (e.isOffline()) throw ApiException("offline", "No internet connection.", offline = true)
-        throw ApiException("network", SERVER_PHRASE)
+        if (e.isOffline()) throw ApiException("offline", UiText.Resource(R.string.no_internet_connection), offline = true)
+        throw ApiException("network", UiText.Resource(R.string.server_unreachable))
     }
 
     suspend fun signIn(email: String, password: String): User =
@@ -164,8 +172,8 @@ class AuthRepository(private val tokens: TokenVault, private val baseUrl: String
     private fun enter(session: Session): User {
         try {
             tokens.store(session)
-        } catch (e: TokenStoreException) {
-            throw ApiException("token_store", e.message.orEmpty())
+        } catch (_: TokenStoreException) {
+            throw ApiException("token_store", UiText.Resource(R.string.session_not_saved))
         }
         return session.user
     }
@@ -181,8 +189,4 @@ class AuthRepository(private val tokens: TokenVault, private val baseUrl: String
 
     suspend fun testNotebookUrl(): String =
         baseUrl.trimEnd('/') + "/app/tests/enter?code=" + call { testNotebookSignInCode() }.code
-
-    private companion object {
-        const val SERVER_PHRASE = "Could not reach the server. Try again in a moment."
-    }
 }

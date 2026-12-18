@@ -15,9 +15,9 @@ enum APIError: UserFacingError, Equatable {
     var errorDescription: String? {
         switch self {
         case let .server(_, message), let .unauthorized(_, message): message
-        case .sessionExpired: "Your session expired. Sign in again."
-        case .network: "Could not reach the server. Try again in a moment."
-        case .offline: "No internet connection."
+        case .sessionExpired: String(localized: "Your session expired. Sign in again.")
+        case .network: String(localized: "Could not reach the server. Try again in a moment.")
+        case .offline: String(localized: "No internet connection.")
         }
     }
 
@@ -213,13 +213,13 @@ actor APIClient {
         if status == 401 {
             return .unauthorized(
                 code: problem?.code ?? "unauthorized",
-                message: problem?.screenPhrase ?? "Your session expired. Sign in again."
+                message: problem?.screenPhrase ?? String(localized: "Your session expired. Sign in again.")
             )
         }
         // O número do status vai no `code`, para quem lê um relato, e nunca na frase.
         return .server(
             code: problem?.code ?? "http_error_\(status)",
-            message: problem?.screenPhrase ?? "Could not reach the server. Try again in a moment."
+            message: problem?.screenPhrase ?? String(localized: "Could not reach the server. Try again in a moment.")
         )
     }
 

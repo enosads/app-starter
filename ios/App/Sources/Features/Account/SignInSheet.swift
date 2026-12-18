@@ -18,18 +18,18 @@ struct SignInSheet: View {
 
     private var title: String {
         switch mode {
-        case .signIn: "Sign in"
-        case .signUp: "Create account"
-        case .askCode, .useCode: "Recover password"
+        case .signIn: String(localized: "Sign in")
+        case .signUp: String(localized: "Create account")
+        case .askCode, .useCode: String(localized: "Recover password")
         }
     }
 
     private var action: String {
         switch mode {
-        case .signIn: "Sign in"
-        case .signUp: "Create account"
-        case .askCode: "Send code"
-        case .useCode: "Change password and sign in"
+        case .signIn: String(localized: "Sign in")
+        case .signUp: String(localized: "Create account")
+        case .askCode: String(localized: "Send code")
+        case .useCode: String(localized: "Change password and sign in")
         }
     }
 

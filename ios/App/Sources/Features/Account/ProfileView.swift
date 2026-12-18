@@ -55,7 +55,7 @@ struct ProfileView: View {
         do {
             openURL(try await session.testNotebookURL())
         } catch {
-            notebookError = error.screenPhrase(fallback: "Could not open the notebook right now. Try again.")
+            notebookError = error.screenPhrase(fallback: String(localized: "Could not open the notebook right now. Try again."))
         }
     }
 }

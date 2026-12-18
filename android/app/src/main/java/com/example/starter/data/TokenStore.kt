@@ -12,7 +12,7 @@ import javax.crypto.spec.GCMParameterSpec
 
 /** Gravação que falha calada é um app que parece logado com um token que não existe. */
 class TokenStoreException(cause: Throwable? = null) :
-    Exception("Could not save your session on this device. Try again.", cause)
+    Exception("the session could not be saved", cause)
 
 /** Onde a sessão mora. Interface para o teste rodar na JVM, sem Keystore. */
 interface TokenVault {

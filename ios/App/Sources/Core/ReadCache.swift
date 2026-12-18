@@ -73,31 +73,29 @@ struct CacheNotice: Equatable {
     let offline: Bool
     let savedAt: Date
 
+    /// Uma frase por caso, e não pedaços somados: a ordem das palavras muda de idioma para idioma.
     func text(now: Date = Date(), calendar: Calendar = .current) -> String {
-        let prefix = offline ? "No connection" : "Could not refresh"
-        return "\(prefix) — showing what you saw \(Self.relativeTime(savedAt, now: now, calendar: calendar))"
-    }
-
-    /// `today at 19:00`, `yesterday at 19:00`, `on Sep 20 at 19:00`.
-    static func relativeTime(_ instant: Date, now: Date, calendar: Calendar) -> String {
+        let time = savedAt.formatted(Self.style(date: .omitted, time: .shortened, calendar))
         let yesterday = calendar.date(byAdding: .day, value: -1, to: now)
-        let day = if calendar.isDate(instant, inSameDayAs: now) {
-            "today"
-        } else if let yesterday, calendar.isDate(instant, inSameDayAs: yesterday) {
-            "yesterday"
-        } else {
-            "on \(monthAndDay(instant, calendar: calendar))"
+        if calendar.isDate(savedAt, inSameDayAs: now) {
+            return offline
+                ? String(localized: "No connection — showing what you saw today at \(time)")
+                : String(localized: "Could not refresh — showing what you saw today at \(time)")
         }
-        return String(format: "%@ at %02d:00", day, calendar.component(.hour, from: instant))
+        if let yesterday, calendar.isDate(savedAt, inSameDayAs: yesterday) {
+            return offline
+                ? String(localized: "No connection — showing what you saw yesterday at \(time)")
+                : String(localized: "Could not refresh — showing what you saw yesterday at \(time)")
+        }
+        let date = savedAt.formatted(Self.style(date: .abbreviated, time: .omitted, calendar))
+        return offline
+            ? String(localized: "No connection — showing what you saw on \(date) at \(time)")
+            : String(localized: "Could not refresh — showing what you saw on \(date) at \(time)")
     }
 
-    /// Em inglês fixo, como o resto da frase: no idioma do aparelho ela sairia misturada.
-    private static func monthAndDay(_ instant: Date, calendar: Calendar) -> String {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.calendar = calendar
-        formatter.timeZone = calendar.timeZone
-        formatter.dateFormat = "MMM d"
-        return formatter.string(from: instant)
+    private static func style(
+        date: Date.FormatStyle.DateStyle, time: Date.FormatStyle.TimeStyle, _ calendar: Calendar
+    ) -> Date.FormatStyle {
+        Date.FormatStyle(date: date, time: time, calendar: calendar, timeZone: calendar.timeZone)
     }
 }

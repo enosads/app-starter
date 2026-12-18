@@ -11,6 +11,7 @@ import com.example.starter.data.CacheNotice
 import com.example.starter.data.Note
 import com.example.starter.data.NoteRequest
 import com.example.starter.data.ReadCache
+import com.example.starter.data.UiText
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -27,7 +28,7 @@ class NotesViewModel(private val repository: AuthRepository, private val cache: 
         private set
     var loaded by mutableStateOf(false)
         private set
-    var error by mutableStateOf<String?>(null)
+    var error by mutableStateOf<UiText?>(null)
 
     init {
         load()
@@ -52,7 +53,7 @@ class NotesViewModel(private val repository: AuthRepository, private val cache: 
                     nextCursor = null
                     notice = CacheNotice(e.offline, snapshot.savedAt)
                 } else {
-                    error = e.message
+                    error = e.text
                 }
             } finally {
                 loading = false
@@ -67,7 +68,7 @@ class NotesViewModel(private val repository: AuthRepository, private val cache: 
                 error = null
                 block()
             } catch (e: ApiException) {
-                error = e.message
+                error = e.text
             }
         }
     }

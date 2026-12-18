@@ -33,7 +33,10 @@ struct APIProblem: Codable {
 
     /// O texto do Huma. O `TestUnknownFieldMessage` do backend o prende.
     static let unknownField = "unexpected property"
-    static let outdatedServer = "The server does not know part of this screen yet. Try again later."
+    static var outdatedServer: String {
+        String(localized: "The server does not know part of this screen yet. Try again later.")
+    }
+
 
     /// A frase para a tela. Quando **tudo** o que o servidor recusou é campo que ele não
     /// conhece, o dado está certo e quem está atrasado é ele.

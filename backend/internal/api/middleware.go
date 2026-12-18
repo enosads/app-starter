@@ -38,12 +38,12 @@ func (s *Server) authenticated(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		token, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
 		if !ok || token == "" {
-			writeError(w, http.StatusUnauthorized, "unauthenticated", "sign in to continue")
+			writeError(w, r, http.StatusUnauthorized, "unauthenticated", "sign in to continue")
 			return
 		}
 		userID, err := s.svc.ValidateAccess(token)
 		if err != nil {
-			writeError(w, http.StatusUnauthorized, "invalid_session", "invalid or expired session")
+			writeError(w, r, http.StatusUnauthorized, "invalid_session", "invalid or expired session")
 			return
 		}
 		user, err := s.q.GetUserByID(r.Context(), userID)
@@ -51,11 +51,11 @@ func (s *Server) authenticated(next http.Handler) http.Handler {
 			// Conta que não existe é 401. Qualquer outro erro é nosso: com o banco fora,
 			// um 401 diria ao app que a sessão dele não vale.
 			if errors.Is(err, pgx.ErrNoRows) {
-				writeError(w, http.StatusUnauthorized, "invalid_session", "invalid or expired session")
+				writeError(w, r, http.StatusUnauthorized, "invalid_session", "invalid or expired session")
 				return
 			}
 			s.log.Error("authentication: looking up user", "err", err)
-			writeError(w, http.StatusInternalServerError, "internal_error", "something went wrong, please try again")
+			writeError(w, r, http.StatusInternalServerError, "internal_error", "something went wrong, please try again")
 			return
 		}
 		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), ctxUser, user)))
@@ -141,7 +141,7 @@ func recoverPanic(log *slog.Logger) func(http.Handler) http.Handler {
 				if rec := recover(); rec != nil {
 					sentry.CurrentHub().Recover(rec)
 					log.Error("panic in the request", "panic", rec, "path", r.URL.Path)
-					writeError(w, http.StatusInternalServerError, "internal_error",
+					writeError(w, r, http.StatusInternalServerError, "internal_error",
 						"something went wrong, please try again")
 				}
 			}()

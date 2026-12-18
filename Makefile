@@ -165,6 +165,13 @@ ios-test: ios-gen
 		-derivedDataPath DerivedData \
 		CODE_SIGNING_ALLOWED=NO test
 
+# Os textos do iPhone no catálogo de tradução (ADR 11). Os dois leem o último build.
+ios-strings:
+	./scripts/ios-strings.py
+
+ios-strings-check:
+	./scripts/ios-strings.py --check
+
 android-build:
 	cd android && ./gradlew :app:assembleDebug
 

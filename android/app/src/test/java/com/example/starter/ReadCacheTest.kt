@@ -3,6 +3,7 @@ package com.example.starter
 import com.example.starter.data.CacheNotice
 import com.example.starter.data.Note
 import com.example.starter.data.ReadCache
+import com.example.starter.data.UiText
 import java.io.File
 import java.time.OffsetDateTime
 import org.junit.Assert.assertEquals
@@ -49,11 +50,10 @@ class ReadCacheTest {
     @Test
     fun noticeSaysHowOldTheSnapshotIs() {
         val now = OffsetDateTime.parse("2026-09-22T20:00:00-03:00")
-        for ((hours, text) in listOf(1L to "today at 19:00", 25L to "yesterday at 19:00", 49L to "on Sep 20 at 19:00")) {
-            assertEquals(
-                "No connection — showing what you saw $text",
-                CacheNotice(offline = true, savedAt = now.minusHours(hours)).text(now),
-            )
+        val cases = listOf(1L to R.string.offline_today, 25L to R.string.offline_yesterday, 49L to R.string.offline_on_date)
+        for ((hours, id) in cases) {
+            val text = CacheNotice(offline = true, savedAt = now.minusHours(hours)).text(now)
+            assertEquals(id, (text as UiText.Resource).id)
         }
     }
 }

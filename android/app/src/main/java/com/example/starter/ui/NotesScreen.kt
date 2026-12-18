@@ -36,12 +36,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.example.starter.R
 import com.example.starter.data.Flags
 import com.example.starter.data.Note
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
-import java.util.Locale
+import java.time.format.FormatStyle
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -54,32 +56,32 @@ fun NotesScreen(model: NotesViewModel, canPublish: Boolean, modifier: Modifier =
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             model.notice?.let { notice ->
-                item { Text(notice.text(), style = MaterialTheme.typography.bodySmall) }
+                item { Text(notice.text().text(), style = MaterialTheme.typography.bodySmall) }
             }
             if (model.error != null) item { ErrorLine(model.error) }
-            if (model.loaded && model.notes.isEmpty()) item { Text("No notes yet") }
+            if (model.loaded && model.notes.isEmpty()) item { Text(stringResource(R.string.no_notes_yet)) }
             items(model.notes, key = { it.id }) { note ->
                 NoteCard(note, canPublish, onDelete = { deleting = note })
             }
             if (model.nextCursor != null) {
-                item { TextButton(onClick = model::loadMore) { Text("Load more") } }
+                item { TextButton(onClick = model::loadMore) { Text(stringResource(R.string.load_more)) } }
             }
         }
     }
     deleting?.let { note ->
         AlertDialog(
             onDismissRequest = { deleting = null },
-            title = { Text("Delete this note?") },
+            title = { Text(stringResource(R.string.delete_this_note)) },
             text = { Text(note.title) },
             confirmButton = {
-                TextButton(onClick = { deleting = null; model.delete(note) }) { Text("Delete") }
+                TextButton(onClick = { deleting = null; model.delete(note) }) { Text(stringResource(R.string.delete)) }
             },
-            dismissButton = { TextButton(onClick = { deleting = null }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { deleting = null }) { Text(stringResource(R.string.cancel)) } },
         )
     }
 }
 
-private val noteDate = DateTimeFormatter.ofPattern("MMM d, HH:mm", Locale.ENGLISH)
+private val noteDate = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)
 
 @Composable
 private fun NoteCard(note: Note, canPublish: Boolean, onDelete: () -> Unit) {
@@ -94,10 +96,10 @@ private fun NoteCard(note: Note, canPublish: Boolean, onDelete: () -> Unit) {
                             .setType("text/plain")
                             .putExtra(Intent.EXTRA_TEXT, note.title + "\n\n" + note.body)
                         context.startActivity(Intent.createChooser(send, null))
-                    }) { Icon(Icons.Filled.Share, contentDescription = "Share note") }
+                    }) { Icon(Icons.Filled.Share, contentDescription = stringResource(R.string.share_note)) }
                 }
                 if (canPublish) {
-                    IconButton(onClick = onDelete) { Icon(Icons.Filled.Delete, contentDescription = "Delete note") }
+                    IconButton(onClick = onDelete) { Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.delete_note)) }
                 }
             }
             if (note.body.isNotEmpty()) Text(note.body)
@@ -123,15 +125,15 @@ fun NoteEditorSheet(model: NotesViewModel, onDismiss: () -> Unit) {
             Modifier.padding(16.dp).imePadding(),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text("New note", style = MaterialTheme.typography.titleLarge)
-            OutlinedTextField(title, { title = it }, label = { Text("Title") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(body, { body = it }, label = { Text("Text") }, minLines = 5, modifier = Modifier.fillMaxWidth())
+            Text(stringResource(R.string.new_note), style = MaterialTheme.typography.titleLarge)
+            OutlinedTextField(title, { title = it }, label = { Text(stringResource(R.string.title)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(body, { body = it }, label = { Text(stringResource(R.string.text)) }, minLines = 5, modifier = Modifier.fillMaxWidth())
             ErrorLine(model.error)
             Button(
                 onClick = { model.publish(title, body, onDismiss) },
                 enabled = title.isNotBlank(),
                 modifier = Modifier.fillMaxWidth(),
-            ) { Text("Publish") }
+            ) { Text(stringResource(R.string.publish)) }
         }
     }
 }

@@ -15,6 +15,7 @@ import com.example.starter.data.FeatureFlags
 import com.example.starter.data.PasswordRequest
 import com.example.starter.data.ReadCache
 import com.example.starter.data.ResetPasswordRequest
+import com.example.starter.data.UiText
 import com.example.starter.data.User
 import com.example.starter.data.isBelow
 import kotlinx.coroutines.launch
@@ -34,7 +35,7 @@ class AccountViewModel(private val repository: AuthRepository, private val cache
 
     var busy by mutableStateOf(false)
         private set
-    var error by mutableStateOf<String?>(null)
+    var error by mutableStateOf<UiText?>(null)
 
     init {
         viewModelScope.launch { repository.sessionDidExpire.collect { expired = true } }
@@ -66,7 +67,7 @@ class AccountViewModel(private val repository: AuthRepository, private val cache
                 block()
                 onDone()
             } catch (e: ApiException) {
-                error = e.message
+                error = e.text
             } finally {
                 busy = false
             }

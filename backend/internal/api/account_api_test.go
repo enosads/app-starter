@@ -73,3 +73,22 @@ func TestMinimumVersionIsOnlySentWhenSet(t *testing.T) {
 		t.Errorf("no version is refused, and the app received one: %s", r.body)
 	}
 }
+
+// Todo erro passa pela tradução: o da regra, o do Huma e o do middleware.
+func TestErrorsAreTranslated(t *testing.T) {
+	a := newAPI(t)
+	for want, call := range map[string]func(lang string) reply{
+		"FROM THE RULE": func(lang string) reply {
+			return a.callIn(lang, "POST", "/v1/auth/login", obj{"email": "x@example.com", "password": "nope"}, "")
+		},
+		"FROM HUMA":           func(lang string) reply { return a.callIn(lang, "POST", "/v1/auth/login", obj{"extra": 1}, "") },
+		"FROM THE MIDDLEWARE": func(lang string) reply { return a.callIn(lang, "GET", "/v1/me", nil, "broken") },
+	} {
+		if r := call("pt-BR"); !strings.Contains(string(r.body), want) {
+			t.Errorf("%s was not translated: %s", want, r.body)
+		}
+		if r := call("en"); strings.Contains(string(r.body), want) {
+			t.Errorf("%s was translated for someone who reads English", want)
+		}
+	}
+}

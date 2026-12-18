@@ -17,6 +17,8 @@ configs:
 settings:
   base:
     SWIFT_VERSION: "5.10"
+    # O compilador lista os textos que encontra: é o que alimenta o `Localizable.xcstrings`.
+    SWIFT_EMIT_LOC_STRINGS: YES
     # Só para build local: o envio ao TestFlight troca os dois (a versão sai de
     # `scripts/next-version.sh`, ADR 01). Não suba este número à mão.
     MARKETING_VERSION: "0.1.0"
@@ -36,6 +38,8 @@ targets:
       # app passe a coletar entra nele no mesmo PR.
       - path: App/Resources/PrivacyInfo.xcprivacy
         buildPhase: resources
+      # Os textos e as traduções (ADR 11). O `make ios-strings` o mantém.
+      - path: App/Resources/Localizable.xcstrings
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.example.starter

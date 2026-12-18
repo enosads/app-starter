@@ -55,6 +55,8 @@ e não revoga permissão nem desliga a rota.
   `internal/api/apitest_test.go`. Cada teste ganha um banco só dele, então rodam em paralelo e nada se acumula.
 - **O smoke é curto**: os fluxos principais contra o servidor de pé. Caso de recusa e de limite vai para o Go. Smoke
   que testa regra vira um script de milhares de linhas, lento e de um arquivo só.
+- **Texto de tela não se escreve na tela** (ADR 11): `strings.xml` no Android, `make ios-strings` no iPhone. Na API, o
+  inglês do código é a chave da tradução.
 - **Defeito de cliente se pega no cliente.** O smoke fala com o servidor e só vê o que ele devolve.
 - O smoke apaga o que cria, ou deixa num estado que não atrapalhe (a rodada do notebook fica fechada). Rodar duas vezes seguidas tem de dar o mesmo resultado.
 

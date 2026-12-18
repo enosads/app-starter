@@ -32,7 +32,7 @@ func (a Actor) HasAnyRole(roles ...sqlc.Role) bool {
 	return slices.ContainsFunc(roles, func(r sqlc.Role) bool { return slices.Contains(a.Roles, r) })
 }
 
-// can aplica o superset: Administrar pode tudo.
+// can aplica o superset: Admin pode tudo.
 func (a Actor) can(role sqlc.Role) bool { return a.HasAnyRole(sqlc.RoleAdmin, role) }
 
 // CanAdminister: configurar o app e ligar bandeiras.
@@ -41,7 +41,7 @@ func (a Actor) CanAdminister() bool { return a.can(sqlc.RoleAdmin) }
 // CanPublish: escrever e apagar avisos.
 func (a Actor) CanPublish() bool { return a.can(sqlc.RolePublish) }
 
-// CanTest: abrir o caderno de testes (ADR 03).
+// CanTest: abrir o test notebook (ADR 03).
 func (a Actor) CanTest() bool { return a.can(sqlc.RoleTests) }
 
 // Querier é o que o Loader precisa do banco.

@@ -11,7 +11,7 @@ final class FakeVault: TokenVault, @unchecked Sendable {
 
     func read(_ key: String) -> String? { lock.withLock { values[key] } }
     func save(_ value: String, key: String) throws {
-        if refusesToSave { throw KeychainError(operation: "teste", status: -1) }
+        if refusesToSave { throw KeychainError(operation: "test", status: -1) }
         lock.withLock { values[key] = value }
     }
 
@@ -58,7 +58,7 @@ enum Fixture {
     {"id":"11111111-2222-3333-4444-555555555555","name":"Ana","email":"ana@example.com","roles":["publish"]}
     """
     static let session = """
-    {"access_token":"novo","refresh_token":"r2","user":\(user)}
+    {"access_token":"fresh","refresh_token":"r2","user":\(user)}
     """
 
     /// Um arquivo do monorepo, achado subindo a partir deste teste.

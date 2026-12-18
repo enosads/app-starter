@@ -24,7 +24,7 @@ minuto inteiro: um workflow por área faz um PR de docs pagar por vários jobs v
 
 | check | o que prova |
 |---|---|
-| `rules` | links e tetos dos docs, idioma dos identificadores, e o que retestar no caderno |
+| `rules` | links e tetos dos docs, idioma dos identificadores, e o que retestar no notebook |
 | `lint` | golangci-lint em **zero**. "Não aumentar" é um teto que ninguém consegue ler |
 | `test-backend` | testes com race, schema, `sqlc-prepare`, o gate do deploy e a numeração das versões |
 | `smoke` | o servidor sobe de verdade contra um Postgres e responde de ponta a ponta |

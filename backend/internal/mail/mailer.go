@@ -19,7 +19,7 @@ type Mailer interface {
 type LogMailer struct{ Log *slog.Logger }
 
 func (m LogMailer) Send(_ context.Context, to, subject, body string) error {
-	m.Log.Info("e-mail (driver de dev, nada foi enviado)",
+	m.Log.Info("email (dev driver, nothing was sent)",
 		"to", to, "subject", subject, "body", body)
 	return nil
 }
@@ -40,22 +40,22 @@ func (m ResendMailer) Send(ctx context.Context, to, subject, body string) error 
 		"from": m.From, "to": []string{to}, "subject": subject, "text": body,
 	})
 	if err != nil {
-		return fmt.Errorf("montando payload: %w", err)
+		return fmt.Errorf("building payload: %w", err)
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost,
 		"https://api.resend.com/emails", bytes.NewReader(payload))
 	if err != nil {
-		return fmt.Errorf("criando request: %w", err)
+		return fmt.Errorf("creating request: %w", err)
 	}
 	req.Header.Set("Authorization", "Bearer "+m.APIKey)
 	req.Header.Set("Content-Type", "application/json")
 	resp, err := m.HTTP.Do(req)
 	if err != nil {
-		return fmt.Errorf("enviando e-mail: %w", err)
+		return fmt.Errorf("sending email: %w", err)
 	}
 	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode >= 300 {
-		return fmt.Errorf("resend respondeu %d", resp.StatusCode)
+		return fmt.Errorf("resend returned %d", resp.StatusCode)
 	}
 	return nil
 }

@@ -16,7 +16,7 @@ para onde mora o detalhe. É **reescrito** a cada fatia, nunca acrescentado.
 |---|---|---|
 | Pendências, uma por arquivo | [`pending/README.md`](pending/README.md) | ao pegar uma pendência: só o arquivo dela |
 | Convenções | [`conventions.md`](conventions.md) | quando o assunto aparecer |
-| O que só o aparelho responde | o caderno de testes, em `backend/testnotebook/cases/` | fatia nova acrescenta casos **lá** |
+| O que só o aparelho responde | o test notebook, em `backend/testnotebook/cases/` | fatia nova acrescenta casos **lá** |
 | O plano e as fatias fechadas | [`03-roadmap.md`](03-roadmap.md) | uma linha por fatia |
 | Roteiro de cada fatia | [`slices/`](slices/) | quando a fatia for o assunto |
 | Decisões de desenho | [`adr/`](adr/) | quando a decisão for o assunto |

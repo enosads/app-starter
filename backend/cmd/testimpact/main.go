@@ -1,4 +1,4 @@
-// Comando testimpact diz quais casos do caderno de testes um PR pede para
+// Comando testimpact diz quais casos do test notebook um PR pede para
 // retestar.
 //
 // Ele cruza duas fontes: a **declaração** do autor, um YAML em
@@ -25,8 +25,8 @@ import (
 )
 
 func main() {
-	base := flag.String("base", "origin/main", "a ref com que o PR é comparado")
-	worktree := flag.Bool("worktree", false, "conta também o que ainda não foi commitado (para conferir antes do PR)")
+	base := flag.String("base", "origin/main", "the ref the PR is compared to")
+	worktree := flag.Bool("worktree", false, "also counts what is not committed yet (to check before opening the PR)")
 	flag.Parse()
 	code, err := run(*base, *worktree, os.Stdout)
 	if err != nil {
@@ -114,7 +114,7 @@ func run(base string, worktree bool, stdout io.Writer) (int, error) {
 		if err != nil {
 			status = 1
 			_, _ = fmt.Fprintf(stdout, "::error file=%s::%s\n", f, strings.ReplaceAll(err.Error(), "\n", "; "))
-			w("**%s** não vale: %s\n", f, err)
+			w("**%s** is not valid: %s\n", f, err)
 		}
 	}
 	slices.SortStableFunc(cases, func(a, b testnotebook.Case) int { return strings.Compare(a.ID, b.ID) })
@@ -130,27 +130,27 @@ func run(base string, worktree bool, stdout io.Writer) (int, error) {
 	rewritten := catalog.ChangedCases(baseCatalog)
 
 	suggested := catalog.FeaturesTouching(changed)
-	w("## Caderno de testes: o que este PR pede para retestar\n")
+	w("## Test notebook: what this PR asks to retest\n")
 	if len(files) == 0 {
-		w("Nenhuma declaração em `%s/`.\n", testnotebook.TouchedDir)
+		w("No declaration in `%s/`.\n", testnotebook.TouchedDir)
 	} else {
-		w("Declarado em %s:\n", "`"+strings.Join(files, "`, `")+"`")
+		w("Declared in %s:\n", "`"+strings.Join(files, "`, `")+"`")
 		for _, k := range cases {
 			w("- `%s` — %s (%s)", k.ID, k.Title, joinPlatforms(k.Platforms))
 		}
 		w("")
 	}
 	if len(rewritten) > 0 {
-		w("Casos novos ou de texto mudado (pedem reteste por si, sem declarar):")
+		w("New cases, or cases whose text changed (they ask for a retest on their own, no declaration needed):")
 		for _, k := range rewritten {
 			w("- `%s` — %s (%s)", k.ID, k.Title, joinPlatforms(k.Platforms))
 		}
 		w("")
 	}
 	if len(suggested) == 0 {
-		w("O diff não toca o código de nenhuma aba.")
+		w("The diff does not touch the code of any tab.")
 	} else {
-		w("Abas cujo código o diff toca: %s.", "`"+strings.Join(suggested, "`, `")+"`")
+		w("Tabs whose code the diff touches: %s.", "`"+strings.Join(suggested, "`, `")+"`")
 		var missing []string
 		for _, f := range suggested {
 			if !declared[f] {
@@ -158,9 +158,9 @@ func run(base string, worktree bool, stdout io.Writer) (int, error) {
 			}
 		}
 		if len(missing) > 0 {
-			msg := fmt.Sprintf("o diff toca %s e a declaração não cita caso nenhum dessas abas", strings.Join(missing, ", "))
+			msg := fmt.Sprintf("the diff touches %s and the declaration names no case from those tabs", strings.Join(missing, ", "))
 			if len(files) == 0 {
-				msg = fmt.Sprintf("o diff toca %s e o PR não declara o que retestar (crie um YAML em %s)", strings.Join(missing, ", "), testnotebook.TouchedDir)
+				msg = fmt.Sprintf("the diff touches %s and the PR does not declare what to retest (create a YAML in %s)", strings.Join(missing, ", "), testnotebook.TouchedDir)
 			}
 			warnings = append(warnings, msg)
 		}

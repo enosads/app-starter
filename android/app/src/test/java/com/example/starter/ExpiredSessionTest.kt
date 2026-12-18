@@ -28,7 +28,7 @@ import org.junit.Test
 /** Quando a sessão morre, e quando ela **não** morre (ADR 05). */
 class ExpiredSessionTest {
     private class FakeVault(private val refuses: Boolean = false) : TokenVault {
-        @Volatile override var accessToken: String? = "velho"
+        @Volatile override var accessToken: String? = "old"
         @Volatile override var refreshToken: String? = "r1"
 
         override fun store(session: Session) {
@@ -57,7 +57,7 @@ class ExpiredSessionTest {
                     refreshes.incrementAndGet()
                     refresh()
                 }
-                request.getHeader("Authorization") == "Bearer novo" -> MockResponse().setBody(USER)
+                request.getHeader("Authorization") == "Bearer fresh" -> MockResponse().setBody(USER)
                 else -> MockResponse().setResponseCode(401)
             }
         }
@@ -76,7 +76,7 @@ class ExpiredSessionTest {
         failure to expirations
     }
 
-    private val renewed = MockResponse().setBody("""{"access_token":"novo","refresh_token":"r2","user":$USER}""")
+    private val renewed = MockResponse().setBody("""{"access_token":"fresh","refresh_token":"r2","user":$USER}""")
 
     @Test
     fun expiredAccessTokenIsRenewedAndTheCallRepeated() {
@@ -109,7 +109,7 @@ class ExpiredSessionTest {
         val (failure, expirations) = outcome(
             repository(vault) { MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AFTER_REQUEST) },
         )
-        assertTrue("devia ser falta de rede, e foi ${failure?.code}", failure?.offline == true)
+        assertTrue("should be a network failure, and it was ${failure?.code}", failure?.offline == true)
         assertEquals(0, expirations)
         assertEquals("r1", vault.refreshToken)
     }

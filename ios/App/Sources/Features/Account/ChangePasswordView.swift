@@ -11,16 +11,16 @@ struct ChangePasswordView: View {
     var body: some View {
         Form {
             Section {
-                SecureField("Senha atual", text: $current).textContentType(.password)
-                SecureField("Senha nova", text: $new).textContentType(.newPassword)
+                SecureField("Current password", text: $current).textContentType(.password)
+                SecureField("New password", text: $new).textContentType(.newPassword)
                 if let error { Text(error).foregroundStyle(.red) }
             } footer: {
-                Text("Os outros aparelhos em que você entrou vão pedir a senha nova.")
+                Text("The other devices you signed in on will ask for the new password.")
             }
-            Button("Trocar senha") { Task { await submit() } }
+            Button("Change password") { Task { await submit() } }
                 .disabled(current.isEmpty || new.isEmpty || sending)
         }
-        .navigationTitle("Trocar senha")
+        .navigationTitle("Change password")
         .navigationBarTitleDisplayMode(.inline)
     }
 
@@ -31,7 +31,7 @@ struct ChangePasswordView: View {
             try await session.changePassword(current: current, new: new)
             dismiss()
         } catch {
-            self.error = error.screenPhrase(fallback: "Não foi possível trocar a senha.")
+            self.error = error.screenPhrase(fallback: "Could not change the password.")
         }
     }
 }

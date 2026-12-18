@@ -8,20 +8,20 @@ func TestProductionRequiresJWTSecret(t *testing.T) {
 	t.Setenv("ENV", "prod")
 	t.Setenv("JWT_SECRET", "")
 	if _, err := Load(); err == nil {
-		t.Fatal("subiu em prod sem JWT_SECRET")
+		t.Fatal("started in prod without JWT_SECRET")
 	}
-	t.Setenv("JWT_SECRET", "um-segredo")
+	t.Setenv("JWT_SECRET", "some-secret")
 	if _, err := Load(); err != nil {
-		t.Fatalf("com o segredo devia subir: %v", err)
+		t.Fatalf("with the secret it should start: %v", err)
 	}
 }
 
 // O segundo canal do alarme só conta se houver quem entregue o e-mail.
 func TestAlertNeedsARealChannel(t *testing.T) {
 	if (Config{AlertEmailTo: "x@example.com"}).AlertConfigured() {
-		t.Error("destinatário sem mailer contou como canal")
+		t.Error("a recipient without a mailer counted as a channel")
 	}
 	if !(Config{AlertEmailTo: "x@example.com", ResendAPIKey: "k"}).AlertConfigured() {
-		t.Error("destinatário com mailer devia contar")
+		t.Error("a recipient with a mailer should count")
 	}
 }

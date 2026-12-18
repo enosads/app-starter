@@ -6,7 +6,7 @@ import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
 
 /** Gravação que falha calada é um app que parece logado com um token que não existe. */
-class TokenStoreException : Exception("Não foi possível guardar sua sessão neste aparelho. Tente de novo.")
+class TokenStoreException : Exception("Could not save your session on this device. Try again.")
 
 /** Onde a sessão mora. Interface para o teste rodar na JVM, sem Keystore. */
 interface TokenVault {

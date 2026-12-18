@@ -15,18 +15,18 @@ struct NoteEditorSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                TextField("Título", text: $title)
-                TextField("Texto", text: $text, axis: .vertical).lineLimit(5 ... 12)
+                TextField("Title", text: $title)
+                TextField("Text", text: $text, axis: .vertical).lineLimit(5 ... 12)
                 if let error { Text(error).foregroundStyle(.red) }
             }
-            .navigationTitle("Novo aviso")
+            .navigationTitle("New note")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancelar") { dismiss() }
+                    Button("Cancel") { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Publicar") { Task { await send() } }
+                    Button("Publish") { Task { await send() } }
                         .disabled(trimmedTitle.isEmpty || sending)
                 }
             }
@@ -41,7 +41,7 @@ struct NoteEditorSheet: View {
             try await publish(trimmedTitle, text)
             dismiss()
         } catch {
-            self.error = error.screenPhrase(fallback: "Não foi possível publicar o aviso.")
+            self.error = error.screenPhrase(fallback: "Could not publish the note.")
         }
     }
 }

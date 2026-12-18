@@ -36,17 +36,17 @@ func (s *Server) authenticated(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		token, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
 		if !ok || token == "" {
-			writeError(w, http.StatusUnauthorized, "unauthenticated", "faça login para continuar")
+			writeError(w, http.StatusUnauthorized, "unauthenticated", "sign in to continue")
 			return
 		}
 		userID, err := s.svc.ValidateAccess(token)
 		if err != nil {
-			writeError(w, http.StatusUnauthorized, "invalid_session", "sessão inválida ou expirada")
+			writeError(w, http.StatusUnauthorized, "invalid_session", "invalid or expired session")
 			return
 		}
 		user, err := s.q.GetUserByID(r.Context(), userID)
 		if err != nil {
-			writeError(w, http.StatusUnauthorized, "invalid_session", "sessão inválida ou expirada")
+			writeError(w, http.StatusUnauthorized, "invalid_session", "invalid or expired session")
 			return
 		}
 		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), ctxUser, user)))
@@ -131,9 +131,9 @@ func recoverPanic(log *slog.Logger) func(http.Handler) http.Handler {
 			defer func() {
 				if rec := recover(); rec != nil {
 					sentry.CurrentHub().Recover(rec)
-					log.Error("panic na requisição", "panic", rec, "path", r.URL.Path)
+					log.Error("panic in the request", "panic", rec, "path", r.URL.Path)
 					writeError(w, http.StatusInternalServerError, "internal_error",
-						"algo deu errado, tente novamente")
+						"something went wrong, please try again")
 				}
 			}()
 			next.ServeHTTP(w, r)

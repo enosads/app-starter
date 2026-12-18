@@ -20,7 +20,7 @@ WHERE id = $1 AND deleted_at IS NULL;
 -- Excluir conta anonimiza em vez de apagar: o que a pessoa escreveu continua
 -- tendo um autor, sem dado pessoal nenhum.
 UPDATE users
-SET name          = 'Conta excluída',
+SET name          = 'Deleted account',
     email         = 'deleted+' || id || '@deleted.invalid',
     password_hash = NULL,
     deleted_at    = now(),

@@ -25,13 +25,13 @@ func TestPermissionMatrix(t *testing.T) {
 		for name, check := range checks {
 			expected := slices.Contains(allowed, name)
 			if got := check(actor); got != expected {
-				t.Errorf("%s → %s = %v, esperava %v", role, name, got, expected)
+				t.Errorf("%s → %s = %v, want %v", role, name, got, expected)
 			}
 		}
 	}
 	for name, check := range checks {
 		if check(Anonymous) {
-			t.Errorf("anônimo passou em %s", name)
+			t.Errorf("anonymous got through %s", name)
 		}
 	}
 }

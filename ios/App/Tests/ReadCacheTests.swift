@@ -6,7 +6,7 @@ final class ReadCacheTests: XCTestCase {
     private var directory: URL!
     private var cache: ReadCache!
 
-    private let note = Note(id: UUID(), title: "Reunião", body: "Às 19h", createdAt: Date(timeIntervalSince1970: 1_790_000_000))
+    private let note = Note(id: UUID(), title: "Meeting", body: "At 7 PM", createdAt: Date(timeIntervalSince1970: 1_790_000_000))
 
     override func setUpWithError() throws {
         directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -36,7 +36,7 @@ final class ReadCacheTests: XCTestCase {
 
     func testCorruptedFileReadsAsAbsent() async throws {
         await cache.store(notes: [note])
-        try Data("{pela metade".utf8).write(to: directory.appendingPathComponent(ReadCache.notesFile))
+        try Data("{cut in half".utf8).write(to: directory.appendingPathComponent(ReadCache.notesFile))
         let saved = await cache.notes()
         XCTAssertNil(saved)
     }
@@ -50,14 +50,14 @@ final class ReadCacheTests: XCTestCase {
 
     func testNoticeSaysHowOldTheSnapshotIs() throws {
         var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = try XCTUnwrap(TimeZone(identifier: "America/Sao_Paulo"))
+        calendar.timeZone = try XCTUnwrap(TimeZone(identifier: "America/New_York"))
         let now = try XCTUnwrap(calendar.date(from: DateComponents(year: 2026, month: 9, day: 22, hour: 20)))
-        let cases: [(hours: Double, text: String)] = [(1, "hoje às 19h"), (25, "ontem às 19h"), (49, "em 20/09 às 19h")]
+        let cases: [(hours: Double, text: String)] = [(1, "today at 19:00"), (25, "yesterday at 19:00"), (49, "on Sep 20 at 19:00")]
         for item in cases {
             let savedAt = now.addingTimeInterval(-item.hours * 3600)
             XCTAssertEqual(
                 CacheNotice(offline: true, savedAt: savedAt).text(now: now, calendar: calendar),
-                "Sem conexão — mostrando o que você viu \(item.text)"
+                "No connection — showing what you saw \(item.text)"
             )
         }
     }
@@ -67,7 +67,7 @@ final class ReadCacheTests: XCTestCase {
     func testOfflineListShowsTheSnapshotWithTheNotice() async {
         await cache.store(notes: [note])
         let api = APIClient(
-            base: URL(string: "http://teste.local")!,
+            base: URL(string: "http://test.local")!,
             transport: StubServer.install { _ in throw URLError(.notConnectedToInternet) },
             vault: FakeVault()
         )

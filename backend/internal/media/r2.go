@@ -27,10 +27,10 @@ type R2Storage struct {
 // e o path style é obrigatório: o R2 não faz bucket por subdomínio.
 func NewR2(accountID, accessKeyID, secretAccessKey, bucket, publicBaseURL string, signingKey []byte) (*R2Storage, error) {
 	if accountID == "" || accessKeyID == "" || secretAccessKey == "" || bucket == "" {
-		return nil, fmt.Errorf("credenciais do R2 incompletas")
+		return nil, fmt.Errorf("incomplete R2 credentials")
 	}
 	if publicBaseURL == "" {
-		return nil, fmt.Errorf("R2_PUBLIC_BASE_URL é obrigatório: é o domínio com CDN que serve as fotos")
+		return nil, fmt.Errorf("R2_PUBLIC_BASE_URL is required: it is the CDN domain that serves the photos")
 	}
 	client := s3.NewFromConfig(aws.Config{
 		Region: "auto",
@@ -69,7 +69,7 @@ func (r *R2Storage) Presign(ctx context.Context, req Request) (Upload, error) {
 		ContentLength: aws.Int64(req.Size),
 	}, s3.WithPresignExpires(ttl))
 	if err != nil {
-		return Upload{}, fmt.Errorf("assinando upload no R2: %w", err)
+		return Upload{}, fmt.Errorf("signing the R2 upload: %w", err)
 	}
 
 	return Upload{
@@ -103,7 +103,7 @@ func (r *R2Storage) Delete(ctx context.Context, key string) error {
 		Key:    aws.String(key),
 	})
 	if err != nil {
-		return fmt.Errorf("apagando %q no R2: %w", key, err)
+		return fmt.Errorf("deleting %q from R2: %w", key, err)
 	}
 	return nil
 }

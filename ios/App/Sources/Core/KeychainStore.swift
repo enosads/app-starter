@@ -8,7 +8,7 @@ struct KeychainError: UserFacingError, Equatable {
     let status: OSStatus
 
     var errorDescription: String? {
-        "Não foi possível guardar sua sessão neste aparelho. Tente de novo."
+        "Could not save your session on this device. Try again."
     }
 }
 

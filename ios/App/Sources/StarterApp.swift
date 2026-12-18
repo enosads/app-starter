@@ -24,9 +24,9 @@ struct RootView: View {
     var body: some View {
         TabView {
             NotesView()
-                .tabItem { Label("Avisos", systemImage: "megaphone") }
+                .tabItem { Label("Notes", systemImage: "megaphone") }
             ProfileView()
-                .tabItem { Label("Perfil", systemImage: "person.crop.circle") }
+                .tabItem { Label("Profile", systemImage: "person.crop.circle") }
         }
         // A sessão expirada sobe **por cima** da tela, e mora aqui para valer em todas
         // (ADR 05). Fechar sem entrar é desistir da conta neste aparelho.

@@ -97,12 +97,12 @@ func WithAdvisoryLock(
 
 	conn, err := pool.Acquire(waitCtx)
 	if err != nil {
-		return false, fmt.Errorf("conexão para a trava %#x: %w", key, err)
+		return false, fmt.Errorf("connection for lock %#x: %w", key, err)
 	}
 	defer conn.Release()
 
 	if err := conn.QueryRow(ctx, "SELECT pg_try_advisory_lock($1)", key).Scan(&acquired); err != nil {
-		return false, fmt.Errorf("pegando a trava %#x: %w", key, err)
+		return false, fmt.Errorf("taking lock %#x: %w", key, err)
 	}
 	if !acquired {
 		return false, nil
@@ -113,7 +113,7 @@ func WithAdvisoryLock(
 		// reaproveitada com trava presa envenenaria a próxima requisição.
 		if _, err := conn.Exec(context.WithoutCancel(ctx),
 			"SELECT pg_advisory_unlock($1)", key); err != nil {
-			log.Error("não foi possível soltar a trava", "chave", fmt.Sprintf("%#x", key), "err", err)
+			log.Error("could not release the lock", "key", fmt.Sprintf("%#x", key), "err", err)
 		}
 	}()
 

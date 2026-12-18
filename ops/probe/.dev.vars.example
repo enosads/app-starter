@@ -4,9 +4,9 @@
 # com token de mentira o Pushover recusa com 400, e é justamente isso que
 # exercita o caminho do erro. O que se prova aqui é a contagem — duas falhas
 # para alarmar, silêncio depois, "voltou" na recuperação.
-PUSHOVER_TOKEN=tokendementira000000000000000
-PUSHOVER_USER=userdementira0000000000000000
+PUSHOVER_TOKEN=faketoken00000000000000000000
+PUSHOVER_USER=fakeuser000000000000000000000
 
 # Sobrepõe o `[vars]` do wrangler.toml. A porta 9 (discard) recusa conexão na
 # hora, que é a forma mais rápida de simular a API fora do ar.
-ALVO=http://127.0.0.1:9/readyz
+TARGET=http://127.0.0.1:9/readyz

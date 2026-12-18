@@ -96,7 +96,7 @@ func (d *DevStorage) Delete(_ context.Context, key string) error {
 
 // --- o lado servidor, usado pelas rotas /v1/dev/media/* ---
 
-var ErrNotFound = errors.New("mídia não encontrada")
+var ErrNotFound = errors.New("media not found")
 
 // VerifyUpload confere a assinatura do PUT antes de aceitar bytes.
 func (d *DevStorage) VerifyUpload(key, exp, sig string) error {
@@ -142,7 +142,7 @@ func (d *DevStorage) Save(key, contentType string, r io.Reader, max int64) error
 	}
 	if n > max {
 		_ = os.Remove(path)
-		return fmt.Errorf("arquivo maior que o limite de %d bytes", max)
+		return fmt.Errorf("file larger than the %d byte limit", max)
 	}
 	// Num caminho de escrita há sistema de arquivos que só reporta a falha no
 	// fechamento. Engolir aqui seria gravar pela metade e escrever o arquivo de

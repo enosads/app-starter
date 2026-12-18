@@ -37,7 +37,7 @@ const minConns = 2
 func NewPool(ctx context.Context, url string) (*pgxpool.Pool, error) {
 	cfg, err := pgxpool.ParseConfig(url)
 	if err != nil {
-		return nil, fmt.Errorf("lendo a URL do banco: %w", err)
+		return nil, fmt.Errorf("parsing the database URL: %w", err)
 	}
 	// `pool_max_conns` na URL continua mandando: quem precisar apertar numa
 	// instância específica não fica refém de uma recompilação.
@@ -49,11 +49,11 @@ func NewPool(ctx context.Context, url string) (*pgxpool.Pool, error) {
 	}
 	pool, err := pgxpool.NewWithConfig(ctx, cfg)
 	if err != nil {
-		return nil, fmt.Errorf("criando pool: %w", err)
+		return nil, fmt.Errorf("creating pool: %w", err)
 	}
 	if err := pool.Ping(ctx); err != nil {
 		pool.Close()
-		return nil, fmt.Errorf("conectando ao banco: %w", err)
+		return nil, fmt.Errorf("connecting to the database: %w", err)
 	}
 	return pool, nil
 }
@@ -86,11 +86,11 @@ func MigrateFS(ctx context.Context, databaseURL string, fsys fs.FS) error {
 
 	conn, err := pgx.Connect(ctx, databaseURL)
 	if err != nil {
-		return fmt.Errorf("conectando para migrar: %w", err)
+		return fmt.Errorf("connecting to migrate: %w", err)
 	}
 	defer func() { _ = conn.Close(context.Background()) }()
 	if _, err := conn.Exec(ctx, `select pg_advisory_lock($1)`, migrateLockKey); err != nil {
-		return fmt.Errorf("pegando a trava da migração: %w", err)
+		return fmt.Errorf("taking the migration lock: %w", err)
 	}
 	defer func() { _, _ = conn.Exec(context.Background(), `select pg_advisory_unlock($1)`, migrateLockKey) }()
 
@@ -102,12 +102,12 @@ func MigrateFS(ctx context.Context, databaseURL string, fsys fs.FS) error {
 		sha256      text not null,
 		recorded_at timestamptz not null default now()
 	)`); err != nil {
-		return fmt.Errorf("criando schema_fingerprints: %w", err)
+		return fmt.Errorf("creating schema_fingerprints: %w", err)
 	}
 
 	src, err := iofs.New(fsys, ".")
 	if err != nil {
-		return fmt.Errorf("lendo migrations embutidas: %w", err)
+		return fmt.Errorf("reading embedded migrations: %w", err)
 	}
 	// O driver database/pgx/v5 do golang-migrate registra o scheme "pgx5".
 	url := databaseURL
@@ -119,7 +119,7 @@ func MigrateFS(ctx context.Context, databaseURL string, fsys fs.FS) error {
 	}
 	m, err := migrate.NewWithSourceInstance("iofs", src, url)
 	if err != nil {
-		return fmt.Errorf("preparando migração: %w", err)
+		return fmt.Errorf("preparing migration: %w", err)
 	}
 	defer func() { _, _ = m.Close() }()
 
@@ -131,7 +131,7 @@ func MigrateFS(ctx context.Context, databaseURL string, fsys fs.FS) error {
 		_, err := conn.Exec(ctx, `insert into schema_fingerprints (version, name, sha256)
 			values ($1, $2, $3) on conflict (version) do nothing`, int64(p.Version), p.Name, p.SHA256)
 		if err != nil {
-			return fmt.Errorf("gravando a impressão da %04d: %w", v, err)
+			return fmt.Errorf("storing the fingerprint of %04d: %w", v, err)
 		}
 		return nil
 	}
@@ -143,11 +143,11 @@ func MigrateFS(ctx context.Context, databaseURL string, fsys fs.FS) error {
 	// que esta tabela existe para pegar.
 	current, dirty, err := m.Version()
 	if err != nil && !errors.Is(err, migrate.ErrNilVersion) {
-		return fmt.Errorf("lendo a versão do schema: %w", err)
+		return fmt.Errorf("reading the schema version: %w", err)
 	}
 	var recorded int
 	if err := conn.QueryRow(ctx, `select count(*) from schema_fingerprints`).Scan(&recorded); err != nil {
-		return fmt.Errorf("contando schema_fingerprints: %w", err)
+		return fmt.Errorf("counting schema_fingerprints: %w", err)
 	}
 	if recorded == 0 && !dirty && current > 0 {
 		for _, p := range prints {
@@ -168,11 +168,11 @@ func MigrateFS(ctx context.Context, databaseURL string, fsys fs.FS) error {
 			return nil
 		}
 		if err != nil {
-			return fmt.Errorf("aplicando migrations: %w", err)
+			return fmt.Errorf("applying migrations: %w", err)
 		}
 		v, _, err := m.Version()
 		if err != nil {
-			return fmt.Errorf("lendo a versão do schema: %w", err)
+			return fmt.Errorf("reading the schema version: %w", err)
 		}
 		if err := record(v); err != nil {
 			return err

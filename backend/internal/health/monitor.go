@@ -258,9 +258,9 @@ func (m *Monitor) Start(ctx context.Context) {
 		// subir é implantar. Um boot que ninguém pediu é a máquina tendo
 		// morrido, e isso é o que se quer saber.
 		m.notify(ctx, alert.Incident{
-			Key:      "processo.boot",
-			Title:    "o backend subiu",
-			Body:     "processo iniciado — se ninguém implantou agora, a máquina reiniciou sozinha.",
+			Key:      "process.boot",
+			Title:    "the backend started",
+			Body:     "process started — if nobody deployed just now, the machine restarted on its own.",
 			Severity: alert.Warning,
 			// Subir é acontecimento, não estado: não fica em aberto esperando
 			// um "resolvido" que nunca vem.
@@ -320,14 +320,14 @@ func (m *Monitor) checkDB(ctx context.Context) {
 	if err != nil {
 		m.notify(ctx, alert.Incident{
 			Key:      "db.fora",
-			Title:    "o banco não responde",
-			Body:     fmt.Sprintf("ping falhou depois de %d ms: %v", ms, err),
+			Title:    "the database is not responding",
+			Body:     fmt.Sprintf("ping failed after %d ms: %v", ms, err),
 			Severity: alert.Critical,
 		})
 		return
 	}
-	m.resolve(ctx, "db.fora", "o banco voltou a responder",
-		fmt.Sprintf("ping em %d ms.", ms))
+	m.resolve(ctx, "db.fora", "the database is responding again",
+		fmt.Sprintf("ping in %d ms.", ms))
 }
 
 // olharSchema confere se o banco tem as migrações deste binário. Pula quando o
@@ -360,14 +360,14 @@ func (m *Monitor) checkSchema(ctx context.Context) {
 	if err != nil {
 		m.notify(ctx, alert.Incident{
 			Key:      "db.schema",
-			Title:    "o schema do banco não é o deste binário",
+			Title:    "the database schema is not the one in this binary",
 			Body:     err.Error(),
 			Severity: alert.Critical,
 		})
 		return
 	}
-	m.resolve(ctx, "db.schema", "o schema do banco voltou a ser o deste binário",
-		fmt.Sprintf("banco na %04d.", v))
+	m.resolve(ctx, "db.schema", "the database schema matches this binary again",
+		fmt.Sprintf("database at %04d.", v))
 }
 
 func (m *Monitor) checkPool(ctx context.Context) {
@@ -384,19 +384,19 @@ func (m *Monitor) checkPool(ctx context.Context) {
 
 	if consecutive >= readingsToSaturate {
 		m.notify(ctx, alert.Incident{
-			Key:   "pool.saturado",
-			Title: "o pool de conexões está cheio",
+			Key:   "pool.saturated",
+			Title: "the connection pool is full",
 			Body: fmt.Sprintf(
-				"%d de %d conexões em uso por %d leituras seguidas (%s). "+
-					"É a assinatura de impasse: alguém está segurando conexão e esperando outra.",
+				"%d of %d connections in use for %d readings in a row (%s). "+
+					"That is the signature of a deadlock: someone is holding a connection and waiting for another.",
 				s.Acquired, s.Max, consecutive, time.Duration(consecutive)*interval,
 			),
 			Severity: alert.Critical,
 		})
 		return
 	}
-	m.resolve(ctx, "pool.saturado", "o pool de conexões desafogou",
-		fmt.Sprintf("%d de %d conexões em uso.", s.Acquired, s.Max))
+	m.resolve(ctx, "pool.saturated", "the connection pool has room again",
+		fmt.Sprintf("%d of %d connections in use.", s.Acquired, s.Max))
 }
 
 func (m *Monitor) checkWorkers(ctx context.Context) {
@@ -428,18 +428,18 @@ func (m *Monitor) checkWorkers(ctx context.Context) {
 	m.mu.Unlock()
 
 	for _, p := range stale {
-		workerKey := fmt.Sprintf("worker.mudo.%#x", p.workerKey)
+		workerKey := fmt.Sprintf("worker.silent.%#x", p.workerKey)
 		if p.isLate {
 			m.notify(ctx, alert.Incident{
 				Key:      workerKey,
-				Title:    "o worker " + p.name + " parou de bater",
-				Body:     fmt.Sprintf("sem sinal há %s. Um worker que trava dentro da trava some assim.", p.since.Round(time.Second)),
+				Title:    "o worker " + p.name + " stopped beating",
+				Body:     fmt.Sprintf("no signal for %s. A worker stuck inside the lock disappears like this.", p.since.Round(time.Second)),
 				Severity: alert.Critical,
 			})
 			continue
 		}
-		m.resolve(ctx, workerKey, "o worker "+p.name+" voltou a bater",
-			fmt.Sprintf("O batimento voltou; a chave %#x saiu da lista do /readyz.", p.workerKey))
+		m.resolve(ctx, workerKey, "o worker "+p.name+" is beating again",
+			fmt.Sprintf("The heartbeat is back; key %#x left the /readyz list.", p.workerKey))
 	}
 }
 
@@ -459,11 +459,11 @@ func (m *Monitor) checkErrors(ctx context.Context) {
 		n := pendingErrors[msg]
 		body := msg
 		if n > 1 {
-			body = fmt.Sprintf("%s (%d vezes nos últimos %s)", msg, n, interval)
+			body = fmt.Sprintf("%s (%d times in the last %s)", msg, n, interval)
 		}
 		m.notify(ctx, alert.Incident{
-			Key:      "log.erro." + msg,
-			Title:    "erro no backend",
+			Key:      "log.error." + msg,
+			Title:    "backend error",
 			Body:     body,
 			Severity: alert.Warning,
 		})
@@ -488,14 +488,14 @@ func (m *Monitor) check5xx(ctx context.Context) {
 	if n >= limit5xx {
 		m.notify(ctx, alert.Incident{
 			Key:      "http.5xx",
-			Title:    "o app está devolvendo erro",
-			Body:     fmt.Sprintf("%d respostas 5xx nos últimos %s.", n, window5xx),
+			Title:    "the app is returning errors",
+			Body:     fmt.Sprintf("%d 5xx responses in the last %s.", n, window5xx),
 			Severity: alert.Critical,
 		})
 		return
 	}
-	m.resolve(ctx, "http.5xx", "as respostas 5xx pararam",
-		fmt.Sprintf("menos de %d respostas 5xx nos últimos %s.", limit5xx, window5xx))
+	m.resolve(ctx, "http.5xx", "the 5xx responses stopped",
+		fmt.Sprintf("fewer than %d 5xx responses in the last %s.", limit5xx, window5xx))
 }
 
 // avisar entrega o incidente e marca a chave como aberta.
@@ -515,7 +515,7 @@ func (m *Monitor) notify(ctx context.Context, in alert.Incident) {
 		// `Warn`, e não `Error`: um alarme que não saiu virando um `log.Error`
 		// que vira um alarme é um laço, e ele fecharia exatamente quando o
 		// canal está fora.
-		m.log.Warn("não foi possível avisar do incidente", "key", in.Key, "err", err)
+		m.log.Warn("could not alert about the incident", "key", in.Key, "err", err)
 	}
 }
 
@@ -539,7 +539,7 @@ func (m *Monitor) resolve(ctx context.Context, key, title, body string) {
 	if err := m.notif.Notify(ctx, alert.Incident{
 		Key: key, Title: title, Body: body, Severity: alert.Warning, Resolved: true,
 	}); err != nil {
-		m.log.Warn("não foi possível avisar da recuperação", "key", key, "err", err)
+		m.log.Warn("could not alert about the recovery", "key", key, "err", err)
 	}
 }
 
@@ -575,7 +575,7 @@ func (m *Monitor) Snapshot() Snapshot {
 		r.SchemaVersion = m.schemaVersion
 		r.SchemaError = m.schemaError
 		if !m.schemaChecked {
-			r.SchemaError = "ainda não conferido"
+			r.SchemaError = "not checked yet"
 		}
 	}
 	r.SchemaOK = schemaOK
@@ -608,9 +608,9 @@ func (m *Monitor) Snapshot() Snapshot {
 
 	switch {
 	case !m.dbOK:
-		r.Status = "fora"
+		r.Status = "down"
 	case !schemaOK, isLate:
-		r.Status = "degradado"
+		r.Status = "degraded"
 	default:
 		r.Status = "ok"
 	}
@@ -619,7 +619,7 @@ func (m *Monitor) Snapshot() Snapshot {
 
 // Pronto diz se o processo está apto a servir.
 //
-// É o que decide entre 200 e 503 no `/readyz`. **"degradado" também é 503**: um
+// É o que decide entre 200 e 503 no `/readyz`. **"degraded" também é 503**: um
 // worker mudo significa que push não sai e lembrete não chega, e um app que
 // responde sem fazer o trabalho é o tipo de meia-falha que passa meses sem
 // ninguém notar.

@@ -67,7 +67,7 @@ interface Api {
     @DELETE("v1/notes/{id}")
     suspend fun deleteNote(@Path("id") id: String): Response<Unit>
 
-    /** O código de uso único que leva ao caderno de testes (ADR 03). */
+    /** O código de uso único que leva ao test notebook (ADR 03). */
     @POST("v1/test-notebook/sign-in-code")
     suspend fun testNotebookSignInCode(): TestNotebookSignInCode
 }

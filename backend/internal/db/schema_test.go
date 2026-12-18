@@ -22,7 +22,7 @@ func mp(v uint, name, sum string) MigrationPrint {
 // A colisão, em miniatura: o banco recebeu a 0045 de uma branch, e o binário
 // traz a 0045 de outra. O número é o mesmo; o conteúdo, não.
 var (
-	storeBinary  = []MigrationPrint{mp(44, "0044_base", "a"), mp(45, "0045_add_store", "loja")}
+	storeBinary  = []MigrationPrint{mp(44, "0044_base", "a"), mp(45, "0045_add_store", "store")}
 	chatDatabase = SchemaState{Version: 45, Recorded: map[uint]MigrationPrint{
 		44: mp(44, "0044_base", "a"),
 		45: mp(45, "0045_add_chat", "aovivo"),
@@ -34,15 +34,15 @@ var (
 // assim o schema não é o deste build.
 func TestCompareSchemaCatchesTheCollision(t *testing.T) {
 	if chatDatabase.Version != storeBinary[len(storeBinary)-1].Version {
-		t.Fatal("o cenário mudou: os números têm de bater")
+		t.Fatal("the scenario changed: the numbers have to match")
 	}
 	err := CompareSchema(storeBinary, chatDatabase)
 	if err == nil {
-		t.Fatal("o banco tem uma 0045, o binário tem outra, e a comparação aprovou")
+		t.Fatal("the database has one 0045, the binary has another, and the comparison passed")
 	}
 	for _, name := range []string{"0045_add_chat", "0045_add_store"} {
 		if !strings.Contains(err.Error(), name) {
-			t.Errorf("o erro não nomeou %s: %v", name, err)
+			t.Errorf("the error did not name %s: %v", name, err)
 		}
 	}
 }
@@ -56,15 +56,15 @@ func TestCompareSchema(t *testing.T) {
 		st       SchemaState
 		rejected bool
 	}{
-		{"igual", SchemaState{Version: 2, Recorded: recorded}, false},
-		{"sem impressão gravada (migrate-up do desenvolvimento)", SchemaState{Version: 2, Recorded: map[uint]MigrationPrint{}}, false},
-		{"banco à frente (rollback)", SchemaState{Version: 3, Recorded: map[uint]MigrationPrint{
+		{"equal", SchemaState{Version: 2, Recorded: recorded}, false},
+		{"no stored fingerprint (development migrate-up)", SchemaState{Version: 2, Recorded: map[uint]MigrationPrint{}}, false},
+		{"database ahead (rollback)", SchemaState{Version: 3, Recorded: map[uint]MigrationPrint{
 			1: recorded[1], 2: recorded[2], 3: mp(3, "0003_c", "c"),
 		}}, false},
-		{"banco atrás", SchemaState{Version: 1, Recorded: map[uint]MigrationPrint{1: recorded[1]}}, true},
+		{"database behind", SchemaState{Version: 1, Recorded: map[uint]MigrationPrint{1: recorded[1]}}, true},
 		{"dirty", SchemaState{Version: 2, Dirty: true, Recorded: recorded}, true},
-		{"conteúdo diferente", SchemaState{Version: 2, Recorded: map[uint]MigrationPrint{
-			1: recorded[1], 2: mp(2, "0002_b", "editada"),
+		{"different content", SchemaState{Version: 2, Recorded: map[uint]MigrationPrint{
+			1: recorded[1], 2: mp(2, "0002_b", "edited"),
 		}}, true},
 	}
 	// O binário sem a 0001 que o banco aplicou: um buraco na numeração.
@@ -73,11 +73,11 @@ func TestCompareSchema(t *testing.T) {
 	for _, c := range cases {
 		err := CompareSchema(bin, c.st)
 		if (err != nil) != c.rejected {
-			t.Errorf("%s: esperava reprovar=%v, veio %v", c.name, c.rejected, err)
+			t.Errorf("%s: want rejected=%v, got %v", c.name, c.rejected, err)
 		}
 	}
 	if err := CompareSchema(withoutFirst, SchemaState{Version: 2, Recorded: recorded}); err == nil {
-		t.Error("o banco aplicou a 0001 que este binário não tem, e a comparação aprovou")
+		t.Error("the database applied a 0001 this binary does not have, and the comparison passed")
 	}
 }
 
@@ -91,14 +91,14 @@ func scratchDB(t *testing.T) string {
 	base := os.Getenv("DATABASE_URL")
 	if base == "" {
 		if os.Getenv("CI") != "" {
-			t.Fatal("DATABASE_URL vazio no CI: o teste do schema precisa do Postgres de serviço")
+			t.Fatal("DATABASE_URL is empty in CI: the schema test needs the service Postgres")
 		}
-		t.Skip("sem DATABASE_URL (make compose-up e exporte a URL local)")
+		t.Skip("no DATABASE_URL (run make compose-up and export the local URL)")
 	}
 	ctx := context.Background()
 	admin, err := pgx.Connect(ctx, base)
 	if err != nil {
-		t.Fatalf("conectando ao Postgres: %v", err)
+		t.Fatalf("connecting to Postgres: %v", err)
 	}
 	defer func() { _ = admin.Close(ctx) }()
 
@@ -106,7 +106,7 @@ func scratchDB(t *testing.T) string {
 	_, _ = rand.Read(b)
 	name := "starter_schema_" + hex.EncodeToString(b)
 	if _, err := admin.Exec(ctx, "create database "+name); err != nil {
-		t.Fatalf("criando %s: %v", name, err)
+		t.Fatalf("creating %s: %v", name, err)
 	}
 	t.Cleanup(func() {
 		c, err := pgx.Connect(context.Background(), base)
@@ -119,7 +119,7 @@ func scratchDB(t *testing.T) string {
 
 	u, err := url.Parse(base)
 	if err != nil {
-		t.Fatalf("DATABASE_URL ilegível: %v", err)
+		t.Fatalf("unreadable DATABASE_URL: %v", err)
 	}
 	u.Path = "/" + name
 	return u.String()
@@ -129,7 +129,7 @@ func connect(t *testing.T, dsn string) *pgx.Conn {
 	t.Helper()
 	c, err := pgx.Connect(context.Background(), dsn)
 	if err != nil {
-		t.Fatalf("conectando a %s: %v", dsn, err)
+		t.Fatalf("connecting to %s: %v", dsn, err)
 	}
 	t.Cleanup(func() { _ = c.Close(context.Background()) })
 	return c
@@ -150,30 +150,30 @@ func TestMigrateStoresTheFingerprintOfEveryRealMigration(t *testing.T) {
 	dsn := scratchDB(t)
 	ctx := context.Background()
 	if err := MigrateFS(ctx, dsn, migrations.FS); err != nil {
-		t.Fatalf("migrando: %v", err)
+		t.Fatalf("migrating: %v", err)
 	}
 	conn := connect(t, dsn)
 	v, err := CheckSchema(ctx, conn)
 	if err != nil {
-		t.Fatalf("schema recém-migrado reprovado: %v", err)
+		t.Fatalf("freshly migrated schema was rejected: %v", err)
 	}
 	emb, _ := EmbeddedPrints()
 	if v != emb[len(emb)-1].Version {
-		t.Fatalf("banco na %d, binário até %d", v, emb[len(emb)-1].Version)
+		t.Fatalf("database at %d, binary up to %d", v, emb[len(emb)-1].Version)
 	}
 	st, err := ReadSchemaState(ctx, conn)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(st.Recorded) != len(emb) {
-		t.Fatalf("gravou %d impressões para %d migrações", len(st.Recorded), len(emb))
+		t.Fatalf("stored %d fingerprints for %d migrations", len(st.Recorded), len(emb))
 	}
 	// Subir de novo não muda nada e não reprova.
 	if err := MigrateFS(ctx, dsn, migrations.FS); err != nil {
-		t.Fatalf("segunda subida: %v", err)
+		t.Fatalf("second startup: %v", err)
 	}
 	if _, err := CheckSchema(ctx, conn); err != nil {
-		t.Fatalf("segunda subida reprovou: %v", err)
+		t.Fatalf("the second startup was rejected: %v", err)
 	}
 }
 
@@ -196,17 +196,17 @@ func TestCollisionAgainstPostgres(t *testing.T) {
 	})
 
 	if err := MigrateFS(ctx, dsn, chat); err != nil {
-		t.Fatalf("migrando o chat: %v", err)
+		t.Fatalf("migrating the chat: %v", err)
 	}
 	// O defeito: a migração da loja "passa" sem aplicar nada.
 	if err := MigrateFS(ctx, dsn, store); err != nil {
-		t.Fatalf("o migrate da loja deveria passar calado: %v", err)
+		t.Fatalf("the store's migrate should pass quietly: %v", err)
 	}
 	conn := connect(t, dsn)
 	var exists bool
 	_ = conn.QueryRow(ctx, `select to_regclass('store_products') is not null`).Scan(&exists)
 	if exists {
-		t.Fatal("o cenário mudou: o golang-migrate aplicou a 0002 da loja")
+		t.Fatal("the scenario changed: golang-migrate applied the store's 0002")
 	}
 
 	st, err := ReadSchemaState(ctx, conn)
@@ -216,11 +216,11 @@ func TestCollisionAgainstPostgres(t *testing.T) {
 	storePrints, _ := PrintsOf(store)
 	err = CompareSchema(storePrints, st)
 	if err == nil || !strings.Contains(err.Error(), "0002_add_chat") || !strings.Contains(err.Error(), "0002_add_store") {
-		t.Fatalf("o binário da loja sobre o banco do chat deveria reprovar nomeando as duas, veio: %v", err)
+		t.Fatalf("the store binary on the chat database should be rejected naming both, got: %v", err)
 	}
 	chatPrints, _ := PrintsOf(chat)
 	if err := CompareSchema(chatPrints, st); err != nil {
-		t.Fatalf("o binário do chat sobre o próprio banco reprovou: %v", err)
+		t.Fatalf("the chat binary on its own database was rejected: %v", err)
 	}
 }
 
@@ -253,7 +253,7 @@ func TestBaselineOnlyWithEmptyTable(t *testing.T) {
 	}
 	st, _ := ReadSchemaState(ctx, conn)
 	if _, ok := st.Recorded[2]; ok {
-		t.Fatal("a subida da loja preencheu a lacuna da 0002 com a própria impressão")
+		t.Fatal("the store startup filled the 0002 gap with its own fingerprint")
 	}
 
 	// Tabela vazia: aí sim é a primeira subida, e a linha de base entra.
@@ -265,6 +265,6 @@ func TestBaselineOnlyWithEmptyTable(t *testing.T) {
 	}
 	st, _ = ReadSchemaState(ctx, conn)
 	if len(st.Recorded) != 2 {
-		t.Fatalf("primeira subida com a tabela vazia gravou %d impressões, e não 2", len(st.Recorded))
+		t.Fatalf("first startup with an empty table stored %d fingerprints, not 2", len(st.Recorded))
 	}
 }

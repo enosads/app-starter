@@ -106,14 +106,14 @@ final class AuthSession {
         await leave()
     }
 
-    // MARK: - O caderno de testes (ADR 03)
+    // MARK: - O test notebook (ADR 03)
 
     /// O app troca a própria sessão por um código de uso único que vale 60 segundos, e o
     /// navegador o troca por um cookie.
     func testNotebookURL() async throws -> URL {
         struct Code: Decodable { let code: String }
         let response: Code = try await api.send("POST", "/v1/test-notebook/sign-in-code")
-        return Config.apiBaseURL.appendingPathComponent("app/testes/entrar")
-            .appending(queryItems: [URLQueryItem(name: "codigo", value: response.code)])
+        return Config.apiBaseURL.appendingPathComponent("app/tests/enter")
+            .appending(queryItems: [URLQueryItem(name: "code", value: response.code)])
     }
 }

@@ -34,7 +34,7 @@ class ApiException(
  * A renovação da sessão morreu **na rede**. Lançada de dentro do `Authenticator`: devolver
  * `null` ali entregaria ao chamador o 401 original, e falta de sinal viraria logout.
  */
-class OfflineException(cause: Throwable) : IOException("a renovação da sessão não saiu do aparelho", cause)
+class OfflineException(cause: Throwable) : IOException("the session renewal never left the device", cause)
 
 /** Anda pela cadeia de causas porque o OkHttp embrulha. */
 internal fun Throwable.isOffline(): Boolean = generateSequence(this) { it.cause }.take(5).any {
@@ -99,14 +99,14 @@ class AuthRepository(private val tokens: TokenVault, private val baseUrl: String
         } catch (e: RuntimeException) {
             // Corpo que não decodifica. Tem de sair daqui como `IOException`: qualquer outra
             // atravessa a linha de execução do OkHttp e derruba o app.
-            throw IOException("a renovação da sessão respondeu o que não se entende", e)
+            throw IOException("the session renewal returned something unreadable", e)
         }
         if (response.code() == 401) {
             expireSession()
             return null
         }
         // 500 do banco, ou resposta que não se entende: transitório também.
-        val session = response.body() ?: throw IOException("a renovação respondeu ${response.code()}")
+        val session = response.body() ?: throw IOException("the renewal returned ${response.code()}")
         return try {
             tokens.store(session)
             session.accessToken
@@ -151,7 +151,7 @@ class AuthRepository(private val tokens: TokenVault, private val baseUrl: String
         // O número do status vai no código, para quem lê um relato, e nunca na frase.
         throw ApiException(problem?.code ?: "http_error_${e.code()}", problem?.detail ?: SERVER_PHRASE)
     } catch (e: Exception) {
-        if (e.isOffline()) throw ApiException("offline", "Sem conexão com a internet.", offline = true)
+        if (e.isOffline()) throw ApiException("offline", "No internet connection.", offline = true)
         throw ApiException("network", SERVER_PHRASE)
     }
 
@@ -180,9 +180,9 @@ class AuthRepository(private val tokens: TokenVault, private val baseUrl: String
     fun clearSession() = tokens.clear()
 
     suspend fun testNotebookUrl(): String =
-        baseUrl.trimEnd('/') + "/app/testes/entrar?codigo=" + call { testNotebookSignInCode() }.code
+        baseUrl.trimEnd('/') + "/app/tests/enter?code=" + call { testNotebookSignInCode() }.code
 
     private companion object {
-        const val SERVER_PHRASE = "Não foi possível falar com o servidor. Tente de novo em instantes."
+        const val SERVER_PHRASE = "Could not reach the server. Try again in a moment."
     }
 }

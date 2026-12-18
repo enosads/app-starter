@@ -31,7 +31,7 @@ type Querier interface {
 	CreateNote(ctx context.Context, arg CreateNoteParams) (Note, error)
 	CreatePasswordReset(ctx context.Context, arg CreatePasswordResetParams) (PasswordReset, error)
 	CreateRefreshToken(ctx context.Context, arg CreateRefreshTokenParams) (RefreshToken, error)
-	// O caderno de testes (ADR 03). Os casos são YAML embutido; aqui
+	// O test notebook (ADR 03). Os casos são YAML embutido; aqui
 	// moram só as rodadas, as marcas, a chegada das declarações de reteste e os
 	// códigos de entrada.
 	CreateTestRun(ctx context.Context, arg CreateTestRunParams) (TestRun, error)

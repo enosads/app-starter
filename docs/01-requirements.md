@@ -1,11 +1,11 @@
 # 1 — Requisitos
 
 O que o app faz, do ponto de vista de quem usa. Cada requisito tem um número que **nunca é
-reaproveitado**: o caderno de testes cita estes números em `requirements:`, e um teste do backend
+reaproveitado**: o test notebook cita estes números em `requirements:`, e um teste do backend
 (`testnotebook/catalog_test.go`) reprova o caso que cita um número que não existe aqui.
 
 > Os requisitos abaixo descrevem a fatia de exemplo (avisos). Ao começar o seu projeto, troque-os pelos
-> seus e mantenha os de conta, bandeira, caderno e operação, que já estão implementados.
+> seus e mantenha os de conta, bandeira, notebook e operação, que já estão implementados.
 
 ## Requisitos funcionais
 
@@ -30,7 +30,7 @@ reaproveitado**: o caderno de testes cita estes números em `requirements:`, e u
 
 ### Qualidade e operação
 
-- **RF-10 Caderno de testes.** Quem tem a permissão `tests` abre o caderno pelo app, segue os casos e
+- **RF-10 Test notebook.** Quem tem a permissão `tests` abre o notebook pelo app, segue os casos e
   marca o resultado com comentário e foto ([ADR 03](adr/03-test-notebook.md)).
 - **RF-11 Prontidão.** O servidor diz se consegue trabalhar (`/readyz`), separado de estar vivo
   (`/healthz`) ([ADR 02](adr/02-observability.md)).
@@ -41,7 +41,7 @@ reaproveitado**: o caderno de testes cita estes números em `requirements:`, e u
 |---|---|---|---|---|---|
 | Ler avisos | sim | sim | sim | sim | sim |
 | Publicar e apagar avisos | — | — | sim | — | sim |
-| Caderno de testes | — | — | — | sim | sim |
+| Test notebook | — | — | — | sim | sim |
 | Ligar e desligar bandeira | — | — | — | — | sim |
 
 `admin` contém as demais. O detalhe está na [ADR 04](adr/04-roles.md).

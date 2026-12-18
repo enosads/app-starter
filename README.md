@@ -1,7 +1,7 @@
 # app-starter
 
 Ponto de partida para um app com **backend Go, iOS e Android no mesmo repositório**, já com o jeito de
-trabalhar montado: testes em camadas, caderno de testes, CI, deploy com volta automática e documentação
+trabalhar montado: testes em camadas, test notebook, CI, deploy com volta automática e documentação
 que um agente de código lê sem gastar o contexto à toa.
 
 Não é um esqueleto vazio. Ele **roda**: tem conta, sessão, permissões, bandeiras de recurso e uma fatia de
@@ -13,7 +13,7 @@ exemplo (um mural de avisos) feita nos três lados, para você copiar o formato 
 |---|---|
 | **Backend** (Go, chi, Huma, pgx, sqlc, Postgres 18) | cadastro, login, sessão renovável, recuperar e trocar senha, excluir conta, permissões, bandeiras, envio de mídia, OpenAPI em `/docs`, vigia com alarme |
 | **iOS** (SwiftUI, XcodeGen) e **Android** (Compose) | as mesmas telas nos dois: avisos, entrar, perfil, sessão expirada, leitura sem internet |
-| **Caderno de testes** | os casos em YAML no repositório, a página que qualquer pessoa usa no celular, as marcas no banco, e o erro marcado virando PR em rascunho |
+| **Test notebook** | os casos em YAML no repositório, a página que qualquer pessoa usa no celular, as marcas no banco, e o erro marcado virando PR em rascunho |
 | **Testes** | unidade, paridade entre os três lados, schema, smoke de ponta a ponta, gate do deploy |
 | **CI e entrega** (GitHub Actions, Fly.io, TestFlight) | um workflow de PR com sete checks, deploy que confere cada máquina e volta sozinho, versão do app calculada pelos commits |
 | **Operação** | `/healthz` e `/readyz` separados, alarme no Pushover e no e-mail, sonda de fora num Cloudflare Worker, ambiente de homologação |
@@ -75,7 +75,7 @@ Cada parte liga separada, e o que não foi ligado fica pulado no CI, sem erro.
 |---|---|
 | **Deploy do backend** (Fly.io) | variáveis `FLY_DEPLOY=1` e `FLY_APP`; secret `FLY_API_TOKEN` |
 | **TestFlight** | variáveis `TESTFLIGHT=1` e `APPLE_TEAM_ID`; secrets `APP_STORE_CONNECT_PRIVATE_KEY`, `APP_STORE_CONNECT_KEY_ID` e `APP_STORE_CONNECT_ISSUER_ID`; e a primeira tag, `app-v0.1.0` |
-| **Erro do caderno vira PR** | secret `ANTHROPIC_API_KEY` (e `CADERNO_PR_TOKEN`, para o CI rodar sozinho nesse PR); no backend, `GITHUB_DISPATCH_TOKEN` e `GITHUB_REPO` |
+| **Erro do notebook vira PR** | secret `ANTHROPIC_API_KEY` (e `TEST_NOTEBOOK_PR_TOKEN`, para o CI rodar sozinho nesse PR); no backend, `GITHUB_DISPATCH_TOKEN` e `GITHUB_REPO` |
 | **Máquina própria no CI** | variáveis `LINUX_RUNNER` e `IOS_RUNNER`. Só em repositório **privado** |
 
 As credenciais do backend estão comentadas, uma a uma, em [`backend/.env.example`](backend/.env.example).
@@ -101,5 +101,5 @@ nas [ADRs](docs/adr/).
   que ele cai.
 - **Regra que depende de alguém lembrar vira teste que lê os fontes.** Rotas, bandeiras e permissões são
   comparadas entre os três lados.
-- **O PR diz o que retestar.** O caderno mostra a lista a quem testa.
-- **Identificador em inglês, prosa em português**, cobrado no CI.
+- **O PR diz o que retestar.** O notebook mostra a lista a quem testa.
+- **Código todo em inglês, comentário em português**: nome, valor, texto de tela e mensagem, cobrado no CI.

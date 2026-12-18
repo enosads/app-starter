@@ -1,4 +1,4 @@
-# ADR 03 — O caderno de testes: os casos no repositório, as marcas no banco, a entrada pelo app
+# ADR 03 — O test notebook: os casos no repositório, as marcas no banco, a entrada pelo app
 
 > **Status**: aceita
 
@@ -46,9 +46,9 @@ O painel cruza aba e plataforma. Rodada fechada é só leitura. Cada caso mostra
 
 ## 3. A entrada é pelo app
 
-Quem tem a permissão `tests` vê "Caderno de testes" no perfil. O app pede um código de uso único, que vale 60 segundos, e
-abre o navegador em `/app/testes/entrar?codigo=…`. O servidor troca o código por um cookie `HttpOnly`, que só vale em
-`/app/testes`.
+Quem tem a permissão `tests` vê "Test notebook" no perfil. O app pede um código de uso único, que vale 60 segundos, e
+abre o navegador em `/app/tests/enter?code=…`. O servidor troca o código por um cookie `HttpOnly`, que só vale em
+`/app/tests`.
 
 - **Não há senha no site:** seria uma segunda porta de login para manter.
 - **Não há link pessoal:** a marca precisa dizer quem testou, e um link vazado marcaria em nome de outro.

@@ -13,15 +13,15 @@ struct ProfileView: View {
                     account(user)
                 } else {
                     Section {
-                        Button("Entrar") { signingIn = true }
+                        Button("Sign in") { signingIn = true }
                     } footer: {
-                        Text("Dá para ler os avisos sem conta.")
+                        Text("You can read the notes without an account.")
                     }
                 }
             }
-            .navigationTitle("Perfil")
+            .navigationTitle("Profile")
             .sheet(isPresented: $signingIn) { SignInSheet() }
-            .alert("Caderno de testes", isPresented: Binding(
+            .alert("Test notebook", isPresented: Binding(
                 get: { notebookError != nil }, set: { if !$0 { notebookError = nil } }
             )) {
                 Button("OK", role: .cancel) {}
@@ -41,13 +41,13 @@ struct ProfileView: View {
         }
         if user.can(.tests) {
             Section {
-                Button("Caderno de testes", systemImage: "checklist") { Task { await openNotebook() } }
+                Button("Test notebook", systemImage: "checklist") { Task { await openNotebook() } }
             }
         }
         Section {
-            NavigationLink("Trocar senha") { ChangePasswordView() }
-            NavigationLink("Excluir conta") { DeleteAccountView() }
-            Button("Sair", role: .destructive) { Task { await session.signOut() } }
+            NavigationLink("Change password") { ChangePasswordView() }
+            NavigationLink("Delete account") { DeleteAccountView() }
+            Button("Sign out", role: .destructive) { Task { await session.signOut() } }
         }
     }
 
@@ -55,7 +55,7 @@ struct ProfileView: View {
         do {
             openURL(try await session.testNotebookURL())
         } catch {
-            notebookError = error.screenPhrase(fallback: "Não deu para abrir o caderno agora. Tente de novo.")
+            notebookError = error.screenPhrase(fallback: "Could not open the notebook right now. Try again.")
         }
     }
 }

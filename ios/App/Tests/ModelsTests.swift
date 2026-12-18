@@ -19,14 +19,14 @@ final class ModelsTests: XCTestCase {
     }
 
     func testProblemCodeComesFromTheType() throws {
-        let json = #"{"type":"/errors/invalid-credentials","detail":"e-mail ou senha incorretos"}"#
+        let json = #"{"type":"/errors/invalid-credentials","detail":"wrong email or password"}"#
         let problem = try JSONDecoder.api.decode(APIProblem.self, from: Data(json.utf8))
         XCTAssertEqual(problem.code, "invalid_credentials")
     }
 
     func testServerPhraseReachesTheScreenAndSystemTextDoesNot() {
-        XCTAssertEqual(APIError.server(code: "x", message: "título vazio").screenPhrase(), "título vazio")
-        XCTAssertEqual(CocoaError(.fileReadNoSuchFile).screenPhrase(fallback: "Não deu."), "Não deu.")
+        XCTAssertEqual(APIError.server(code: "x", message: "empty title").screenPhrase(), "empty title")
+        XCTAssertEqual(CocoaError(.fileReadNoSuchFile).screenPhrase(fallback: "It failed."), "It failed.")
         XCTAssertNil(CancellationError().screenPhrase())
     }
 
@@ -35,7 +35,7 @@ final class ModelsTests: XCTestCase {
         let source = try Fixture.repoFile("backend/internal/api/dev.go")
         let pattern = try Regex(#"case sqlc\.Role(\w+):"#, as: (Substring, Substring).self)
         let backend = Set(source.matches(of: pattern).map { $0.output.1.lowercased() })
-        XCTAssertFalse(backend.isEmpty, "o parser não achou nenhum papel no dev.go")
+        XCTAssertFalse(backend.isEmpty, "the parser found no role in dev.go")
         XCTAssertEqual(backend, Set(Role.allCases.map(\.rawValue)))
     }
 
@@ -43,9 +43,9 @@ final class ModelsTests: XCTestCase {
         let defaults = try XCTUnwrap(UserDefaults(suiteName: UUID().uuidString))
         let flags = FeatureFlags(defaults: defaults)
         XCTAssertFalse(flags.isOn("note_share"))
-        flags.apply(["note_share": true, "chave_do_futuro": true])
-        XCTAssertTrue(FeatureFlags(defaults: defaults).isOn("note_share"), "o último valor sobrevive ao app fechado")
+        flags.apply(["note_share": true, "future_key": true])
+        XCTAssertTrue(FeatureFlags(defaults: defaults).isOn("note_share"), "the last value survives a closed app")
         flags.apply([:])
-        XCTAssertFalse(flags.isOn("note_share"), "chave que o servidor parou de mandar volta ao valor de fábrica")
+        XCTAssertFalse(flags.isOn("note_share"), "a key the server stopped sending goes back to the factory value")
     }
 }

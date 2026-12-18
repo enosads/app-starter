@@ -1,4 +1,4 @@
-// Package testnotebook é o catálogo do caderno de testes (ADR 03).
+// Package testnotebook é o catálogo do test notebook (ADR 03).
 //
 // Os casos moram em YAML versionado, um arquivo por aba em cases/, embutidos no
 // binário. O banco guarda só o que muda numa rodada — as marcas —, e a
@@ -59,7 +59,7 @@ type Case struct {
 	Expected string   `yaml:"expected"`
 }
 
-// Feature é uma aba do caderno: o que o app faz, e não a jornada de quem testa.
+// Feature é uma aba do notebook: o que o app faz, e não a jornada de quem testa.
 type Feature struct {
 	Feature string `yaml:"feature"`
 	Title   string `yaml:"title"`
@@ -115,7 +115,7 @@ func LoadFiles(files map[string][]byte) (Catalog, error) {
 			return Catalog{}, fmt.Errorf("%s: %w", name, err)
 		}
 		if want := strings.TrimSuffix(name, ".yaml"); f.Feature != want {
-			return Catalog{}, fmt.Errorf("%s: a aba se chama %q, e o arquivo tem de se chamar %s.yaml", name, f.Feature, f.Feature)
+			return Catalog{}, fmt.Errorf("%s: the tab is called %q, and the file has to be called %s.yaml", name, f.Feature, f.Feature)
 		}
 		c.Features = append(c.Features, f)
 	}
@@ -144,7 +144,7 @@ func (c Catalog) Cases() []Case {
 	return all
 }
 
-// KnownFeatures são as abas que o caderno conhece, na ordem da fileira. Aba
+// KnownFeatures são as abas que o notebook conhece, na ordem da fileira. Aba
 // nova entra aqui e ganha o seu arquivo em cases/.
 var KnownFeatures = []string{"account", "notes", "operations"}
 
@@ -181,78 +181,78 @@ func (c Catalog) Validate(requirements, pending map[string]bool) error {
 	seen := map[string]bool{}
 	for _, f := range c.Features {
 		if !slices.Contains(KnownFeatures, f.Feature) {
-			bad(f.Feature, "aba desconhecida (KnownFeatures)")
+			bad(f.Feature, "unknown tab (KnownFeatures)")
 		}
 		if strings.TrimSpace(f.Title) == "" {
-			bad(f.Feature, "aba sem título")
+			bad(f.Feature, "tab with no title")
 		}
 		if len(f.Cases) == 0 {
-			bad(f.Feature, "aba sem caso nenhum")
+			bad(f.Feature, "tab with no cases")
 		}
 		if len(f.Paths) == 0 {
-			bad(f.Feature, "aba sem paths: (o código que a implementa)")
+			bad(f.Feature, "tab with no paths: (the code that implements it)")
 		}
 		for _, g := range f.Paths {
 			if _, err := globRegexp(g); err != nil {
-				bad(f.Feature, "glob inválido %q: %v", g, err)
+				bad(f.Feature, "invalid glob %q: %v", g, err)
 			}
 		}
 		for _, k := range f.Cases {
 			id := k.ID
 			switch {
 			case !idRE.MatchString(id):
-				bad(id, "id fora do formato `aba.slug-em-ingles`")
+				bad(id, "id outside the `tab.slug-in-english` format")
 			case !strings.HasPrefix(id, f.Feature+"."):
-				bad(id, "o id começa pelo nome da aba (%s.)", f.Feature)
+				bad(id, "the id starts with the tab name (%s.)", f.Feature)
 			}
 			if seen[id] {
-				bad(id, "id repetido")
+				bad(id, "repeated id")
 			}
 			seen[id] = true
 			if strings.TrimSpace(k.Title) == "" {
-				bad(id, "sem título")
+				bad(id, "no title")
 			}
 			if len(k.Steps) == 0 {
-				bad(id, "sem tutorial (steps)")
+				bad(id, "no tutorial (steps)")
 			}
 			for i, s := range k.Steps {
 				if strings.TrimSpace(s) == "" {
-					bad(id, "passo %d vazio", i+1)
+					bad(id, "step %d is empty", i+1)
 				}
 			}
 			if strings.TrimSpace(k.Expected) == "" {
-				bad(id, "sem resultado esperado")
+				bad(id, "no expected result")
 			}
 			if len(k.Platforms) == 0 {
-				bad(id, "sem plataforma")
+				bad(id, "no platform")
 			}
 			for _, p := range k.Platforms {
 				if p != PlatformIOS && p != PlatformAndroid && p != PlatformWeb {
-					bad(id, "plataforma desconhecida %q", p)
+					bad(id, "unknown platform %q", p)
 				}
 			}
 			if k.Audience != AudienceEveryone && k.Audience != AudienceTechnical {
-				bad(id, "audience tem de ser everyone ou technical, e é %q", k.Audience)
+				bad(id, "audience has to be everyone or technical, and it is %q", k.Audience)
 			}
 			for _, n := range k.Needs {
 				if p, ok := strings.CutPrefix(n, "permission:"); ok {
 					if !slices.Contains(Permissions, p) {
-						bad(id, "permissão desconhecida %q", p)
+						bad(id, "unknown permission %q", p)
 					}
 				} else if !slices.Contains(fixedNeeds, n) {
-					bad(id, "exigência desconhecida %q", n)
+					bad(id, "unknown need %q", n)
 				}
 			}
 			for _, r := range k.Requirements {
 				if !reqRE.MatchString(r) || !requirements[r] {
-					bad(id, "%s não existe em 01-requirements.md", r)
+					bad(id, "%s does not exist in 01-requirements.md", r)
 				}
 			}
 			for _, p := range k.Pending {
 				// A pendência pode ter itens: `8b` mora no arquivo da 8.
 				base := strings.TrimRight(p, "abcdefghijklmnopqrstuvwxyz")
 				if !pendingRE.MatchString(p) || !pending[base] {
-					bad(id, "pendência %q não tem arquivo em docs/pending/", p)
+					bad(id, "pending item %q has no file in docs/pending/", p)
 				}
 			}
 		}

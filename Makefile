@@ -17,31 +17,31 @@ MIGRATE_ON_START ?= 1
 
 help:
 	@echo "Backend:"
-	@echo "  make compose-up       - sobe o Postgres 18 (porta 5433) via docker compose"
-	@echo "  make compose-down     - para o Postgres (mantém o volume)"
-	@echo "  make be-run           - roda o servidor local (porta 8080), migrando no boot"
-	@echo "  make be-test          - testes com race detector, contra o Postgres local"
+	@echo "  make compose-up       - starts Postgres 18 (port 5433) via docker compose"
+	@echo "  make compose-down     - stops Postgres (keeps the volume)"
+	@echo "  make be-run           - runs the local server (port 8080), migrating on boot"
+	@echo "  make be-test          - tests with the race detector, against the local Postgres"
 	@echo "  make be-lint          - golangci-lint"
 	@echo "  make be-build, be-fmt, be-tidy"
-	@echo "  make migrate-up       - aplica migrations pendentes"
-	@echo "  make migrate-down     - reverte a última migration"
-	@echo "  make migrate-create name=<nome> - cria o par .up/.down.sql"
-	@echo "  make sqlc-gen         - regenera o código do sqlc"
-	@echo "  make sqlc-prepare     - prepara toda consulta gerada no banco (acha erro de tipo)"
-	@echo "  make smoke            - a API de ponta a ponta via curl (servidor no ar)"
-	@echo "  make api-docs         - abre a documentação da API (servidor no ar)"
-	@echo "  make api-spec         - salva o OpenAPI em backend/openapi.json"
+	@echo "  make migrate-up       - applies pending migrations"
+	@echo "  make migrate-down     - reverts the last migration"
+	@echo "  make migrate-create name=<name> - creates the .up/.down.sql pair"
+	@echo "  make sqlc-gen         - regenerates the sqlc code"
+	@echo "  make sqlc-prepare     - prepares every generated query on the database (finds type errors)"
+	@echo "  make smoke            - the API end to end via curl (server running)"
+	@echo "  make api-docs         - opens the API docs (server running)"
+	@echo "  make api-spec         - saves the OpenAPI spec to backend/openapi.json"
 	@echo "iOS:"
 	@echo "  make ios-gen, ios-build, ios-test"
 	@echo "Android:"
 	@echo "  make android-build, android-test"
-	@echo "Regras e entrega:"
-	@echo "  make docs-check       - links, âncoras e tetos da documentação"
-	@echo "  make lang-check       - identificadores e nomes de arquivo em inglês"
-	@echo "  make lang-check-shrink - tira da baseline os nomes já renomeados"
-	@echo "  make test-impact      - casos do caderno que esta branch pede para retestar"
-	@echo "  make deploy-gate-test - o gate do deploy, com flyctl e curl falsos"
-	@echo "  make next-version-test - a numeração das versões do app"
+	@echo "Rules and delivery:"
+	@echo "  make docs-check       - doc links, anchors and length limits"
+	@echo "  make lang-check       - identifiers, strings and file names in English"
+	@echo "  make lang-check-shrink - removes already renamed names from the baseline"
+	@echo "  make test-impact      - notebook cases this branch asks to retest"
+	@echo "  make deploy-gate-test - the deploy gate, with fake flyctl and curl"
+	@echo "  make next-version-test - the app version numbering"
 
 compose-up:
 	cd backend && docker compose up -d --wait
@@ -56,7 +56,7 @@ migrate-down:
 	$(GOBIN)/migrate -path backend/migrations -database "$(DATABASE_URL)" down 1
 
 migrate-create:
-	@test -n "$(name)" || (echo "uso: make migrate-create name=<nome_descritivo>" && exit 1)
+	@test -n "$(name)" || (echo "usage: make migrate-create name=<descriptive_name>" && exit 1)
 	$(GOBIN)/migrate create -ext sql -dir backend/migrations -seq -digits 4 $(name)
 
 sqlc-gen:
@@ -104,14 +104,14 @@ api-docs:
 # Útil para revisar mudanças de contrato no diff de um PR.
 api-spec:
 	curl -s http://localhost:8080/openapi.json | python3 -m json.tool > backend/openapi.json
-	@echo "spec salva em backend/openapi.json"
+	@echo "spec saved to backend/openapi.json"
 
 # Todo link relativo aponta para arquivo que existe, toda #âncora existe no
 # destino, e os arquivos lidos em toda sessão respeitam o teto de linhas.
 docs-check:
 	./scripts/check-docs-links.sh
 
-# Identificador em inglês, prosa em português, contra uma baseline que só encolhe
+# Código em inglês (nome e texto), só comentário em português, contra uma baseline que só encolhe
 # (scripts/lang-check/baseline.tsv). A primeira execução baixa o dicionário e monta
 # o venv em .cache/lang-check/.
 lang-check:
@@ -122,7 +122,7 @@ lang-check:
 lang-check-shrink:
 	./scripts/check-identifier-language.sh --shrink
 
-# Os casos do caderno que esta branch pede para retestar, contando o que ainda não
+# Os casos do notebook que esta branch pede para retestar, contando o que ainda não
 # foi commitado. O job `rules` roda o mesmo no PR.
 test-impact:
 	cd backend && $(GO) run ./cmd/testimpact -base origin/main -worktree

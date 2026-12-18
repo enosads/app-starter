@@ -75,7 +75,7 @@ func limitByIP(r rate.Limit, burst int) func(http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 			if !l.allow(clientIP(req)) {
 				writeError(w, http.StatusTooManyRequests, "too_many_requests",
-					"muitas tentativas, aguarde um pouco e tente de novo")
+					"too many attempts, wait a moment and try again")
 				return
 			}
 			next.ServeHTTP(w, req)

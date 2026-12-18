@@ -28,7 +28,7 @@ android {
         minSdk = 26
         // O `compileSdk` diz contra qual API o código compila; o `targetSdk` declara que o
         // app foi **verificado** sob as regras daquela versão. Subir é um PR à parte, com o
-        // caderno de testes rodado no aparelho. Não apague a linha: sem ela o AGP 9 assume o
+        // test notebook rodado no aparelho. Não apague a linha: sem ela o AGP 9 assume o
         // valor do `compileSdk`, em silêncio.
         targetSdk = 36
         // Só o build de envio passa os dois (`-PappBuild=437 -PappVersion=0.2.0`, a mesma

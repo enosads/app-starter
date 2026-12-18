@@ -15,9 +15,9 @@
  */
 
 interface Env {
-	ESTADO: KVNamespace;
-	ALVO: string;
-	AMBIENTE: string;
+	STATE: KVNamespace;
+	TARGET: string;
+	ENVIRONMENT: string;
 	PUSHOVER_TOKEN: string;
 	PUSHOVER_USER: string;
 }
@@ -28,23 +28,23 @@ interface Env {
  * Duas, e não uma: todo deploy do Fly derruba a rota por alguns segundos, e um
  * alarme que dispara a cada deploy é um alarme que se aprende a ignorar.
  */
-const FALHAS_PARA_ALARMAR = 2;
+const FAILURES_TO_ALERT = 2;
 
 /** O prazo do fetch. Mais que isto já é "fora do ar" para quem abre o app. */
-const PRAZO_MS = 10_000;
+const TIMEOUT_MS = 10_000;
 
-const CHAVE = "estado";
+const STATE_KEY = "state";
 
-type Estado = {
+type ProbeState = {
 	/** Falhas seguidas até agora. */
-	falhas: number;
+	failures: number;
 	/** Se o alarme de queda já saiu — é o que impede a repetição a cada 2 min. */
-	alarmado: boolean;
+	alerted: boolean;
 };
 
 export default {
-	async scheduled(_evento: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
-		ctx.waitUntil(rodada(env));
+	async scheduled(_event: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
+		ctx.waitUntil(runPass(env));
 	},
 
 	/**
@@ -52,71 +52,71 @@ export default {
 	 * caminho de verdade é o cron.
 	 */
 	async fetch(_req: Request, env: Env): Promise<Response> {
-		const r = await olhar(env);
+		const r = await probe(env);
 		return new Response(JSON.stringify(r), { headers: { "content-type": "application/json" } });
 	},
 } satisfies ExportedHandler<Env>;
 
-async function rodada(env: Env): Promise<void> {
-	const agora = await olhar(env);
-	const antes = await ler(env);
+async function runPass(env: Env): Promise<void> {
+	const now = await probe(env);
+	const before = await readState(env);
 
-	if (!agora.ok) {
+	if (!now.ok) {
 		// **Já avisado, nada a fazer.** Continuar contando gravaria no KV a cada
 		// dois minutos enquanto a queda durasse — 720 escritas por dia contra a
 		// cota gratuita de 1.000. Um apagão de um dia consumiria a cota inteira e
 		// a sonda perderia o estado justamente durante o incidente. E "continua
 		// fora" também não é notícia: quem precisava saber já soube.
-		if (antes.alarmado) return;
+		if (before.alerted) return;
 
-		const falhas = antes.falhas + 1;
-		if (falhas >= FALHAS_PARA_ALARMAR) {
-			await avisar(env, {
-				title: `[${env.AMBIENTE}] API fora do ar`,
-				message: `${env.ALVO} falhou ${falhas} vezes seguidas.\n${agora.detalhe}`,
+		const failures = before.failures + 1;
+		if (failures >= FAILURES_TO_ALERT) {
+			await notify(env, {
+				title: `[${env.ENVIRONMENT}] API is down`,
+				message: `${env.TARGET} failed ${failures} times in a row.\n${now.detail}`,
 				priority: "1",
 			});
-			await gravar(env, { falhas, alarmado: true });
+			await writeState(env, { failures, alerted: true });
 			return;
 		}
-		await gravar(env, { falhas, alarmado: false });
+		await writeState(env, { failures, alerted: false });
 		return;
 	}
 
-	if (antes.alarmado) {
-		await avisar(env, {
-			title: `[${env.AMBIENTE}] API de volta`,
-			message: `${env.ALVO} respondeu ${agora.status}.`,
+	if (before.alerted) {
+		await notify(env, {
+			title: `[${env.ENVIRONMENT}] API is back`,
+			message: `${env.TARGET} returned ${now.status}.`,
 			priority: "0",
 		});
 	}
-	if (antes.falhas !== 0 || antes.alarmado) await gravar(env, { falhas: 0, alarmado: false });
+	if (before.failures !== 0 || before.alerted) await writeState(env, { failures: 0, alerted: false });
 }
 
-async function olhar(env: Env): Promise<{ ok: boolean; status: number; detalhe: string }> {
-	const corta = AbortSignal.timeout(PRAZO_MS);
+async function probe(env: Env): Promise<{ ok: boolean; status: number; detail: string }> {
+	const signal = AbortSignal.timeout(TIMEOUT_MS);
 	try {
-		const r = await fetch(env.ALVO, { signal: corta, cf: { cacheTtl: 0 } });
-		return { ok: r.status === 200, status: r.status, detalhe: `HTTP ${r.status}` };
+		const r = await fetch(env.TARGET, { signal, cf: { cacheTtl: 0 } });
+		return { ok: r.status === 200, status: r.status, detail: `HTTP ${r.status}` };
 	} catch (e) {
 		// Timeout, DNS, TLS, conexão recusada: para quem abre o app é tudo a
 		// mesma coisa, e o texto do erro é o que ajuda a distinguir depois.
-		return { ok: false, status: 0, detalhe: String(e) };
+		return { ok: false, status: 0, detail: String(e) };
 	}
 }
 
-async function ler(env: Env): Promise<Estado> {
-	const bruto = await env.ESTADO.get(CHAVE, "json");
-	const e = bruto as Partial<Estado> | null;
-	return { falhas: e?.falhas ?? 0, alarmado: e?.alarmado ?? false };
+async function readState(env: Env): Promise<ProbeState> {
+	const raw = await env.STATE.get(STATE_KEY, "json");
+	const e = raw as Partial<ProbeState> | null;
+	return { failures: e?.failures ?? 0, alerted: e?.alerted ?? false };
 }
 
-async function gravar(env: Env, e: Estado): Promise<void> {
-	await env.ESTADO.put(CHAVE, JSON.stringify(e));
+async function writeState(env: Env, e: ProbeState): Promise<void> {
+	await env.STATE.put(STATE_KEY, JSON.stringify(e));
 }
 
-async function avisar(env: Env, m: { title: string; message: string; priority: string }): Promise<void> {
-	const corpo = new URLSearchParams({
+async function notify(env: Env, m: { title: string; message: string; priority: string }): Promise<void> {
+	const body = new URLSearchParams({
 		token: env.PUSHOVER_TOKEN,
 		user: env.PUSHOVER_USER,
 		title: m.title.slice(0, 250),
@@ -126,11 +126,11 @@ async function avisar(env: Env, m: { title: string; message: string; priority: s
 	const r = await fetch("https://api.pushover.net/1/messages.json", {
 		method: "POST",
 		headers: { "content-type": "application/x-www-form-urlencoded" },
-		body: corpo,
+		body,
 	});
 	if (!r.ok) {
 		// Não há a quem avisar que o aviso falhou; o log do Worker é o fim da
 		// linha, e é o que o `wrangler tail` mostra.
-		console.error("pushover recusou", r.status, await r.text());
+		console.error("pushover rejected the alert", r.status, await r.text());
 	}
 }

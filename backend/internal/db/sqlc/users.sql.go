@@ -13,7 +13,7 @@ import (
 
 const anonymizeUser = `-- name: AnonymizeUser :exec
 UPDATE users
-SET name          = 'Conta excluída',
+SET name          = 'Deleted account',
     email         = 'deleted+' || id || '@deleted.invalid',
     password_hash = NULL,
     deleted_at    = now(),

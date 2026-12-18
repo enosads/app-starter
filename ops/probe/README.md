@@ -24,7 +24,7 @@ na conta Cloudflare (a mesma que já hospeda o R2).
 cd ops/probe
 npm install
 npx wrangler login                     # uma vez por máquina
-npx wrangler kv namespace create ESTADO  # cole o id devolvido no wrangler.toml
+npx wrangler kv namespace create STATE  # cole o id devolvido no wrangler.toml
 npx wrangler secret put PUSHOVER_TOKEN   # ele pergunta o valor, não vai na linha de comando
 npx wrangler secret put PUSHOVER_USER
 npm run deploy
@@ -51,9 +51,9 @@ npm run dev
 ```
 
 Depois dispare rodadas com
-`curl "http://localhost:8787/__scheduled?cron=*/2+*+*+*+*"`. Com o `ALVO` do
+`curl "http://localhost:8787/__scheduled?cron=*/2+*+*+*+*"`. Com o `TARGET` do
 exemplo (porta 9, que recusa conexão), o esperado é: 1ª rodada calada, **2ª
-alarma**, 3ª e 4ª caladas. Trocando o `ALVO` para a URL de verdade e
+alarma**, 3ª e 4ª caladas. Trocando o `TARGET` para a URL de verdade e
 reiniciando, a rodada seguinte manda o "API de volta" e as demais ficam caladas
 — **duas mensagens por incidente, e só**. O token de mentira faz o Pushover
 recusar com 400, e o `console.error` mostrando essa recusa é a prova de que a

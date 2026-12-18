@@ -45,8 +45,8 @@ fun AccountScreen(
     FormColumn(modifier) {
         val user = model.user
         if (user == null) {
-            Text("Dá para ler os avisos sem conta.")
-            Button(onClick = onSignIn, modifier = Modifier.fillMaxWidth()) { Text("Entrar") }
+            Text("You can read the notes without an account.")
+            Button(onClick = onSignIn, modifier = Modifier.fillMaxWidth()) { Text("Sign in") }
             return@FormColumn
         }
         Text(user.name, style = MaterialTheme.typography.titleLarge)
@@ -56,12 +56,12 @@ fun AccountScreen(
                 onClick = { model.openTestNotebook(browser::openUri) },
                 enabled = !model.busy,
                 modifier = Modifier.fillMaxWidth(),
-            ) { Text("Caderno de testes") }
+            ) { Text("Test notebook") }
         }
         ErrorLine(model.error)
-        OutlinedButton(onClick = onChangePassword, modifier = Modifier.fillMaxWidth()) { Text("Trocar senha") }
-        OutlinedButton(onClick = onDeleteAccount, modifier = Modifier.fillMaxWidth()) { Text("Excluir conta") }
-        TextButton(onClick = model::signOut, modifier = Modifier.fillMaxWidth()) { Text("Sair") }
+        OutlinedButton(onClick = onChangePassword, modifier = Modifier.fillMaxWidth()) { Text("Change password") }
+        OutlinedButton(onClick = onDeleteAccount, modifier = Modifier.fillMaxWidth()) { Text("Delete account") }
+        TextButton(onClick = model::signOut, modifier = Modifier.fillMaxWidth()) { Text("Sign out") }
     }
 }
 
@@ -71,15 +71,15 @@ fun ChangePasswordScreen(model: AccountViewModel, onDone: () -> Unit, modifier: 
     var new by remember { mutableStateOf("") }
     ClearErrorOnLeave(model)
     FormColumn(modifier) {
-        PasswordField("Senha atual", current) { current = it }
-        PasswordField("Senha nova", new) { new = it }
-        Text("Os outros aparelhos em que você entrou vão pedir a senha nova.")
+        PasswordField("Current password", current) { current = it }
+        PasswordField("New password", new) { new = it }
+        Text("The other devices you signed in on will ask for the new password.")
         ErrorLine(model.error)
         Button(
             onClick = { model.changePassword(current, new, onDone) },
             enabled = current.isNotEmpty() && new.isNotEmpty() && !model.busy,
             modifier = Modifier.fillMaxWidth(),
-        ) { Text("Trocar senha") }
+        ) { Text("Change password") }
     }
 }
 
@@ -90,34 +90,34 @@ fun DeleteAccountScreen(model: AccountViewModel, onDone: () -> Unit, modifier: M
     var confirming by remember { mutableStateOf(false) }
     ClearErrorOnLeave(model)
     FormColumn(modifier) {
-        Text("A conta e os seus dados são apagados, e isso não tem volta.")
-        PasswordField("Senha", password) { password = it }
+        Text("The account and your data are deleted, and this cannot be undone.")
+        PasswordField("Password", password) { password = it }
         ErrorLine(model.error)
         Button(
             onClick = { confirming = true },
             enabled = password.isNotEmpty() && !model.busy,
             modifier = Modifier.fillMaxWidth(),
-        ) { Text("Excluir conta") }
+        ) { Text("Delete account") }
     }
     if (confirming) {
         AlertDialog(
             onDismissRequest = { confirming = false },
-            title = { Text("Excluir a conta de vez?") },
+            title = { Text("Delete the account for good?") },
             confirmButton = {
                 TextButton(onClick = { confirming = false; model.deleteAccount(password, onDone) }) {
-                    Text("Excluir conta")
+                    Text("Delete account")
                 }
             },
-            dismissButton = { TextButton(onClick = { confirming = false }) { Text("Cancelar") } },
+            dismissButton = { TextButton(onClick = { confirming = false }) { Text("Cancel") } },
         )
     }
 }
 
 private enum class SignInMode(val title: String, val action: String) {
-    SIGN_IN("Entrar", "Entrar"),
-    SIGN_UP("Criar conta", "Criar conta"),
-    ASK_CODE("Recuperar senha", "Enviar código"),
-    USE_CODE("Recuperar senha", "Trocar senha e entrar"),
+    SIGN_IN("Sign in", "Sign in"),
+    SIGN_UP("Create account", "Create account"),
+    ASK_CODE("Recover password", "Send code"),
+    USE_CODE("Recover password", "Change password and sign in"),
 }
 
 /** Entrar, criar conta e recuperar a senha, numa folha só. */
@@ -142,13 +142,13 @@ fun SignInSheet(model: AccountViewModel, onDismiss: () -> Unit) {
     ) {
         FormColumn(Modifier.imePadding()) {
             Text(mode.title, style = MaterialTheme.typography.titleLarge)
-            if (model.expired) Text("Sua sessão expirou. Entre de novo para continuar.")
+            if (model.expired) Text("Your session expired. Sign in again to continue.")
             if (mode == SignInMode.SIGN_UP) {
-                OutlinedTextField(name, { name = it }, label = { Text("Nome") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(name, { name = it }, label = { Text("Name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
             }
             OutlinedTextField(
                 email, { email = it },
-                label = { Text("E-mail") },
+                label = { Text("Email") },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                 modifier = Modifier.fillMaxWidth(),
@@ -156,14 +156,14 @@ fun SignInSheet(model: AccountViewModel, onDismiss: () -> Unit) {
             if (mode == SignInMode.USE_CODE) {
                 OutlinedTextField(
                     code, { code = it },
-                    label = { Text("Código de 6 dígitos") },
+                    label = { Text("6-digit code") },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
             if (mode != SignInMode.ASK_CODE) {
-                PasswordField(if (mode == SignInMode.USE_CODE) "Senha nova" else "Senha", password) { password = it }
+                PasswordField(if (mode == SignInMode.USE_CODE) "New password" else "Password", password) { password = it }
             }
             ErrorLine(model.error)
             Button(
@@ -179,10 +179,10 @@ fun SignInSheet(model: AccountViewModel, onDismiss: () -> Unit) {
                 modifier = Modifier.fillMaxWidth(),
             ) { Text(mode.action) }
             if (mode == SignInMode.SIGN_IN) {
-                TextButton(onClick = { change(SignInMode.SIGN_UP) }) { Text("Criar conta") }
-                TextButton(onClick = { change(SignInMode.ASK_CODE) }) { Text("Esqueci a senha") }
+                TextButton(onClick = { change(SignInMode.SIGN_UP) }) { Text("Create account") }
+                TextButton(onClick = { change(SignInMode.ASK_CODE) }) { Text("I forgot my password") }
             } else {
-                TextButton(onClick = { change(SignInMode.SIGN_IN) }) { Text("Já tenho conta") }
+                TextButton(onClick = { change(SignInMode.SIGN_IN) }) { Text("I already have an account") }
             }
         }
     }

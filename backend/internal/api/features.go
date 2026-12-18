@@ -53,9 +53,9 @@ func isKnownFlag(key string) bool {
 }
 
 type putFeatureFlagInput struct {
-	Key  string `path:"key" example:"note_share" doc:"A chave da bandeira. Só as que o servidor conhece; qualquer outra responde 422"`
+	Key  string `path:"key" example:"note_share" doc:"The flag key. Only the ones the server knows; any other returns 422"`
 	Body struct {
-		Enabled bool `json:"enabled" doc:"Liga ou desliga o recurso para **todo mundo**"`
+		Enabled bool `json:"enabled" doc:"Turns the feature on or off for **everyone**"`
 	}
 }
 
@@ -67,7 +67,7 @@ type featureFlagOutput struct {
 }
 
 // putFeatureFlag liga ou desliga uma bandeira para todo mundo. Exige
-// **Administrar**.
+// **Admin**.
 func (s *Server) putFeatureFlag(
 	ctx context.Context, in *putFeatureFlagInput,
 ) (*featureFlagOutput, error) {
@@ -77,18 +77,18 @@ func (s *Server) putFeatureFlag(
 	}
 	if !actor.CanAdminister() {
 		return nil, errorf(http.StatusForbidden, "forbidden",
-			"você não tem permissão para ligar e desligar recursos do app")
+			"you do not have permission to turn app features on or off")
 	}
 
 	key := strings.TrimSpace(in.Key)
 	if !isKnownFlag(key) {
 		if len(knownFlags) == 0 {
-			return nil, validationError("recurso desconhecido: " + key +
-				". Este servidor não tem nenhuma bandeira de recurso no momento")
+			return nil, validationError("unknown feature: " + key +
+				". This server has no feature flags at the moment")
 		}
 		return nil, validationError(
-			"recurso desconhecido: " + key +
-				". Os que existem são: " + strings.Join(knownFlags, ", "),
+			"unknown feature: " + key +
+				". The existing ones are: " + strings.Join(knownFlags, ", "),
 		)
 	}
 
@@ -114,7 +114,7 @@ func (s *Server) putFeatureFlag(
 func (s *Server) currentFlags(ctx context.Context) map[string]bool {
 	rows, err := s.q.ListFeatureFlags(ctx)
 	if err != nil {
-		s.log.Warn("não foi possível ler as bandeiras de recurso", "err", err)
+		s.log.Warn("could not read the feature flags", "err", err)
 		return map[string]bool{}
 	}
 	out := make(map[string]bool, len(rows))

@@ -30,7 +30,7 @@
 set -uo pipefail
 
 if [ $# -ne 3 ]; then
-  echo "uso: $0 <app> <url-pública> <sha>" >&2
+  echo "usage: $0 <app> <public-url> <sha>" >&2
   exit 2
 fi
 APP=$1
@@ -49,12 +49,12 @@ fail() {
 
 # Só o grupo `app` (o do `http_service`): máquina de outro grupo não atende o
 # endereço público, e perguntar a ela seria reprovar por engano.
-list=$("$FLYCTL" machines list -a "$APP" --json) || fail "não consegui listar as máquinas de $APP"
+list=$("$FLYCTL" machines list -a "$APP" --json) || fail "could not list the machines of $APP"
 machines=$(printf '%s' "$list" | jq -r '
   .[]
   | select(.state != "destroyed" and .state != "destroying")
   | select((.config.metadata.fly_process_group // "app") == "app")
-  | "\(.id) \(.state)"') || fail "a lista de máquinas de $APP não é JSON"
+  | "\(.id) \(.state)"') || fail "the machine list of $APP is not JSON"
 
 ids=""
 while read -r id state; do
@@ -63,8 +63,8 @@ while read -r id state; do
   case "$state" in
     started | starting | replacing | updating) ;;
     *)
-      echo "máquina $id está $state; acordando para perguntar a ela também"
-      "$FLYCTL" machine start "$id" -a "$APP" >/dev/null || fail "não consegui acordar a máquina $id"
+      echo "machine $id is $state; waking it up to ask it too"
+      "$FLYCTL" machine start "$id" -a "$APP" >/dev/null || fail "could not wake up machine $id"
       ;;
   esac
 done <<EOF
@@ -72,30 +72,30 @@ $machines
 EOF
 
 ids=${ids# }
-[ -n "$ids" ] || fail "nenhuma máquina no grupo app de $APP — não há o que provar"
-echo "máquinas a provar: $ids"
+[ -n "$ids" ] || fail "no machine in the app group of $APP — there is nothing to prove"
+echo "machines to prove: $ids"
 
 # ler <id>: pergunta a uma máquina e deixa em `reason` por que ela não serve
 # (vazio quando serve). Imprime a leitura e o corpo — é o corpo que diz qual
 # sensor reprovou.
 read() {
-  local id=$1 response code response_body version quem vida
+  local id=$1 response code response_body version responder uptime
   response=$("$CURL" -sS -m 10 -H "fly-force-instance-id: $id" -w '\n%{http_code}' "$URL/readyz" 2>/dev/null || true)
   code=$(printf '%s' "$response" | tail -n1)
   response_body=$(printf '%s' "$response" | sed '$d')
   version=$(printf '%s' "$response_body" | jq -r '.version // ""' 2>/dev/null || echo "")
-  quem=$(printf '%s' "$response_body" | jq -r '.machine // ""' 2>/dev/null || echo "")
-  vida=$(printf '%s' "$response_body" | jq -r '.uptime_s // "?"' 2>/dev/null || echo "?")
-  echo "[$(date -u +%H:%M:%S)] $id http=$code machine=$quem uptime=${vida}s version=$version"
+  responder=$(printf '%s' "$response_body" | jq -r '.machine // ""' 2>/dev/null || echo "")
+  uptime=$(printf '%s' "$response_body" | jq -r '.uptime_s // "?"' 2>/dev/null || echo "?")
+  echo "[$(date -u +%H:%M:%S)] $id http=$code machine=$responder uptime=${uptime}s version=$version"
   [ -n "$response_body" ] && echo "  $response_body"
 
   reason=""
   if [ "$code" != "200" ]; then
-    reason="respondeu $code"
-  elif [ "$quem" != "$id" ]; then
-    reason="quem respondeu foi '${quem}', e não $id (o header não foi obedecido)"
+    reason="returned $code"
+  elif [ "$responder" != "$id" ]; then
+    reason="answered by '${responder}', not $id (the header was not honored)"
   elif [ "$version" != "$SHA" ]; then
-    reason="responde pela versão '${version}', e não por $SHA"
+    reason="answers with version '${version}', not $SHA"
   fi
 }
 
@@ -113,8 +113,8 @@ while :; do
   missing=${still# }
   [ -z "$missing" ] && break
   if [ "$SECONDS" -ge "$end" ]; then
-    for id in $missing; do read "$id" >/dev/null; echo "::error::máquina $id: $reason"; done
-    fail "o /readyz não confirmou o build $SHA em ${WAIT}s em: $missing"
+    for id in $missing; do read "$id" >/dev/null; echo "::error::machine $id: $reason"; done
+    fail "/readyz did not confirm build $SHA within ${WAIT}s on: $missing"
   fi
   sleep "$INTERVAL"
 done
@@ -122,13 +122,13 @@ done
 # Segundo tempo: e agora todas têm de continuar assim. Sensor que mede atraso
 # não pode ser lido no instante zero — a carência é o
 # tempo mínimo para a pergunta ter resposta. Qualquer recaída reprova na hora.
-echo "todas confirmaram; agora têm de se sustentar por ${GRACE}s"
+echo "all confirmed; now they have to hold for ${GRACE}s"
 end=$((SECONDS + GRACE))
 while [ "$SECONDS" -lt "$end" ]; do
   sleep "$INTERVAL"
   for id in $ids; do
     read "$id"
-    [ -n "$reason" ] && fail "máquina $id $reason depois de já ter confirmado o build"
+    [ -n "$reason" ] && fail "machine $id $reason after having confirmed the build"
   done
 done
-echo "pronto — é este build em todas as máquinas ($ids), e ele se sustentou"
+echo "done — this build is on every machine ($ids), and it held"

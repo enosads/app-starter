@@ -34,7 +34,7 @@ func (w *Worker) Start(ctx context.Context, every time.Duration) {
 		defer t.Stop()
 		for {
 			if err := w.Run(ctx); err != nil && !errors.Is(err, context.Canceled) {
-				w.log.Error("limpeza de sessões falhou", "err", err)
+				w.log.Error("session cleanup failed", "err", err)
 			}
 			select {
 			case <-ctx.Done():
@@ -50,7 +50,7 @@ func (w *Worker) Run(ctx context.Context) error {
 	_, err := db.WithAdvisoryLock(ctx, w.pool, w.log, LockKey, func(q *sqlc.Queries) error {
 		n, err := q.DeleteExpiredRefreshTokens(ctx)
 		if err == nil && n > 0 {
-			w.log.Info("sessões vencidas apagadas", "n", n)
+			w.log.Info("expired sessions deleted", "n", n)
 		}
 		return err
 	})

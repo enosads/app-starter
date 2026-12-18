@@ -27,27 +27,27 @@ class PublicRoutesTest {
     private enum class Gate(val written: String) {
         OPEN("@OpenRoute"),
         OPTIONAL("@OptionalSession"),
-        SESSION("sem marca"),
+        SESSION("no mark"),
     }
 
     @Test
     fun everyRouteExistsInTheRouterWithTheSameGate() {
         val backend = backendGates()
         val app = apiMethods()
-        assertTrue("nenhuma rota lida do router.go: o parser quebrou", backend.isNotEmpty())
-        assertTrue("nenhuma rota lida do Api.kt: a reflexão quebrou", app.isNotEmpty())
+        assertTrue("no route read from router.go: the parser broke", backend.isNotEmpty())
+        assertTrue("no route read from Api.kt: reflection broke", app.isNotEmpty())
 
         val problems = app.mapNotNull { method ->
             val route = routeOf(method)
             val expected = backend[route]
             val mark = markOf(method)
             when {
-                expected == null -> "Api.${method.name}: $route não existe no router.go"
-                expected != mark -> "Api.${method.name} ($route): está '${mark.written}', e o router pede '${expected.written}'"
+                expected == null -> "Api.${method.name}: $route does not exist in router.go"
+                expected != mark -> "Api.${method.name} ($route): it is '${mark.written}', and the router asks for '${expected.written}'"
                 else -> null
             }
         }
-        assertEquals("o Api.kt desencontrou do router.go", emptyList<String>(), problems)
+        assertEquals("Api.kt no longer matches router.go", emptyList<String>(), problems)
     }
 
     private fun backendGates(): Map<String, Gate> =
@@ -80,12 +80,12 @@ class PublicRoutesTest {
             is HTTP -> "${it.method.uppercase()} ${normalize(it.path)}"
             else -> null
         }
-    } ?: error("Api.${method.name} não tem verbo HTTP que este teste conheça")
+    } ?: error("Api.${method.name} has no HTTP verb this test knows")
 
     private fun markOf(method: Method): Gate {
         val open = method.isAnnotationPresent(OpenRoute::class.java)
         val optional = method.isAnnotationPresent(OptionalSession::class.java)
-        check(!(open && optional)) { "Api.${method.name} tem as duas marcas, e elas se excluem" }
+        check(!(open && optional)) { "Api.${method.name} has both marks, and they exclude each other" }
         return if (open) Gate.OPEN else if (optional) Gate.OPTIONAL else Gate.SESSION
     }
 

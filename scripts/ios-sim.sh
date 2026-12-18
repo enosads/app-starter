@@ -48,9 +48,9 @@ candidates = [
     if d.get("isAvailable") and "iPhone" in d["name"]
 ]
 if not candidates:
-    sys.exit("nenhum simulador de iPhone disponível — abra o Xcode e baixe um runtime de iOS")
+    sys.exit("no iPhone simulator available — open Xcode and download an iOS runtime")
 
 _, _, name, udid, runtime = max(candidates)
 print(udid)
-sys.stderr.write(f"simulador: {name} ({udid}), runtime {runtime}\n")
+sys.stderr.write(f"simulator: {name} ({udid}), runtime {runtime}\n")
 '

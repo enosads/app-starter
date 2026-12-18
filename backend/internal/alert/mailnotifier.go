@@ -26,7 +26,7 @@ type MailNotifier struct {
 
 func (n MailNotifier) Notify(ctx context.Context, in Incident) error {
 	if n.To == "" {
-		return fmt.Errorf("sem destinatário para o incidente %q", in.Key)
+		return fmt.Errorf("no recipient for incident %q", in.Key)
 	}
 	subject := prefix(n.Env, in)
 	body := in.Body
@@ -35,9 +35,9 @@ func (n MailNotifier) Notify(ctx context.Context, in Incident) error {
 	}
 	// A chave entra no corpo porque é ela que liga esta mensagem à próxima —
 	// "resolvido" de um incidente que ninguém reconhece não resolve nada.
-	body += "\n\n—\nincidente: " + in.Key + " (" + in.Severity.String() + ")"
+	body += "\n\n—\nincident: " + in.Key + " (" + in.Severity.String() + ")"
 	if err := n.Mailer.Send(ctx, n.To, subject, body); err != nil {
-		return fmt.Errorf("e-mail do incidente %q: %w", in.Key, err)
+		return fmt.Errorf("email for incident %q: %w", in.Key, err)
 	}
 	return nil
 }

@@ -15,9 +15,9 @@ enum APIError: UserFacingError, Equatable {
     var errorDescription: String? {
         switch self {
         case let .server(_, message), let .unauthorized(_, message): message
-        case .sessionExpired: "Sua sessão expirou. Entre de novo."
-        case .network: "Não foi possível falar com o servidor. Tente de novo em instantes."
-        case .offline: "Sem conexão com a internet."
+        case .sessionExpired: "Your session expired. Sign in again."
+        case .network: "Could not reach the server. Try again in a moment."
+        case .offline: "No internet connection."
         }
     }
 
@@ -66,7 +66,7 @@ extension JSONDecoder {
             let raw = try decoder.singleValueContainer().decode(String.self)
             if let date = withFraction.date(from: raw) ?? withoutFraction.date(from: raw) { return date }
             throw DecodingError.dataCorrupted(
-                .init(codingPath: decoder.codingPath, debugDescription: "data fora do ISO 8601: \(raw)")
+                .init(codingPath: decoder.codingPath, debugDescription: "date outside ISO 8601: \(raw)")
             )
         }
         return decoder
@@ -213,13 +213,13 @@ actor APIClient {
         if status == 401 {
             return .unauthorized(
                 code: problem?.code ?? "unauthorized",
-                message: problem?.detail ?? "Sua sessão expirou. Entre de novo."
+                message: problem?.detail ?? "Your session expired. Sign in again."
             )
         }
         // O número do status vai no `code`, para quem lê um relato, e nunca na frase.
         return .server(
             code: problem?.code ?? "http_error_\(status)",
-            message: problem?.detail ?? "Não foi possível falar com o servidor. Tente de novo em instantes."
+            message: problem?.detail ?? "Could not reach the server. Try again in a moment."
         )
     }
 

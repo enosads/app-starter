@@ -17,34 +17,34 @@ func TestCursorRoundTrip(t *testing.T) {
 		t.Fatalf("decodeCursor: %v", err)
 	}
 	if !gotAt.Equal(at) {
-		t.Errorf("starts_at = %v, esperado %v", gotAt, at)
+		t.Errorf("starts_at = %v, want %v", gotAt, at)
 	}
 	if gotID != id {
-		t.Errorf("id = %v, esperado %v", gotID, id)
+		t.Errorf("id = %v, want %v", gotID, id)
 	}
 }
 
 func TestEmptyCursorReturnsSentinel(t *testing.T) {
 	at, id, err := decodeCursor("")
 	if err != nil {
-		t.Fatalf("cursor vazio não deveria dar erro: %v", err)
+		t.Fatalf("an empty cursor should not return an error: %v", err)
 	}
 	if !at.IsZero() || id != uuid.Nil {
-		t.Errorf("esperava sentinela (tempo zero, uuid nulo), obtive (%v, %v)", at, id)
+		t.Errorf("want the sentinel (zero time, nil uuid), got (%v, %v)", at, id)
 	}
 }
 
 func TestCorruptCursor(t *testing.T) {
 	cases := map[string]string{
-		"não é base64":      "!!!não-é-base64!!!",
-		"sem separador":     encodeWithoutSeparator(),
-		"data inválida":     encodeRaw("não-é-data|" + uuid.New().String()),
-		"uuid inválido":     encodeRaw(time.Now().UTC().Format(time.RFC3339Nano) + "|não-é-uuid"),
-		"partes invertidas": encodeRaw(uuid.New().String() + "|" + time.Now().UTC().Format(time.RFC3339Nano)),
+		"not base64":    "!!!not-base64!!!",
+		"no separator":  encodeWithoutSeparator(),
+		"invalid date":  encodeRaw("not-a-date|" + uuid.New().String()),
+		"invalid uuid":  encodeRaw(time.Now().UTC().Format(time.RFC3339Nano) + "|not-a-uuid"),
+		"swapped parts": encodeRaw(uuid.New().String() + "|" + time.Now().UTC().Format(time.RFC3339Nano)),
 	}
 	for name, cursor := range cases {
 		if _, _, err := decodeCursor(cursor); err == nil {
-			t.Errorf("%s: deveria ter dado erro", name)
+			t.Errorf("%s: should have returned an error", name)
 		}
 	}
 }
@@ -61,11 +61,11 @@ func TestClampLimit(t *testing.T) {
 	}
 	for input, want := range cases {
 		if got := clampLimit(input); got != want {
-			t.Errorf("clampLimit(%q) = %d, esperado %d", input, got, want)
+			t.Errorf("clampLimit(%q) = %d, want %d", input, got, want)
 		}
 	}
 }
 
 func encodeRaw(raw string) string { return base64.RawURLEncoding.EncodeToString([]byte(raw)) }
 
-func encodeWithoutSeparator() string { return encodeRaw("sem-separador-nenhum") }
+func encodeWithoutSeparator() string { return encodeRaw("no-separator-at-all") }

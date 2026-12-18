@@ -24,3 +24,10 @@ siv            # AES256_SIV
 cmp
 rgb
 bom            # BOM (bill of materials) do Compose
+
+# Ferramenta e região, não prosa.
+cron
+sudo
+gru            # região do Fly (São Paulo)
+crons
+mmm            # o mês no formato de data

@@ -1,0 +1,3 @@
+# Todo texto de tela mudou de idioma: as abas inteiras pedem uma passada.
+cases: [account.*, notes.*, operations.*]
+note: Every screen, API message and notebook case is now in English.

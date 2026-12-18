@@ -44,7 +44,7 @@ type Deps struct {
 	MailEnabled bool
 	// PublicBaseURL é a raiz pública do servidor, para os links que saem dele.
 	PublicBaseURL string
-	// SessionSecret assina o cookie do caderno de testes.
+	// SessionSecret assina o cookie do test notebook.
 	SessionSecret []byte
 	// Health é o vigia do processo, e é quem responde o `/readyz`. Nil em
 	// teste: a rota então responde "ok" sem inventar medição (ver `readyz.go`).
@@ -126,14 +126,14 @@ type userJSON struct {
 	ID        uuid.UUID `json:"id"`
 	Name      string    `json:"name" example:"Maria Silva"`
 	Email     string    `json:"email" example:"maria@example.com"`
-	Roles     []string  `json:"roles" doc:"Permissões do usuário. Vazio para quem não tem nenhuma — é com isto que o app decide esconder as ações de gestão"`
+	Roles     []string  `json:"roles" doc:"The user's permissions. Empty for someone who has none — this is how the app decides to hide management actions"`
 	CreatedAt time.Time `json:"created_at"`
 }
 
 type sessionJSON struct {
-	AccessToken     string    `json:"access_token" doc:"Vale 15 minutos; mande em Authorization: Bearer"`
+	AccessToken     string    `json:"access_token" doc:"Valid for 15 minutes; send it in Authorization: Bearer"`
 	AccessExpiresAt time.Time `json:"access_expires_at"`
-	RefreshToken    string    `json:"refresh_token" doc:"Vale 30 dias e é rotacionado a cada uso"`
+	RefreshToken    string    `json:"refresh_token" doc:"Valid for 30 days and rotated on every use"`
 	User            userJSON  `json:"user"`
 }
 
@@ -150,7 +150,7 @@ func (s *Server) userJSON(ctx context.Context, u sqlc.User) userJSON {
 func (s *Server) userRoles(ctx context.Context, u sqlc.User) []string {
 	rows, err := s.q.ListUserRoles(ctx, u.ID)
 	if err != nil {
-		s.log.Error("não foi possível carregar as permissões do usuário", "err", err, "user_id", u.ID)
+		s.log.Error("could not load the user's permissions", "err", err, "user_id", u.ID)
 		return []string{}
 	}
 	roles := make([]string, 0, len(rows))
@@ -187,7 +187,7 @@ func (s *Server) healthz(_ context.Context, _ *struct{}) (*healthOutput, error) 
 
 type appOutput struct {
 	Body struct {
-		Features map[string]bool `json:"features" doc:"As bandeiras gravadas. Chave ausente quer dizer 'fique com o valor de fábrica do app'"`
+		Features map[string]bool `json:"features" doc:"The stored flags. A missing key means 'keep the app's factory value'"`
 	}
 }
 
@@ -209,9 +209,9 @@ type sessionOutput struct {
 // responde em português e é o que o app mostra. Ao schema cabe a estrutura.
 type registerInput struct {
 	Body struct {
-		Name     string `json:"name" doc:"Nome completo"`
+		Name     string `json:"name" doc:"Full name"`
 		Email    string `json:"email"`
-		Password string `json:"password" doc:"Mínimo de 8 caracteres"`
+		Password string `json:"password" doc:"At least 8 characters"`
 	}
 }
 
@@ -273,7 +273,7 @@ func (s *Server) forgotPassword(ctx context.Context, in *forgotPasswordInput) (*
 	// sai **antes** de qualquer consulta.
 	if !s.passwordResetEnabled {
 		return nil, errorf(http.StatusServiceUnavailable, "password_reset_unavailable",
-			"a redefinição de senha por e-mail está indisponível no momento")
+			"password reset by email is unavailable at the moment")
 	}
 	if err := s.svc.ForgotPassword(ctx, in.Body.Email); err != nil {
 		return nil, businessError(s.log, err)
@@ -285,8 +285,8 @@ func (s *Server) forgotPassword(ctx context.Context, in *forgotPasswordInput) (*
 type resetPasswordInput struct {
 	Body struct {
 		Email       string `json:"email"`
-		Code        string `json:"code" doc:"Código de 6 dígitos enviado por e-mail"`
-		NewPassword string `json:"new_password" doc:"Mínimo de 8 caracteres"`
+		Code        string `json:"code" doc:"6-digit code sent by email"`
+		NewPassword string `json:"new_password" doc:"At least 8 characters"`
 	}
 }
 
@@ -322,8 +322,8 @@ func (s *Server) me(ctx context.Context, _ *struct{}) (*userOutput, error) {
 
 type changePasswordInput struct {
 	Body struct {
-		CurrentPassword string `json:"current_password,omitempty" doc:"Dispensável em conta que ainda não tem senha"`
-		NewPassword     string `json:"new_password" doc:"Pelo menos 8 caracteres"`
+		CurrentPassword string `json:"current_password,omitempty" doc:"Not needed for an account that has no password yet"`
+		NewPassword     string `json:"new_password" doc:"At least 8 characters"`
 	}
 }
 
@@ -338,7 +338,7 @@ func (s *Server) changePassword(ctx context.Context, in *changePasswordInput) (*
 
 type deleteMeInput struct {
 	Body struct {
-		Password string `json:"password,omitempty" doc:"Obrigatória quando a conta tem senha"`
+		Password string `json:"password,omitempty" doc:"Required when the account has a password"`
 	}
 }
 

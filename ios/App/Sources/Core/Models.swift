@@ -67,7 +67,7 @@ struct NotePage: Codable {
 struct APIProblem: Codable {
     /// URI do tipo do problema, ex.: `/errors/invalid-credentials`.
     let type: String?
-    /// A mensagem em português desta ocorrência: é a que vai para a tela.
+    /// A mensagem desta ocorrência: é a que vai para a tela.
     let detail: String?
 
     /// Código estável, extraído do `type`. Ex.: `invalid_credentials`.

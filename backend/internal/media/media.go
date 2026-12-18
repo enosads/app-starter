@@ -62,7 +62,7 @@ var extensions = map[string]string{
 }
 
 // ExtensionFor devolve a extensão do tipo aceito, e false quando o tipo não é
-// aceito. Quem valida e monta a mensagem em português é a camada de API.
+// aceito. Quem valida e monta a mensagem é a camada de API.
 func ExtensionFor(contentType string) (string, bool) {
 	ext, ok := extensions[contentType]
 	return ext, ok

@@ -2,7 +2,7 @@ package api
 
 // A fatia de exemplo: avisos. Pequena de propósito, mas com tudo o que uma fatia
 // costuma ter — leitura pública paginada por cursor, escrita atrás de permissão,
-// validação com mensagem em português e caso no test notebook.
+// validação com mensagem própria e caso no test notebook.
 
 import (
 	"context"

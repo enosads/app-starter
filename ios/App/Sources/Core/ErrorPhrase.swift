@@ -1,6 +1,6 @@
 import Foundation
 
-/// Erro que é **nosso**, e cuja frase já foi escrita em português para a tela.
+/// Erro que é **nosso**, e cuja frase já foi escrita para a tela.
 ///
 /// Existe porque `localizedDescription` não distingue o nosso do sistema: um
 /// `DecodingError` responde com o texto dele, escrito para quem programa. Só quem

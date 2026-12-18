@@ -2,12 +2,14 @@ package api
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"net/http"
 	"strings"
 	"time"
 
 	"github.com/getsentry/sentry-go"
+	"github.com/jackc/pgx/v5"
 
 	"github.com/enosads/app-starter/backend/internal/db/sqlc"
 )
@@ -46,7 +48,14 @@ func (s *Server) authenticated(next http.Handler) http.Handler {
 		}
 		user, err := s.q.GetUserByID(r.Context(), userID)
 		if err != nil {
-			writeError(w, http.StatusUnauthorized, "invalid_session", "invalid or expired session")
+			// Conta que não existe é 401. Qualquer outro erro é nosso: com o banco fora,
+			// um 401 diria ao app que a sessão dele não vale.
+			if errors.Is(err, pgx.ErrNoRows) {
+				writeError(w, http.StatusUnauthorized, "invalid_session", "invalid or expired session")
+				return
+			}
+			s.log.Error("authentication: looking up user", "err", err)
+			writeError(w, http.StatusInternalServerError, "internal_error", "something went wrong, please try again")
 			return
 		}
 		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), ctxUser, user)))

@@ -20,6 +20,9 @@ sessão, e passam todos por um `expireSession()` privado:
 Falta de rede, 500, corpo que não se entende. São transitórios, e apagar a credencial neles transforma um soluço em
 logout. É o erro mais caro desta área, porque só aparece no celular dos outros. Os testes cobrem cada caso nos dois apps.
 
+O servidor tem a outra metade da regra: **401 é só para credencial recusada**. Conta que não se achou porque o banco caiu
+é 500; respondida como 401, ela desloga todo mundo numa oscilação.
+
 A renovação é **serializada**: duas ao mesmo tempo usariam o mesmo refresh token, e o servidor leria a segunda como
 roubo.
 

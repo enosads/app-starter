@@ -129,13 +129,21 @@ func (s *Server) notebookActor(w http.ResponseWriter, r *http.Request) (context.
 		return nil, authz.Actor{}, false
 	}
 	u, err := s.q.GetUserByID(r.Context(), userID)
-	if err != nil {
+	if errors.Is(err, pgx.ErrNoRows) {
 		s.notebookOutside(w)
+		return nil, authz.Actor{}, false
+	}
+	if err != nil {
+		s.notebookFailure(w, err)
 		return nil, authz.Actor{}, false
 	}
 	ctx := context.WithValue(r.Context(), ctxUser, u)
 	actor, err := s.authz.ActorFor(ctx, u)
-	if err != nil || !actor.CanTest() {
+	if err != nil {
+		s.notebookFailure(w, err)
+		return nil, authz.Actor{}, false
+	}
+	if !actor.CanTest() {
 		s.notebookPage(w, http.StatusForbidden, "notebook-message", notebookMessage{
 			Title: "Missing the Tests permission", Message: "This account does not have the Tests permission.",
 			Detail: "Ask an app admin to grant it.",
@@ -171,10 +179,11 @@ func (s *Server) notebookSignIn(w http.ResponseWriter, r *http.Request) {
 	code := r.URL.Query().Get("code")
 	sum := sha256.Sum256([]byte(code))
 	userID, err := s.q.ConsumeTestSignInCode(r.Context(), sum[:])
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		s.notebookFailure(w, err)
+		return
+	}
 	if code == "" || err != nil {
-		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-			s.log.Error("the notebook code was not exchanged", "error", err)
-		}
 		s.notebookPage(w, http.StatusUnauthorized, "notebook-message", notebookMessage{
 			Title: "Expired link", Message: "This link was already used or has expired.",
 			Detail: "Open the notebook again from the app: Profile → Test notebook.",

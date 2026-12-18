@@ -367,5 +367,5 @@ func (s *Server) rateLimit(r rate.Limit, burst int) func(http.Handler) http.Hand
 	if s.relaxLimits {
 		return func(next http.Handler) http.Handler { return next }
 	}
-	return limitByIP(r, burst)
+	return limitByIP(r, burst, s.clientIPHeader)
 }

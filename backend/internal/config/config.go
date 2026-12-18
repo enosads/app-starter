@@ -50,6 +50,10 @@ type Config struct {
 
 	// PublicBaseURL é a raiz pública do servidor.
 	PublicBaseURL string
+
+	// ClientIPHeader é o cabeçalho em que o proxy da frente escreve o IP de quem
+	// chama. Só o limite de tentativas usa.
+	ClientIPHeader string
 }
 
 func Load() (Config, error) {
@@ -83,6 +87,8 @@ func Load() (Config, error) {
 		MediaSigningKey:   []byte(os.Getenv("MEDIA_SIGNING_KEY")),
 
 		PublicBaseURL: env("PUBLIC_BASE_URL", "http://localhost:8080"),
+
+		ClientIPHeader: strings.TrimSpace(os.Getenv("CLIENT_IP_HEADER")),
 	}
 	if len(cfg.JWTSecret) == 0 {
 		if cfg.Env == "prod" {

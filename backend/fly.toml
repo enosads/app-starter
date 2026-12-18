@@ -16,6 +16,9 @@ primary_region = "gru"
   PORT = "8080"
   MIGRATE_ON_START = "1"
   PUBLIC_BASE_URL = "https://starter-api.fly.dev"
+  # O cabeçalho que a Fly escreve, e que o limite de tentativas usa. Em outra hospedagem,
+  # troque pelo do proxy dela.
+  CLIENT_IP_HEADER = "Fly-Client-IP"
 
   # O remetente tem de ser do domínio verificado no Resend. Sem isto vale o
   # padrão do código, que só entrega na caixa do dono da conta.

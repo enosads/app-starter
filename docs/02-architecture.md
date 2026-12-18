@@ -18,6 +18,7 @@ Não há fila nem cache à parte: o que precisa de fila usa uma tabela e um work
 ## Uma requisição
 
 1. O chi aplica recuperação de pânico, log e limite por IP nas rotas de conta.
+   O IP sai do cabeçalho que `CLIENT_IP_HEADER` nomeia, e de nenhum outro: cabeçalho qualquer pessoa escreve.
 2. O portão da rota decide: sem marca é aberta; `optionalAuth` lê a sessão se houver e **nunca** responde
    401; `authenticated` exige sessão.
 3. O Huma valida o corpo contra o tipo Go e gera o OpenAPI do mesmo lugar (`/docs`).

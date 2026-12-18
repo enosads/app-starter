@@ -3,6 +3,7 @@ package api
 import (
 	"net"
 	"net/http"
+	"strings"
 	"sync"
 	"time"
 
@@ -53,13 +54,20 @@ func (l *limiter) cleanup() {
 	}
 }
 
-func clientIP(r *http.Request) string {
-	// Fly.io coloca o IP real em Fly-Client-IP; X-Forwarded-For como fallback.
-	if ip := r.Header.Get("Fly-Client-IP"); ip != "" {
-		return ip
-	}
-	if ip := r.Header.Get("X-Forwarded-For"); ip != "" {
-		return ip
+// clientIP é a chave do limite. Cabeçalho qualquer pessoa escreve, então só vale o
+// que a configuração nomeia (`CLIENT_IP_HEADER`), que tem de ser um que o **seu** proxy
+// preenche. Sem ele, vale o endereço da conexão.
+//
+// Numa lista, como a do X-Forwarded-For, vale o **último** item: é o que o proxy
+// acrescentou. Os anteriores vieram de fora, e trocá-los zeraria o limite.
+func clientIP(r *http.Request, header string) string {
+	if header != "" {
+		if values := r.Header.Values(header); len(values) > 0 {
+			list := strings.Split(values[len(values)-1], ",")
+			if ip := net.ParseIP(strings.TrimSpace(list[len(list)-1])); ip != nil {
+				return ip.String()
+			}
+		}
 	}
 	host, _, err := net.SplitHostPort(r.RemoteAddr)
 	if err != nil {
@@ -69,11 +77,11 @@ func clientIP(r *http.Request) string {
 }
 
 // limitByIP devolve um middleware que limita requisições por IP de origem.
-func limitByIP(r rate.Limit, burst int) func(http.Handler) http.Handler {
+func limitByIP(r rate.Limit, burst int, header string) func(http.Handler) http.Handler {
 	l := newLimiter(r, burst)
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
-			if !l.allow(clientIP(req)) {
+			if !l.allow(clientIP(req, header)) {
 				writeError(w, http.StatusTooManyRequests, "too_many_requests",
 					"too many attempts, wait a moment and try again")
 				return

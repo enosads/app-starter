@@ -1,0 +1,2 @@
+cases: [account.*]
+note: A database outage no longer looks like an expired session, and the login attempt limit can no longer be bypassed.

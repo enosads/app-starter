@@ -19,7 +19,9 @@ plugins {
 
 android {
     namespace = "com.example.starter"
-    compileSdk = 37
+    compileSdk {
+        version = release(37) { minorApiLevel = 1 }
+    }
 
     defaultConfig {
         applicationId = "com.example.starter"

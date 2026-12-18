@@ -22,7 +22,7 @@ Não há fila nem cache à parte: o que precisa de fila usa uma tabela e um work
    401; `authenticated` exige sessão.
 3. O Huma valida o corpo contra o tipo Go e gera o OpenAPI do mesmo lugar (`/docs`).
 4. O handler pergunta ao `authz` se a pessoa pode, e chama a query do sqlc.
-5. Erro sai como Problem Details (RFC 9457): `type` estável para o app decidir, `detail` em português para a
+5. Erro sai como Problem Details (RFC 9457): `type` estável para o app decidir, `detail` em inglês para a
    tela.
 
 ## Sessão

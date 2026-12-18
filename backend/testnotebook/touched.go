@@ -25,7 +25,7 @@ type Touched struct {
 	// Cases são ids de caso (`notes.publish`) ou uma aba inteira
 	// (`notes.*`).
 	Cases []string `yaml:"cases"`
-	// Note diz, em português, o que mudou do ponto de vista de quem testa.
+	// Note diz o que mudou do ponto de vista de quem testa.
 	Note string `yaml:"note"`
 }
 

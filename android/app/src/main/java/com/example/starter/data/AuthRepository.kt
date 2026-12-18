@@ -137,7 +137,7 @@ class AuthRepository(private val tokens: TokenVault, private val baseUrl: String
 
     val hasSession: Boolean get() = tokens.refreshToken != null
 
-    /** Toda chamada passa por aqui: o que sai daqui é [ApiException], com frase em português. */
+    /** Toda chamada passa por aqui: o que sai daqui é [ApiException], com frase pronta para a tela. */
     suspend fun <T> call(block: suspend Api.() -> T): T = try {
         val result = api.block()
         if (result is retrofit2.Response<*> && !result.isSuccessful) throw HttpException(result)

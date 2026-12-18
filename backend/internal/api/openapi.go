@@ -72,7 +72,7 @@ func openAPIConfig() huma.Config {
 //
 // O "type" carrega o código estável do erro — é o slot que o RFC reserva para
 // identificar o tipo do problema, então não precisamos de um campo próprio.
-// O "detail" é a mensagem em português que o app exibe ao usuário, e o
+// O "detail" é a mensagem que o app exibe ao usuário, e o
 // "errors" aponta o campo exato que falhou, o que o formato anterior não
 // conseguia expressar.
 
@@ -134,7 +134,7 @@ func problemTitle(status int) string {
 }
 
 // translateMessage troca as mensagens que o Huma gera internamente, em inglês,
-// pelas equivalentes em português: o resto da API responde em português e os
+// pelas nossas: o resto da API responde com frases escritas para a tela e os
 // apps exibem essa mensagem direto ao usuário. O detalhe técnico de cada campo
 // continua em errors[], que é para quem está integrando.
 func translateMessage(message string) string {

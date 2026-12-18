@@ -43,7 +43,7 @@ const (
 	AudienceTechnical Audience = "technical"
 )
 
-// Case é um caso de teste. O texto é em português; as chaves e o id, em inglês.
+// Case é um caso de teste. Texto, chaves e id em inglês.
 type Case struct {
 	ID           string     `yaml:"id"`
 	Title        string     `yaml:"title"`

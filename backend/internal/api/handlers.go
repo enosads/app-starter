@@ -206,7 +206,7 @@ type sessionOutput struct {
 
 // As restrições de valor (formato de e-mail, tamanho de senha) ficam
 // documentadas mas não são declaradas como schema: quem valida é o service, que
-// responde em português e é o que o app mostra. Ao schema cabe a estrutura.
+// responde com a nossa frase e é o que o app mostra. Ao schema cabe a estrutura.
 type registerInput struct {
 	Body struct {
 		Name     string `json:"name" doc:"Full name"`

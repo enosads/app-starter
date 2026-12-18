@@ -1,14 +1,14 @@
 [versions]
-# AGP 9.5.3 + Gradle 9.9.3 + compileSdk 37 sobem **juntos**: `compileSdk = 37` exige AGP
+# AGP 9.5.3 + Gradle 9.9.4 + compileSdk 37.1 sobem **juntos**: `compileSdk = 37` exige AGP
 # 9.1 ou mais, o AGP 9.5 exige Gradle 9.6.0 ou mais, e o AGP 8 quebra no Gradle 9.6.
 agp = "9.5.3"
 # A partir do AGP 9 o Kotlin é embutido, e aplicar o `org.jetbrains.kotlin.android` junto
 # quebra o build. Esta versão vale para os plugins de `compose` e `serialization`.
 kotlin = "2.5.0"
-# O `navigation-compose` 2.10.2 arrasta o Compose 1.12, e o Gradle resolve para o maior.
-# Subir o BOM para 2026.08.00 tira o `material-icons-core` dele: é um PR à parte, com os
-# ícones a migrar.
-composeBom = "2025.08.00"
+# A partir do BOM 2026.08.00 o Compose exige `compileSdk` 37.1 e o `material-icons-core`
+# sai do BOM: ele parou na 1.7.8, e por isso tem versão própria.
+composeBom = "2026.12.00"
+materialIcons = "1.7.8"
 activityCompose = "1.10.1"
 navigationCompose = "2.10.2"
 lifecycle = "2.9.2"
@@ -31,7 +31,7 @@ compose-ui = { group = "androidx.compose.ui", name = "ui" }
 compose-material3 = { group = "androidx.compose.material3", name = "material3" }
 # Declarado à parte: o `material3` deixou de levar os ícones para o classpath de
 # **execução**, e o APK compilava e caía no primeiro `Icons.Filled`.
-compose-material-icons-core = { group = "androidx.compose.material", name = "material-icons-core" }
+compose-material-icons-core = { group = "androidx.compose.material", name = "material-icons-core", version.ref = "materialIcons" }
 retrofit = { group = "com.squareup.retrofit2", name = "retrofit", version.ref = "retrofit" }
 retrofit-kotlinx-serialization = { group = "com.squareup.retrofit2", name = "converter-kotlinx-serialization", version.ref = "retrofit" }
 kotlinx-serialization-json = { group = "org.jetbrains.kotlinx", name = "kotlinx-serialization-json", version.ref = "kotlinxSerialization" }

@@ -143,7 +143,12 @@ func (s *Service) Refresh(ctx context.Context, refreshToken string) (Session, er
 	}
 	user, err := s.q.GetUserByID(ctx, record.UserID)
 	if err != nil {
-		return Session{}, ErrInvalidToken
+		// Só "não existe" mata a sessão. Banco fora respondido como token inválido
+		// vira 401, e 401 na renovação faz o app deslogar a pessoa (ADR 05).
+		if errors.Is(err, pgx.ErrNoRows) {
+			return Session{}, ErrInvalidToken
+		}
+		return Session{}, fmt.Errorf("looking up user: %w", err)
 	}
 	session, err := s.issueSession(ctx, user)
 	if err != nil {
@@ -224,11 +229,17 @@ func (s *Service) ResetPassword(ctx context.Context, email, code, newPassword st
 	email = strings.ToLower(strings.TrimSpace(email))
 	user, err := s.q.GetUserByEmail(ctx, email)
 	if err != nil {
-		return ErrInvalidCode
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrInvalidCode
+		}
+		return fmt.Errorf("looking up user: %w", err)
 	}
 	reset, err := s.q.GetActivePasswordReset(ctx, user.ID)
 	if err != nil {
-		return ErrInvalidCode
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrInvalidCode
+		}
+		return fmt.Errorf("looking up reset: %w", err)
 	}
 	attempts, err := s.q.IncrementResetAttempts(ctx, reset.ID)
 	if err != nil {

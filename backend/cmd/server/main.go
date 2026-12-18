@@ -164,16 +164,21 @@ func run(cfg config.Config) error {
 			"env", cfg.Env)
 	}
 
+	if !devMode && cfg.ClientIPHeader == "" {
+		log.Warn("no CLIENT_IP_HEADER in prod: behind a proxy everyone shares one rate limit")
+	}
+
 	server := api.NewServer(api.Deps{
 		Auth: auth.NewService(queries, mailer, log, cfg.JWTSecret,
 			cfg.AccessTokenTTL, cfg.RefreshTTL, cfg.ResetTTL),
-		Queries:      queries,
-		Pool:         pool,
-		Log:          log,
-		Media:        storage,
-		MediaEnabled: mediaEnabled,
-		RelaxLimits:  devMode,
-		DevRoutes:    devMode,
+		Queries:        queries,
+		Pool:           pool,
+		Log:            log,
+		Media:          storage,
+		MediaEnabled:   mediaEnabled,
+		RelaxLimits:    devMode,
+		ClientIPHeader: cfg.ClientIPHeader,
+		DevRoutes:      devMode,
 		// Em dev o `LogMailer` entrega o código no terminal; em produção, sem
 		// mailer de verdade, a rota recusa em vez de escrever o código no log.
 		PasswordResetEnabled: cfg.MailConfigured() || cfg.Env != "prod",

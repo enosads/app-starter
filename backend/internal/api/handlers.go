@@ -30,6 +30,9 @@ type Deps struct {
 	Media media.Storage
 	// RelaxLimits desliga o rate limit por IP (dev/testes locais).
 	RelaxLimits bool
+	// ClientIPHeader é o cabeçalho em que o proxy escreve o IP de quem chama.
+	// Vazio = o endereço da conexão. Ver `clientIP`.
+	ClientIPHeader string
 	// DevRoutes expõe as rotas de conveniência de desenvolvimento.
 	DevRoutes bool
 	// MediaEnabled é falso quando não há armazenamento utilizável: o presign
@@ -58,6 +61,7 @@ type Server struct {
 	log                  *slog.Logger
 	media                media.Storage
 	relaxLimits          bool
+	clientIPHeader       string
 	devRoutes            bool
 	mediaEnabled         bool
 	passwordResetEnabled bool
@@ -77,6 +81,7 @@ func NewServer(d Deps) *Server {
 		log:                  d.Log,
 		media:                d.Media,
 		relaxLimits:          d.RelaxLimits,
+		clientIPHeader:       d.ClientIPHeader,
 		devRoutes:            d.DevRoutes,
 		mediaEnabled:         d.MediaEnabled,
 		passwordResetEnabled: d.PasswordResetEnabled,

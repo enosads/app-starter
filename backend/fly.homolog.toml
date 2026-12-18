@@ -25,6 +25,9 @@ primary_region = "gru"
   # Rotula o alarme e o Sentry: um erro no log diz de onde veio.
   ALERT_ENV = "homolog"
   PUBLIC_BASE_URL = "https://starter-homolog.fly.dev"
+  # O cabeçalho que a Fly escreve, e que o limite de tentativas usa. Em outra hospedagem,
+  # troque pelo do proxy dela.
+  CLIENT_IP_HEADER = "Fly-Client-IP"
 
 [http_service]
   internal_port = 8080

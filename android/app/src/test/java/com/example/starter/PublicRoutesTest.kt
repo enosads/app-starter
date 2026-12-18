@@ -16,7 +16,7 @@ import retrofit2.http.POST
 import retrofit2.http.PUT
 
 /**
- * As marcas do Api.kt conferidas contra o `router.go`, rota por rota.
+ * As marcas do Api.kt conferidas contra as rotas do backend (`internal/api`), rota por rota.
  *
  * Quem decide se uma rota responde sem sessão é o middleware do router, e a marca no cliente
  * é uma cópia dessa decisão. Os dois lados estão no mesmo commit, e é barato perguntar ao
@@ -34,7 +34,7 @@ class PublicRoutesTest {
     fun everyRouteExistsInTheRouterWithTheSameGate() {
         val backend = backendGates()
         val app = apiMethods()
-        assertTrue("no route read from router.go: the parser broke", backend.isNotEmpty())
+        assertTrue("no route read from the backend: the parser broke", backend.isNotEmpty())
         assertTrue("no route read from Api.kt: reflection broke", app.isNotEmpty())
 
         val problems = app.mapNotNull { method ->
@@ -42,16 +42,16 @@ class PublicRoutesTest {
             val expected = backend[route]
             val mark = markOf(method)
             when {
-                expected == null -> "Api.${method.name}: $route does not exist in router.go"
+                expected == null -> "Api.${method.name}: $route does not exist in the backend"
                 expected != mark -> "Api.${method.name} ($route): it is '${mark.written}', and the router asks for '${expected.written}'"
                 else -> null
             }
         }
-        assertEquals("Api.kt no longer matches router.go", emptyList<String>(), problems)
+        assertEquals("Api.kt no longer matches the backend", emptyList<String>(), problems)
     }
 
     private fun backendGates(): Map<String, Gate> =
-        repoFile("backend/internal/api/router.go")
+        goSources("backend/internal/api")
             .split("huma.Operation{").drop(1)
             .mapNotNull { block ->
                 // O bloco vai até o fecho do `huma.Register`, com o handler: `}, s.alguma)`.

@@ -2,15 +2,13 @@ package db
 
 import (
 	"context"
-	"crypto/rand"
-	"encoding/hex"
-	"net/url"
-	"os"
 	"strings"
 	"testing"
 	"testing/fstest"
 
 	"github.com/jackc/pgx/v5"
+
+	"github.com/enosads/app-starter/backend/internal/db/dbtest"
 
 	"github.com/enosads/app-starter/backend/migrations"
 )
@@ -83,48 +81,6 @@ func TestCompareSchema(t *testing.T) {
 
 // --- com Postgres de verdade ---------------------------------------------------
 
-// scratchDB cria um banco descartável no servidor do DATABASE_URL e devolve a
-// URL dele. No CI a falta do DATABASE_URL é falha, não pulo: teste que pula
-// sozinho deixa o CI verde sem ter provado nada.
-func scratchDB(t *testing.T) string {
-	t.Helper()
-	base := os.Getenv("DATABASE_URL")
-	if base == "" {
-		if os.Getenv("CI") != "" {
-			t.Fatal("DATABASE_URL is empty in CI: the schema test needs the service Postgres")
-		}
-		t.Skip("no DATABASE_URL (run make compose-up and export the local URL)")
-	}
-	ctx := context.Background()
-	admin, err := pgx.Connect(ctx, base)
-	if err != nil {
-		t.Fatalf("connecting to Postgres: %v", err)
-	}
-	defer func() { _ = admin.Close(ctx) }()
-
-	b := make([]byte, 6)
-	_, _ = rand.Read(b)
-	name := "starter_schema_" + hex.EncodeToString(b)
-	if _, err := admin.Exec(ctx, "create database "+name); err != nil {
-		t.Fatalf("creating %s: %v", name, err)
-	}
-	t.Cleanup(func() {
-		c, err := pgx.Connect(context.Background(), base)
-		if err != nil {
-			return
-		}
-		defer func() { _ = c.Close(context.Background()) }()
-		_, _ = c.Exec(context.Background(), "drop database if exists "+name+" with (force)")
-	})
-
-	u, err := url.Parse(base)
-	if err != nil {
-		t.Fatalf("unreadable DATABASE_URL: %v", err)
-	}
-	u.Path = "/" + name
-	return u.String()
-}
-
 func connect(t *testing.T, dsn string) *pgx.Conn {
 	t.Helper()
 	c, err := pgx.Connect(context.Background(), dsn)
@@ -147,7 +103,7 @@ func mapFS(files map[string]string) fstest.MapFS {
 // verdade, uma a uma, e confere que o `/readyz` diria "é este schema". É o que
 // garante que o `Steps(1)` aplica o mesmo que o `Up()` aplicava.
 func TestMigrateStoresTheFingerprintOfEveryRealMigration(t *testing.T) {
-	dsn := scratchDB(t)
+	dsn := dbtest.Scratch(t)
 	ctx := context.Background()
 	if err := MigrateFS(ctx, dsn, migrations.FS); err != nil {
 		t.Fatalf("migrating: %v", err)
@@ -181,7 +137,7 @@ func TestMigrateStoresTheFingerprintOfEveryRealMigration(t *testing.T) {
 // chat migra primeiro, a loja sobe depois com outra 0002, o golang-migrate não
 // faz nada — e a conferência reprova, nomeando as duas.
 func TestCollisionAgainstPostgres(t *testing.T) {
-	dsn := scratchDB(t)
+	dsn := dbtest.Scratch(t)
 	ctx := context.Background()
 	base := "create table base (id int);"
 	chat := mapFS(map[string]string{
@@ -229,7 +185,7 @@ func TestCollisionAgainstPostgres(t *testing.T) {
 // preenchesse lacunas, a loja gravaria a própria impressão por cima do
 // buraco e passaria.
 func TestBaselineOnlyWithEmptyTable(t *testing.T) {
-	dsn := scratchDB(t)
+	dsn := dbtest.Scratch(t)
 	ctx := context.Background()
 	chat := mapFS(map[string]string{
 		"0001_base.up.sql": "create table base (id int);", "0001_base.down.sql": "drop table base;",

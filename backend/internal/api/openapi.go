@@ -3,6 +3,7 @@ package api
 import (
 	"net/http"
 	"strings"
+	"sync"
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/danielgtaylor/huma/v2/adapters/humachi"
@@ -96,7 +97,7 @@ func errorf(status int, code, message string) huma.StatusError {
 // useCompatibleErrors ajusta os erros que o próprio Huma gera (validação de
 // corpo, rota inexistente, método não permitido): traduz a mensagem, que vem
 // em inglês, e preenche o type, que por padrão fica vazio.
-func useCompatibleErrors() {
+var useCompatibleErrors = sync.OnceFunc(func() {
 	defaultNewError := huma.NewError
 	huma.NewError = func(status int, message string, errs ...error) huma.StatusError {
 		err := defaultNewError(status, translateMessage(message), errs...)
@@ -106,7 +107,7 @@ func useCompatibleErrors() {
 		}
 		return err
 	}
-}
+})
 
 // problemTitle é o resumo estável do tipo de problema. Fica no nível do status
 // porque não muda entre ocorrências, como o RFC pede — o que varia é o detail.

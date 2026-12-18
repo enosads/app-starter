@@ -9,6 +9,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
+	"github.com/danielgtaylor/huma/v2"
 	"github.com/enosads/app-starter/backend/internal/db/sqlc"
 	"github.com/enosads/app-starter/backend/internal/media"
 )
@@ -108,5 +109,23 @@ func (s *Server) devMediaDownload(store *media.DevStorage) http.HandlerFunc {
 		if _, err := io.Copy(w, f); err != nil {
 			s.log.Error("failed to serve dev media", "err", err, "key", key)
 		}
+	}
+}
+
+// developmentRoutes registra as rotas: desenvolvimento.
+func (s *Server) developmentRoutes(api huma.API, r chi.Router) {
+	if s.devRoutes {
+		huma.Register(api, huma.Operation{
+			OperationID:   "dev-promote",
+			Method:        http.MethodPost,
+			Path:          "/v1/dev/promote",
+			Summary:       "Grant a permission to your own account",
+			Description:   "Only exists with `ENV=dev`.",
+			Tags:          []string{tagDev},
+			Security:      requiresAuth,
+			DefaultStatus: http.StatusNoContent,
+			Middlewares:   huma.Middlewares{asHumaMiddleware(s.authenticated)},
+		}, s.devPromote)
+		s.devMediaRoutes(r)
 	}
 }

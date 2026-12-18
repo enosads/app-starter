@@ -35,6 +35,7 @@ import (
 	"context"
 	"net/http"
 
+	"github.com/danielgtaylor/huma/v2"
 	"github.com/enosads/app-starter/backend/internal/health"
 )
 
@@ -64,4 +65,26 @@ func (s *Server) readyz(_ context.Context, _ *struct{}) (*readyzOutput, error) {
 		status = http.StatusOK
 	}
 	return &readyzOutput{Status: status, Body: r}, nil
+}
+
+// healthRoutes registra as rotas: saúde.
+func (s *Server) healthRoutes(api huma.API) {
+	huma.Register(api, huma.Operation{
+		OperationID: "healthz",
+		Method:      http.MethodGet,
+		Path:        "/healthz",
+		Summary:     "Health check",
+		Description: "Liveness: says whether the process is up, and **does not touch the database** on purpose (ADR 02).",
+		Tags:        []string{tagDev},
+	}, s.healthz)
+
+	huma.Register(api, huma.Operation{
+		OperationID: "readyz",
+		Method:      http.MethodGet,
+		Path:        "/readyz",
+		Summary:     "Readiness check",
+		Description: "Readiness: the database answers, the schema is the one in this binary, the pool has room and the workers are beating. Returns **503** when not (ADR 02).\n\n" +
+			"The snapshot is from the monitor's last pass: the route is public and opens no connection per call.",
+		Tags: []string{tagDev},
+	}, s.readyz)
 }

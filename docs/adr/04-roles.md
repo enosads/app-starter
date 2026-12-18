@@ -24,7 +24,7 @@ botão, mas isso é conforto: quem barra é o servidor.
 | `authenticated` | 401 | 401 |
 
 Uma leitura pública que respondesse 401 a um token vencido derrubaria a sessão de quem só abriu o app. O `PublicRoutesTest`
-do Android confere rota por rota contra o `router.go`.
+do Android confere rota por rota contra as rotas do backend.
 
 ## 4. Aposentar uma permissão
 

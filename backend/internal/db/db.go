@@ -34,6 +34,11 @@ const maxConns = 16
 // com o banco uma conexão de cada vez, logo no pior momento.
 const minConns = 2
 
+// statementTimeout é o teto de uma consulta. Sem ele, uma consulta presa segura uma das
+// conexões do pool para sempre, e dezesseis delas param a API inteira. As migrações não
+// passam por aqui: usam conexão própria.
+const statementTimeout = "15s"
+
 func NewPool(ctx context.Context, url string) (*pgxpool.Pool, error) {
 	cfg, err := pgxpool.ParseConfig(url)
 	if err != nil {
@@ -46,6 +51,9 @@ func NewPool(ctx context.Context, url string) (*pgxpool.Pool, error) {
 	}
 	if !strings.Contains(url, "pool_min_conns") {
 		cfg.MinConns = minConns
+	}
+	if _, set := cfg.ConnConfig.RuntimeParams["statement_timeout"]; !set {
+		cfg.ConnConfig.RuntimeParams["statement_timeout"] = statementTimeout
 	}
 	pool, err := pgxpool.NewWithConfig(ctx, cfg)
 	if err != nil {

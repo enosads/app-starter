@@ -206,7 +206,7 @@ def main() -> int:
                 if anchor not in cache[destination]:
                     where = file or "this file"
                     problems.append(
-                        f"{rel}:{number}: a âncora #{anchor} não existe em {where}"
+                        f"{rel}:{number}: the anchor #{anchor} does not exist in {where}"
                     )
 
     check_ceilings(files, problems)

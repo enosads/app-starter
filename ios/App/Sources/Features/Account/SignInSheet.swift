@@ -43,7 +43,7 @@ struct SignInSheet: View {
                     if mode == .signUp {
                         TextField("Name", text: $name).textContentType(.name)
                     }
-                    TextField("E-mail", text: $email)
+                    TextField("Email", text: $email)
                         .textContentType(.emailAddress)
                         .keyboardType(.emailAddress)
                         .textInputAutocapitalization(.never)

@@ -148,7 +148,7 @@ fun SignInSheet(model: AccountViewModel, onDismiss: () -> Unit) {
             }
             OutlinedTextField(
                 email, { email = it },
-                label = { Text("E-mail") },
+                label = { Text("Email") },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                 modifier = Modifier.fillMaxWidth(),

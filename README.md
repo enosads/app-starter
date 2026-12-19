@@ -85,6 +85,9 @@ As credenciais do backend estão comentadas, uma a uma, em [`backend/.env.exampl
 checks pelo nome: `test-backend`, `smoke`, `lint`, `build`, `test-ios`, `check`, `rules`
 ([ADR 01](docs/adr/01-pr-and-cicd.md)).
 
+**Antes de enviar às lojas**, preencha `OPERATOR_NAME` e `CONTACT_EMAIL` e peça a revisão dos textos de `/privacy`, `/terms` e
+`/delete-account`: eles são um modelo ([ADR 13](docs/adr/13-legal-pages.md)).
+
 **Antes de ter gente usando**, leia [`docs/database.md`](docs/database.md): tamanho do banco, backup e o ensaio da volta.
 
 **A primeira conta com `admin`** em produção se concede no banco, porque a rota que promove só existe em

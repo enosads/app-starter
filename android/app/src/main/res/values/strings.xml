@@ -2,6 +2,7 @@
 <!-- Os textos do app (ADR 11). Idioma novo é uma pasta ao lado, como `values-pt-rBR`. -->
 <resources>
     <string name="back">Back</string>
+    <string name="by_creating_an_account_you_agree">By creating an account you agree to the terms of use and the privacy policy.</string>
     <string name="cancel">Cancel</string>
     <string name="change_password">Change password</string>
     <string name="change_password_and_sign_in">Change password and sign in</string>
@@ -28,6 +29,7 @@
     <string name="offline_today">No connection — showing what you saw today at %1$s</string>
     <string name="offline_yesterday">No connection — showing what you saw yesterday at %1$s</string>
     <string name="password">Password</string>
+    <string name="privacy_policy">Privacy policy</string>
     <string name="profile">Profile</string>
     <string name="publish">Publish</string>
     <string name="publish_note">Publish note</string>
@@ -43,6 +45,7 @@
     <string name="stale_on_date">Could not refresh — showing what you saw on %1$s at %2$s</string>
     <string name="stale_today">Could not refresh — showing what you saw today at %1$s</string>
     <string name="stale_yesterday">Could not refresh — showing what you saw yesterday at %1$s</string>
+    <string name="terms_of_use">Terms of use</string>
     <string name="test_notebook">Test notebook</string>
     <string name="text">Text</string>
     <string name="the_account_and_your_data_are_deleted">The account and your data are deleted, and this cannot be undone.</string>

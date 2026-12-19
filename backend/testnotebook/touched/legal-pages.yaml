@@ -1,0 +1,2 @@
+cases: [account.legal, account.sign-up]
+note: Profile and sign-up now link to the privacy policy and the terms of use.

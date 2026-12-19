@@ -41,6 +41,10 @@ type Config struct {
 	// AlertEnv é o rótulo que vai na frente do título.
 	AlertEnv string
 
+	// Quem responde pelo app nas páginas de privacidade e termos (ADR 13).
+	OperatorName string
+	ContactEmail string
+
 	// Mídia (Cloudflare R2). Sem credencial, o driver de desenvolvimento guarda
 	// os arquivos em disco e os serve por /v1/dev/media/*.
 	R2AccountID       string
@@ -84,6 +88,9 @@ func Load() (Config, error) {
 		PushoverUser:  strings.TrimSpace(os.Getenv("PUSHOVER_USER")),
 		AlertEmailTo:  strings.TrimSpace(os.Getenv("ALERT_EMAIL_TO")),
 		AlertEnv:      env("ALERT_ENV", env("ENV", "dev")),
+
+		OperatorName: strings.TrimSpace(os.Getenv("OPERATOR_NAME")),
+		ContactEmail: strings.TrimSpace(os.Getenv("CONTACT_EMAIL")),
 
 		R2AccountID:       os.Getenv("R2_ACCOUNT_ID"),
 		R2AccessKeyID:     os.Getenv("R2_ACCESS_KEY_ID"),

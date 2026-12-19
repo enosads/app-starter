@@ -33,7 +33,8 @@ verifica, o gate do deploy) · `02-observability` (liveness e readiness, o alarm
 lugar só) · `06-homolog` (o ensaio roda `ENV=prod`) · `07-read-cache` (a última tela sem internet) ·
 `08-ui` (tela ou folha; vale para toda tela nova) · `09-generated-models` (os modelos saem do contrato) ·
 `10-minimum-version` (aposentar versão antiga do app) · `11-translations` (texto de tela fora do código) ·
-`12-email-confirmation` (confirmar o e-mail não tranca a porta).
+`12-email-confirmation` (confirmar o e-mail não tranca a porta) · `13-legal-pages` (privacidade e termos; dado novo
+entra na política e no manifesto da Apple).
 
 ## Mapa do código
 

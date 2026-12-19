@@ -14,4 +14,8 @@ enum Config {
     #else
     static let apiBaseURL = URL(string: "https://starter-api.fly.dev")!
     #endif
+
+    /// As páginas que as lojas pedem (ADR 13).
+    static let privacyURL = apiBaseURL.appendingPathComponent("privacy")
+    static let termsURL = apiBaseURL.appendingPathComponent("terms")
 }

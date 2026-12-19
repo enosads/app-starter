@@ -168,7 +168,17 @@ func run(cfg config.Config) error {
 		log.Warn("no CLIENT_IP_HEADER in prod: behind a proxy everyone shares one rate limit")
 	}
 
+	legal := api.LegalInfo{Operator: cfg.OperatorName, Contact: cfg.ContactEmail}
+	if legal.Operator == "" || legal.Contact == "" {
+		if devMode {
+			legal = api.LegalInfo{Operator: "Example Company", Contact: "contact@example.com"}
+		} else {
+			log.Warn("no OPERATOR_NAME or CONTACT_EMAIL in prod: /privacy, /terms and /delete-account return 404, and the stores ask for them")
+		}
+	}
+
 	server := api.NewServer(api.Deps{
+		Legal: legal,
 		Auth: auth.NewService(queries, pool, mailer, log, cfg.JWTSecret,
 			cfg.AccessTokenTTL, cfg.RefreshTTL, cfg.ResetTTL),
 		Queries:        queries,

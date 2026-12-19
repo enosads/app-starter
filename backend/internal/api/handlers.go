@@ -43,7 +43,9 @@ type Deps struct {
 	// Em dev é sempre verdadeiro (o `mail.LogMailer` escreve o código no
 	// terminal); em produção exige mailer de verdade — ver `forgotPassword`.
 	EmailCodesEnabled bool
-	Mailer            mail.Mailer
+	// Legal é quem responde pelo app nas páginas de privacidade e termos (ADR 13).
+	Legal  LegalInfo
+	Mailer mail.Mailer
 	// MailEnabled diz se existe mailer que entrega na caixa de alguém.
 	MailEnabled bool
 	// PublicBaseURL é a raiz pública do servidor, para os links que saem dele.
@@ -75,6 +77,7 @@ type Server struct {
 	sessionSecret     []byte
 	authz             *authz.Loader
 	health            *health.Monitor
+	legal             LegalInfo
 	iosRelease        *AppRelease
 	androidRelease    *AppRelease
 }
@@ -98,6 +101,7 @@ func NewServer(d Deps) *Server {
 		sessionSecret: d.SessionSecret,
 		authz:         authz.NewLoader(d.Queries),
 		health:        d.Health,
+		legal:         d.Legal,
 		iosRelease:    d.IOSRelease, androidRelease: d.AndroidRelease,
 	}
 }

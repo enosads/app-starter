@@ -13,6 +13,7 @@ linha para a outra tabela. Passou de 80 linhas, o excesso é história e vai par
 | nº | pendência |
 |---:|---|
 | 1 | [O ícone do app](01-app-icon.md) |
+| 2 | [A revisão dos textos legais](02-legal-review.md) |
 
 ## Fechadas
 

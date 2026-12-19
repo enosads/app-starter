@@ -33,6 +33,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import com.example.starter.BuildConfig
 import com.example.starter.R
 import com.example.starter.data.Role
 import com.example.starter.data.UiText
@@ -53,6 +54,7 @@ fun AccountScreen(
         if (user == null) {
             Text(stringResource(R.string.you_can_read_the_notes_without_an))
             Button(onClick = onSignIn, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.sign_in)) }
+            LegalLinks()
             return@FormColumn
         }
         Text(user.name, style = MaterialTheme.typography.titleLarge)
@@ -71,6 +73,7 @@ fun AccountScreen(
         OutlinedButton(onClick = onChangePassword, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.change_password)) }
         OutlinedButton(onClick = onDeleteAccount, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.delete_account)) }
         TextButton(onClick = model::signOut, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.sign_out)) }
+        LegalLinks()
     }
 }
 
@@ -186,6 +189,11 @@ fun SignInSheet(model: AccountViewModel, onDismiss: () -> Unit) {
             if (mode != SignInMode.ASK_CODE) {
                 PasswordField(stringResource(if (mode == SignInMode.USE_CODE) R.string.new_password else R.string.password), password) { password = it }
             }
+            if (mode == SignInMode.SIGN_UP) {
+                // As lojas pedem o aceite antes de a conta existir.
+                Text(stringResource(R.string.by_creating_an_account_you_agree))
+                LegalLinks()
+            }
             ErrorLine(model.error)
             Button(
                 onClick = {
@@ -210,6 +218,17 @@ fun SignInSheet(model: AccountViewModel, onDismiss: () -> Unit) {
 }
 
 // --- as peças dos formulários ---
+
+/** As páginas que as lojas pedem (ADR 13). */
+@Composable
+private fun LegalLinks() {
+    val browser = LocalUriHandler.current
+    val site = BuildConfig.API_BASE_URL.trimEnd('/')
+    Column {
+        TextButton(onClick = { browser.openUri("$site/privacy") }) { Text(stringResource(R.string.privacy_policy)) }
+        TextButton(onClick = { browser.openUri("$site/terms") }) { Text(stringResource(R.string.terms_of_use)) }
+    }
+}
 
 @Composable
 private fun FormColumn(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {

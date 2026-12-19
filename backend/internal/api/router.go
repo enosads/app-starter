@@ -73,6 +73,8 @@ func (s *Server) build() (chi.Router, huma.API) {
 	// depois dos limitadores: a entrada troca código, e código se adivinha.
 	s.testNotebookWebRoutes(r, limits.publicRead)
 
+	s.legalRoutes(r, limits.publicRead)
+
 	s.healthRoutes(api)
 	s.appRoutes(api, limits)
 	s.authRoutes(api, limits)

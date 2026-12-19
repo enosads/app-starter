@@ -18,6 +18,10 @@ struct ProfileView: View {
                         Text("You can read the notes without an account.")
                     }
                 }
+                Section {
+                    Link("Privacy policy", destination: Config.privacyURL)
+                    Link("Terms of use", destination: Config.termsURL)
+                }
             }
             .navigationTitle("Profile")
             .sheet(isPresented: $signingIn) { SignInSheet() }

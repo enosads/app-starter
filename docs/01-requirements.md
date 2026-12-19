@@ -22,6 +22,9 @@ reaproveitado**: o test notebook cita estes números em `requirements:`, e um te
 - **RF-12 Confirmar o e-mail.** O Perfil convida a confirmar com um código de 6 dígitos. Nada fica trancado enquanto isso
   ([ADR 12](adr/12-email-confirmation.md)).
 
+- **RF-13 Privacidade e termos.** Os dois se leem no Perfil, com e sem conta, e antes de criar a conta
+  ([ADR 13](adr/13-legal-pages.md)).
+
 ### Avisos (a fatia de exemplo)
 
 - **RF-06 Ler sem conta.** A lista de avisos é aberta.

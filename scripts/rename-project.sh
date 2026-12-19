@@ -43,6 +43,7 @@ if type_name[0].isdigit():
 SCREEN_NAME = [
     ("ios/project.yml", "APP_DISPLAY_NAME: Starter", f"APP_DISPLAY_NAME: {display}"),
     ("android/app/build.gradle.kts", '["appName"] = "Starter', f'["appName"] = "{display}'),
+    ("backend/internal/api/legal.go", 'appName = "Starter"', f'appName = "{display}"'),
 ]
 for path, old, new in SCREEN_NAME:
     text = open(path, encoding="utf-8").read()

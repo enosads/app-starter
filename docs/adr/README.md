@@ -20,3 +20,4 @@ Uma ADR por decisão que tem **alternativa descartada e custo para voltar atrás
 | 13 | [Privacidade e termos](13-legal-pages.md) |
 | 14 | [Notificações push](14-push.md) |
 | 15 | [Entrar com Google e Apple](15-social-sign-in.md) |
+| 16 | [O app que cai avisa](16-app-crashes.md) |

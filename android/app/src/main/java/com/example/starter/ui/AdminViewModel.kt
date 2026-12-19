@@ -8,6 +8,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.starter.data.Account
 import com.example.starter.data.ApiException
 import com.example.starter.data.AuthRepository
+import com.example.starter.data.Crash
 import com.example.starter.data.Feature
 import com.example.starter.data.FeatureRequest
 import com.example.starter.data.Flags
@@ -32,6 +33,9 @@ class AdminViewModel(private val repository: AuthRepository) : ViewModel() {
     var selected by mutableStateOf<String?>(null)
     var features by mutableStateOf<List<Feature>>(emptyList())
         private set
+    var crashes by mutableStateOf<List<Crash>?>(null)
+        private set
+    var openCrash by mutableStateOf<Crash?>(null)
     var error by mutableStateOf<UiText?>(null)
 
     private var searching: Job? = null
@@ -74,6 +78,10 @@ class AdminViewModel(private val repository: AuthRepository) : ViewModel() {
             val updated = repository.call { if (granted) grantRole(account.id, role.wire) else revokeRole(account.id, role.wire) }
             accounts = accounts.map { if (it.id == updated.id) updated else it }
         }
+    }
+
+    fun loadCrashes() {
+        act { crashes = repository.call { crashes() }.crashes }
     }
 
     fun loadFeatures() {

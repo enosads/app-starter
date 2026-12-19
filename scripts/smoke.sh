@@ -104,6 +104,9 @@ check "signing in with Google creates an account with no password" False \
   "$(field "$(body GET /v1/me "" "$SOCIAL_ACCESS")" "['has_password']")"
 check "and it is deleted without one" 204 "$(status DELETE /v1/me '{}' "$SOCIAL_ACCESS")"
 
+CRASH="{\"platform\":\"ios\",\"app_version\":\"0\",\"system\":\"smoke\",\"title\":\"Smoke\",\"stack\":\"\"}"
+check "a crash report is accepted without an account" 204 "$(status POST /v1/crashes "$CRASH")"
+
 echo "== notes: publish, read without an account, delete"
 NOTE="{\"title\":\"Note $RUN\",\"body\":\"Note text.\"}"
 check "without permission, publishing returns 403" 403 "$(status POST /v1/notes "$NOTE" "$ACCESS")"

@@ -30,7 +30,7 @@ var requiresAuth = []map[string][]string{{securityBearer: {}}}
 // routeLimits são os limites por IP, um de cada para o servidor inteiro: limitador criado
 // de novo em cada domínio contaria separado. Em dev vêm desligados (s.relaxLimits).
 type routeLimits struct {
-	login, register, password, publicRead func(http.Handler) http.Handler
+	login, register, password, publicRead, crash func(http.Handler) http.Handler
 }
 
 // Router monta o servidor. As rotas moram **no arquivo do domínio**, num método
@@ -68,6 +68,7 @@ func (s *Server) build() (chi.Router, huma.API) {
 		password: s.rateLimit(rate.Every(1*time.Minute), 3),
 		// A leitura pública recebe tráfego anônimo: serve só para barrar abuso.
 		publicRead: s.rateLimit(rate.Every(200*time.Millisecond), 60),
+		crash:      s.rateLimit(rate.Every(1*time.Minute), 5),
 	}
 
 	// As páginas do notebook, fora do Huma porque devolvem HTML. Registradas
@@ -84,6 +85,7 @@ func (s *Server) build() (chi.Router, huma.API) {
 	s.noteRoutes(api, limits)
 	s.mediaRoutes(api)
 	s.adminRoutes(api)
+	s.crashRoutes(api, limits)
 	s.testNotebookRoutes(api)
 	s.developmentRoutes(api, r)
 	return r, api

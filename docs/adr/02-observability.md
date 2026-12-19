@@ -30,6 +30,8 @@ O vigia roda dentro do processo (`internal/health`) e olha:
 4. **erros no log**: todo `log.Error` já escrito alarma, sem ninguém chamar nada;
 5. **taxa de 5xx**: o que a pessoa vê.
 
+O app que fecha sozinho chega pelo sensor 4 ([ADR 16](16-app-crashes.md)).
+
 ## 3. O batimento entra por um lugar só
 
 Todo worker passa pelo `db.WithAdvisoryLock`, e é lá que ele bate o ponto. Worker novo é vigiado sem código extra, com

@@ -8,6 +8,7 @@ final class AdminModel {
     private(set) var accounts: [Account] = []
     private(set) var nextCursor: String?
     private(set) var features: [Feature] = []
+    private(set) var crashes: [Crash] = []
     private(set) var loaded = false
     var error: String?
 
@@ -82,6 +83,19 @@ final class AdminModel {
             error = nil
         } catch {
             report(error, fallback: String(localized: "Could not change the feature."))
+        }
+    }
+
+    // MARK: - Falhas
+
+    func loadCrashes() async {
+        do {
+            let list: CrashList = try await api.get("/v1/admin/crashes", auth: .required)
+            crashes = list.crashes
+            loaded = true
+            error = nil
+        } catch {
+            report(error, fallback: String(localized: "Could not load the crashes."))
         }
     }
 

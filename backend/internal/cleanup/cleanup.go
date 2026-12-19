@@ -1,4 +1,4 @@
-// Package cleanup é o worker de exemplo: apaga as sessões e os códigos vencidos. Existe para
+// Package cleanup é o worker de exemplo: apaga as sessões, os códigos vencidos e as falhas antigas. Existe para
 // mostrar a forma que todo worker daqui tem — trava consultiva, trabalho **na
 // conexão da trava** e batimento de graça (ver db.WithAdvisoryLock).
 package cleanup
@@ -53,6 +53,7 @@ func (w *Worker) Run(ctx context.Context) error {
 			"sessions":            q.DeleteExpiredRefreshTokens,
 			"password resets":     q.DeleteExpiredPasswordResets,
 			"email confirmations": q.DeleteExpiredEmailConfirmations,
+			"app crashes":         q.DeleteOldAppCrashes,
 		} {
 			n, err := purge(ctx)
 			if err != nil {

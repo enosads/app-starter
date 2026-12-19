@@ -84,6 +84,8 @@ private enum class Screen(@StringRes val title: Int, val icon: ImageVector? = nu
     PEOPLE(R.string.people),
     PERSON(R.string.permissions),
     FEATURES(R.string.features),
+    CRASHES(R.string.crashes),
+    CRASH(R.string.crash),
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -171,7 +173,11 @@ private fun Root(
             composable(Screen.CHANGE_PASSWORD.name) { ChangePasswordScreen(account, { navigation.popBackStack() }) }
             composable(Screen.DELETE_ACCOUNT.name) { DeleteAccountScreen(account, { navigation.popBackStack() }) }
             composable(Screen.ADMIN.name) {
-                AdminScreen({ navigation.navigate(Screen.PEOPLE.name) }, { navigation.navigate(Screen.FEATURES.name) })
+                AdminScreen(
+                    { navigation.navigate(Screen.PEOPLE.name) },
+                    { navigation.navigate(Screen.FEATURES.name) },
+                    { navigation.navigate(Screen.CRASHES.name) },
+                )
             }
             composable(Screen.PEOPLE.name) {
                 PeopleScreen(admin) {
@@ -181,6 +187,13 @@ private fun Root(
             }
             composable(Screen.PERSON.name) { PersonScreen(admin, account.user?.id) }
             composable(Screen.FEATURES.name) { FeaturesScreen(admin, onChanged = account::refresh) }
+            composable(Screen.CRASHES.name) {
+                CrashesScreen(admin) {
+                    admin.openCrash = it
+                    navigation.navigate(Screen.CRASH.name)
+                }
+            }
+            composable(Screen.CRASH.name) { admin.openCrash?.let { CrashScreen(it) } }
         }
     }
 

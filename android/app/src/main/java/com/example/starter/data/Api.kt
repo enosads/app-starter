@@ -103,6 +103,13 @@ interface Api {
     @PUT("v1/features/{key}")
     suspend fun setFeature(@Path("key") key: String, @Body body: FeatureRequest): Response<Unit>
 
+    @OpenRoute
+    @POST("v1/crashes")
+    suspend fun reportCrash(@Body body: CrashReport): Response<Unit>
+
+    @GET("v1/admin/crashes")
+    suspend fun crashes(): CrashList
+
     /** O código de uso único que leva ao test notebook (ADR 03). */
     @POST("v1/test-notebook/sign-in-code")
     suspend fun testNotebookSignInCode(): TestNotebookSignInCode

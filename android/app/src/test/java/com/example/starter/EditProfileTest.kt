@@ -67,6 +67,6 @@ class EditProfileTest {
     }
 
     private companion object {
-        const val USER = """{"id":"1","name":"Ana","email":"a@b.co","email_verified":true,"roles":[]}"""
+        const val USER = """{"id":"1","name":"Ana","email":"a@b.co","email_verified":true,"has_password":true,"roles":[]}"""
     }
 }

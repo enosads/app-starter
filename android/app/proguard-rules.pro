@@ -8,3 +8,6 @@
 # Encolhe, e não troca os nomes: a pilha de uma falha chega legível sem precisar do mapa de cada
 # versão. Custa algumas centenas de KB.
 -dontobfuscate
+
+# O Credential Manager acha o Google Play Services pelo nome da classe (ADR 15).
+-keep class androidx.credentials.playservices.** { *; }

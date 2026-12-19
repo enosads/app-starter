@@ -16,6 +16,11 @@ UPDATE users
 SET password_hash = $2, updated_at = now()
 WHERE id = $1 AND deleted_at IS NULL;
 
+-- name: DropPassword :exec
+UPDATE users
+SET password_hash = NULL, updated_at = now()
+WHERE id = $1;
+
 -- name: UpdateProfile :one
 UPDATE users
 SET name = $2, photo_key = $3, updated_at = now()

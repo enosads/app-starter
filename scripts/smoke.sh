@@ -97,6 +97,13 @@ check "the session renews" 200 "$(status POST /v1/auth/refresh "{\"refresh_token
 check "asking for the code that confirms the email returns 204" 204 "$(status POST /v1/me/email/code "" "$ACCESS")"
 check "a wrong code returns 400" 400 "$(status POST /v1/me/email/confirm '{"code":"wrong"}' "$ACCESS")"
 
+SOCIAL="dev:$(python3 -c "import base64,json,sys; print(base64.urlsafe_b64encode(json.dumps({'sub':sys.argv[1],'email':sys.argv[1]+'@test.example','name':'Smoke Social'}).encode()).decode().rstrip('='))" "social+$RUN")"
+SOCIAL="{\"provider\":\"google\",\"id_token\":\"$SOCIAL\"}"
+SOCIAL_ACCESS=$(field "$(body POST /v1/auth/social "$SOCIAL")" "['access_token']")
+check "signing in with Google creates an account with no password" False \
+  "$(field "$(body GET /v1/me "" "$SOCIAL_ACCESS")" "['has_password']")"
+check "and it is deleted without one" 204 "$(status DELETE /v1/me '{}' "$SOCIAL_ACCESS")"
+
 echo "== notes: publish, read without an account, delete"
 NOTE="{\"title\":\"Note $RUN\",\"body\":\"Note text.\"}"
 check "without permission, publishing returns 403" 403 "$(status POST /v1/notes "$NOTE" "$ACCESS")"

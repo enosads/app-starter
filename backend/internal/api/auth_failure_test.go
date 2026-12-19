@@ -49,7 +49,7 @@ func TestDatabaseDownIsNotAnInvalidSession(t *testing.T) {
 			q := brokenUsers{err: c.err}
 			s := &Server{
 				q: q, log: log, sessionSecret: secret, authz: authz.NewLoader(q),
-				svc: auth.NewService(q, nil, nil, log, secret, time.Hour, time.Hour, time.Hour),
+				svc: auth.NewService(q, nil, nil, nil, log, secret, time.Hour, time.Hour, time.Hour),
 			}
 
 			api := httptest.NewRequest(http.MethodGet, "/v1/me", nil)

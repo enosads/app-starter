@@ -1,5 +1,6 @@
 package com.example.starter.ui
 
+import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -18,6 +19,7 @@ import com.example.starter.data.PasswordRequest
 import com.example.starter.data.PhotoChange
 import com.example.starter.data.ReadCache
 import com.example.starter.data.ResetPasswordRequest
+import com.example.starter.data.SocialAuth
 import com.example.starter.data.UiText
 import com.example.starter.data.User
 import com.example.starter.data.isBelow
@@ -40,6 +42,10 @@ class AccountViewModel(private val repository: AuthRepository, private val cache
     var pushOffered by mutableStateOf(false)
         private set
 
+    /** O client ID do Google (ADR 15). Nulo, o botão não aparece. */
+    var googleClientId by mutableStateOf<String?>(null)
+        private set
+
     var busy by mutableStateOf(false)
         private set
     var error by mutableStateOf<UiText?>(null)
@@ -56,6 +62,7 @@ class AccountViewModel(private val repository: AuthRepository, private val cache
         viewModelScope.launch {
             runCatching { repository.call { app() } }.onSuccess { info ->
                 FeatureFlags.apply(info.features)
+                googleClientId = info.signIn.googleWebClientId
                 pushOffered = "android" in info.pushPlatforms
                 requiredUpdate = info.android?.takeIf { isBelow(BuildConfig.VERSION_NAME, it.minVersion) }
             }
@@ -111,6 +118,15 @@ class AccountViewModel(private val repository: AuthRepository, private val cache
     fun signIn(email: String, password: String, onDone: () -> Unit) =
         submit(onDone) { enter(repository.signIn(email.trim(), password)) }
 
+    fun signInWithGoogle(context: Context, onDone: () -> Unit) {
+        val clientId = googleClientId ?: return
+        submit {
+            val token = SocialAuth.googleIdToken(context, clientId) ?: return@submit
+            enter(repository.signInWithGoogle(token))
+            onDone()
+        }
+    }
+
     fun signUp(name: String, email: String, password: String, onDone: () -> Unit) =
         submit(onDone) { enter(repository.signUp(name.trim(), email.trim(), password)) }
 
@@ -131,13 +147,16 @@ class AccountViewModel(private val repository: AuthRepository, private val cache
     fun confirmEmail(code: String, onDone: () -> Unit) =
         submit(onDone) { user = repository.call { confirmEmail(EmailCodeRequest(code.trim())) } }
 
-    /** O servidor derruba todas as sessões, inclusive esta: entra de novo com a senha nova. */
-    fun changePassword(current: String, new: String, onDone: () -> Unit) = submit(onDone) {
+    /**
+     * O servidor derruba todas as sessões, inclusive esta: entra de novo com a senha nova. Sem
+     * [current], a conta só entrava com Google ou Apple, e está criando a primeira.
+     */
+    fun changePassword(current: String?, new: String, onDone: () -> Unit) = submit(onDone) {
         repository.call { changePassword(ChangePasswordRequest(currentPassword = current, newPassword = new)) }
         user?.let { enter(repository.signIn(it.email, new)) }
     }
 
-    fun deleteAccount(password: String, onDone: () -> Unit) = submit(onDone) {
+    fun deleteAccount(password: String?, onDone: () -> Unit) = submit(onDone) {
         repository.call { deleteAccount(PasswordRequest(password)) }
         leave()
     }

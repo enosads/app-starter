@@ -13,7 +13,9 @@
     <string name="choose_a_photo">Choose a photo</string>
     <string name="confirm_email">Confirm email</string>
     <string name="could_not_open_this_photo">Could not open this photo. Choose another one.</string>
+    <string name="could_not_sign_in">Could not sign in. Try again.</string>
     <string name="create_account">Create account</string>
+    <string name="create_password">Create password</string>
     <string name="current_password">Current password</string>
     <string name="delete">Delete</string>
     <string name="delete_account">Delete account</string>
@@ -58,6 +60,7 @@
     <string name="share_note">Share note</string>
     <string name="shows_or_hides_the_feature_for_everyone">Shows or hides the feature for everyone, the next time they open the app.</string>
     <string name="sign_in">Sign in</string>
+    <string name="sign_in_with_google">Sign in with Google</string>
     <string name="sign_out">Sign out</string>
     <string name="stale_on_date">Could not refresh — showing what you saw on %1$s at %2$s</string>
     <string name="stale_today">Could not refresh — showing what you saw today at %1$s</string>

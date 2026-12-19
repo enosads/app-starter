@@ -138,6 +138,6 @@ class ExpiredSessionTest {
     }
 
     private companion object {
-        const val USER = """{"id":"1","name":"Ana","email":"ana@example.com","email_verified":false,"roles":["publish"]}"""
+        const val USER = """{"id":"1","name":"Ana","email":"ana@example.com","email_verified":false,"has_password":true,"roles":["publish"]}"""
     }
 }

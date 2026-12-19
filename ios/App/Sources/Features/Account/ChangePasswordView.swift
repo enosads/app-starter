@@ -8,19 +8,24 @@ struct ChangePasswordView: View {
     @State private var error: String?
     @State private var sending = false
 
+    private var hasPassword: Bool { session.user?.hasPassword != false }
+    private var title: String { hasPassword ? String(localized: "Change password") : String(localized: "Create password") }
+
     var body: some View {
         Form {
             Section {
-                SecureField("Current password", text: $current).textContentType(.password)
+                if hasPassword {
+                    SecureField("Current password", text: $current).textContentType(.password)
+                }
                 SecureField("New password", text: $new).textContentType(.newPassword)
                 if let error { Text(error).foregroundStyle(Palette.errorText) }
             } footer: {
                 Text("The other devices you signed in on will ask for the new password.")
             }
-            Button("Change password") { Task { await submit() } }
-                .disabled(current.isEmpty || new.isEmpty || sending)
+            Button(title) { Task { await submit() } }
+                .disabled((hasPassword && current.isEmpty) || new.isEmpty || sending)
         }
-        .navigationTitle("Change password")
+        .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
     }
 
@@ -28,7 +33,7 @@ struct ChangePasswordView: View {
         sending = true
         defer { sending = false }
         do {
-            try await session.changePassword(current: current, new: new)
+            try await session.changePassword(current: hasPassword ? current : nil, new: new)
             dismiss()
         } catch {
             self.error = error.screenPhrase(fallback: String(localized: "Could not change the password."))

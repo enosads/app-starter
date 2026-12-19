@@ -74,7 +74,7 @@ func newAPI(t *testing.T) testAPI {
 	devices := &phones{}
 	pushes := push.New(pool, log, map[string]push.Sender{push.IOS: devices, push.Android: devices})
 	server := httptest.NewServer(api.NewServer(api.Deps{
-		Auth:    auth.NewService(queries, pool, mailer, log, secret, time.Hour, time.Hour, time.Hour),
+		Auth:    auth.NewService(queries, pool, mailer, auth.NewOIDCVerifier(nil, nil, true), log, secret, time.Hour, time.Hour, time.Hour),
 		Queries: queries, Pool: pool, Log: log, Mailer: mailer,
 		Media: media.NewDev("http://media.test", secret), MediaEnabled: true,
 		RelaxLimits: true, EmailCodesEnabled: true, SessionSecret: secret, Push: pushes,

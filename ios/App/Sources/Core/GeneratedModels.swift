@@ -5,14 +5,28 @@ import Foundation
 struct AppInfo: Codable, Equatable, Sendable {
     let features: [String: Bool]
     let pushPlatforms: [String]
+    let signIn: SignInOptions
     var android: AppRelease?
     var ios: AppRelease?
 
     enum CodingKeys: String, CodingKey {
         case features
         case pushPlatforms = "push_platforms"
+        case signIn = "sign_in"
         case android
         case ios
+    }
+}
+
+struct SignInOptions: Codable, Equatable, Sendable {
+    let apple: Bool
+    var googleIosClientId: String?
+    var googleWebClientId: String?
+
+    enum CodingKeys: String, CodingKey {
+        case apple
+        case googleIosClientId = "google_ios_client_id"
+        case googleWebClientId = "google_web_client_id"
     }
 }
 
@@ -31,6 +45,7 @@ struct User: Codable, Equatable, Sendable, Identifiable {
     let name: String
     let email: String
     let emailVerified: Bool
+    let hasPassword: Bool
     let roles: [String]
     var photoUrl: String?
 
@@ -39,6 +54,7 @@ struct User: Codable, Equatable, Sendable, Identifiable {
         case name
         case email
         case emailVerified = "email_verified"
+        case hasPassword = "has_password"
         case roles
         case photoUrl = "photo_url"
     }
@@ -136,6 +152,18 @@ struct TestNotebookSignInCode: Codable, Equatable, Sendable {
 struct LoginRequest: Codable, Equatable, Sendable {
     let email: String
     let password: String
+}
+
+struct SocialSignInRequest: Codable, Equatable, Sendable {
+    let provider: String
+    let idToken: String
+    var name: String?
+
+    enum CodingKeys: String, CodingKey {
+        case provider
+        case idToken = "id_token"
+        case name
+    }
 }
 
 struct RegisterRequest: Codable, Equatable, Sendable {

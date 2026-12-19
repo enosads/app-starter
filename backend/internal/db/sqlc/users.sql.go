@@ -69,6 +69,17 @@ func (q *Queries) DeleteUserRoles(ctx context.Context, userID uuid.UUID) error {
 	return err
 }
 
+const dropPassword = `-- name: DropPassword :exec
+UPDATE users
+SET password_hash = NULL, updated_at = now()
+WHERE id = $1
+`
+
+func (q *Queries) DropPassword(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.Exec(ctx, dropPassword, id)
+	return err
+}
+
 const getUserByEmail = `-- name: GetUserByEmail :one
 SELECT id, name, email, password_hash, created_at, updated_at, deleted_at, email_verified_at, photo_key FROM users
 WHERE email = $1 AND deleted_at IS NULL

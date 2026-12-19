@@ -28,6 +28,15 @@ func businessError(log *slog.Logger, err error) error {
 		return errorf(http.StatusUnauthorized, "invalid_session", err.Error())
 	case errors.Is(err, auth.ErrInvalidCode):
 		return errorf(http.StatusBadRequest, "invalid_code", err.Error())
+	case errors.Is(err, auth.ErrProviderOff):
+		return errorf(http.StatusServiceUnavailable, "provider_off", err.Error())
+	case errors.Is(err, auth.ErrProviderUnreachable):
+		log.Error("the sign-in provider did not answer", "err", err)
+		return errorf(http.StatusServiceUnavailable, "provider_unreachable", auth.ErrProviderUnreachable.Error())
+	case errors.Is(err, auth.ErrSocialTokenInvalid):
+		return errorf(http.StatusUnauthorized, "social_token_invalid", err.Error())
+	case errors.Is(err, auth.ErrProviderEmailMissing):
+		return errorf(http.StatusUnprocessableEntity, "provider_email_missing", err.Error())
 	case errors.Is(err, auth.ErrEmailNotSent):
 		return errorf(http.StatusBadGateway, "email_not_sent", err.Error())
 	case errors.Is(err, auth.ErrWrongPassword):

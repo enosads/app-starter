@@ -16,6 +16,9 @@ final class AuthSession {
     /// Preenchido quando o servidor recusa esta versão do app (ADR 10).
     private(set) var requiredUpdate: AppRelease?
 
+    /// Os provedores ligados no servidor (ADR 15). Nulo até ele responder.
+    private(set) var signInOptions: SignInOptions?
+
     init(api: APIClient = .shared, cache: ReadCache = .shared) {
         self.api = api
         self.cache = cache
@@ -34,6 +37,7 @@ final class AuthSession {
     func refresh() async {
         if let info: AppInfo = try? await api.get("/v1/app") {
             FeatureFlags.shared.apply(info.features)
+            signInOptions = info.signIn
             Notifications.shared.offered = info.pushPlatforms.contains("ios")
             requiredUpdate = info.ios.flatMap {
                 AppVersion.isBelow(AppVersion.installed, minimum: $0.minVersion) ? $0 : nil
@@ -69,6 +73,12 @@ final class AuthSession {
         try await enter(api.send(
             "POST", "/v1/auth/login", body: LoginRequest(email: email, password: password), auth: .none
         ))
+    }
+
+    func signIn(with identity: SocialAuth.Identity) async throws {
+        try await enter(api.send("POST", "/v1/auth/social", body: SocialSignInRequest(
+            provider: identity.provider, idToken: identity.token, name: identity.name
+        ), auth: .none))
     }
 
     func signUp(name: String, email: String, password: String) async throws {
@@ -147,14 +157,15 @@ final class AuthSession {
     }
 
     /// O servidor derruba todas as sessões, inclusive esta: entra de novo com a senha nova.
-    func changePassword(current: String, new: String) async throws {
+    /// Quem só entra com Google ou Apple não tem a atual: está criando a primeira.
+    func changePassword(current: String?, new: String) async throws {
         let _: APIClient.Empty = try await api.send(
             "PUT", "/v1/me/password", body: ChangePasswordRequest(newPassword: new, currentPassword: current)
         )
         if let email = user?.email { try await signIn(email: email, password: new) }
     }
 
-    func deleteAccount(password: String) async throws {
+    func deleteAccount(password: String?) async throws {
         let _: APIClient.Empty = try await api.send("DELETE", "/v1/me", body: PasswordRequest(password: password))
         await leave()
     }

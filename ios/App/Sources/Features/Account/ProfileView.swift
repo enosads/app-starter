@@ -72,7 +72,7 @@ struct ProfileView: View {
             }
         }
         Section {
-            NavigationLink("Change password") { ChangePasswordView() }
+            NavigationLink(user.hasPassword ? "Change password" : "Create password") { ChangePasswordView() }
             NavigationLink("Delete account") { DeleteAccountView() }
             Button("Sign out", role: .destructive) { Task { await session.signOut() } }
         }

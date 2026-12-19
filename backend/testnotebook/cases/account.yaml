@@ -12,6 +12,8 @@ paths:
   - "android/app/src/main/java/com/example/starter/data/TokenStore.kt"
   - "android/app/src/main/java/com/example/starter/data/Api.kt"
   - "backend/internal/auth/**"
+  - "ios/App/Sources/Core/SocialAuth.swift"
+  - "android/app/src/main/java/com/example/starter/data/SocialAuth.kt"
   - "backend/internal/authz/**"
   - "backend/internal/api/legal*"
   - "backend/internal/api/legal/**"
@@ -110,3 +112,28 @@ cases:
       - Try to sign in again with the same email and password.
     expected: >-
       The app goes back to having no account, and signing in answers "wrong email or password".
+
+  - id: account.google
+    title: Sign in with Google
+    platforms: [ios, android]
+    audience: everyone
+    requirements: [RF-17]
+    steps:
+      - Sign out, tap Sign in and then Sign in with Google.
+      - Choose a Google account that never entered this app.
+      - In Profile, tap Create password, create one, sign out and sign in with it.
+    expected: >-
+      The first time creates the account with the name from Google, and there is no invitation to confirm the
+      email. The new password opens the same account.
+
+  - id: account.apple
+    title: Sign in with Apple
+    platforms: [ios]
+    audience: everyone
+    requirements: [RF-17]
+    steps:
+      - Sign out, tap Sign in and then Sign in with Apple. Choose to hide the email.
+      - In Profile, tap Delete account.
+    expected: >-
+      The account opens with your name and an address ending in privaterelay.appleid.com. Deleting it does not
+      ask for a password.

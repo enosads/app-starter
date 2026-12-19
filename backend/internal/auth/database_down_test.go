@@ -39,7 +39,7 @@ func TestDatabaseDownDoesNotKillTheSession(t *testing.T) {
 		wantInvalid bool
 	}{"missing account": {pgx.ErrNoRows, true}, "database down": {down, false}} {
 		t.Run(name, func(t *testing.T) {
-			s := NewService(brokenUsers{err: c.err}, nil, nil, slog.New(slog.DiscardHandler), nil, 0, 0, 0)
+			s := NewService(brokenUsers{err: c.err}, nil, nil, nil, slog.New(slog.DiscardHandler), nil, 0, 0, 0)
 			if _, err := s.Refresh(context.Background(), "token"); errors.Is(err, ErrInvalidToken) != c.wantInvalid {
 				t.Errorf("refresh: %v", err)
 			}

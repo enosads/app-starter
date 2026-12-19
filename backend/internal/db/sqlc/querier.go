@@ -30,6 +30,7 @@ type Querier interface {
 	// Uso único e prazo no mesmo UPDATE: dois navegadores trocando o mesmo código
 	// ao mesmo tempo, só um recebe a linha. Quem chama é a página de entrada.
 	ConsumeTestSignInCode(ctx context.Context, codeHash []byte) (uuid.UUID, error)
+	CreateAuthIdentity(ctx context.Context, arg CreateAuthIdentityParams) error
 	// A fatia de exemplo (avisos).
 	CreateNote(ctx context.Context, arg CreateNoteParams) (Note, error)
 	CreatePasswordReset(ctx context.Context, arg CreatePasswordResetParams) (PasswordReset, error)
@@ -48,15 +49,18 @@ type Querier interface {
 	DeleteExpiredTestSignInCodes(ctx context.Context, userID uuid.UUID) error
 	DeleteNote(ctx context.Context, id uuid.UUID) (int64, error)
 	DeletePush(ctx context.Context, id uuid.UUID) error
+	DeleteUserAuthIdentities(ctx context.Context, userID uuid.UUID) error
 	// O `user_id` impede que uma conta apague o aparelho de outra.
 	DeleteUserDevice(ctx context.Context, arg DeleteUserDeviceParams) error
 	DeleteUserDevices(ctx context.Context, userID uuid.UUID) error
 	DeleteUserRoles(ctx context.Context, userID uuid.UUID) error
+	DropPassword(ctx context.Context, id uuid.UUID) error
 	GetActivePasswordReset(ctx context.Context, userID uuid.UUID) (PasswordReset, error)
 	GetRefreshTokenByHash(ctx context.Context, tokenHash []byte) (RefreshToken, error)
 	GetTestRun(ctx context.Context, id uuid.UUID) (TestRun, error)
 	GetUserByEmail(ctx context.Context, email string) (User, error)
 	GetUserByID(ctx context.Context, id uuid.UUID) (User, error)
+	GetUserByIdentity(ctx context.Context, arg GetUserByIdentityParams) (User, error)
 	GrantUserRole(ctx context.Context, arg GrantUserRoleParams) error
 	IncrementResetAttempts(ctx context.Context, id uuid.UUID) (int32, error)
 	InvalidateUserPasswordResets(ctx context.Context, userID uuid.UUID) error

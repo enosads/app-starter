@@ -47,7 +47,9 @@ type Deps struct {
 	// Legal é quem responde pelo app nas páginas de privacidade e termos (ADR 13).
 	Legal LegalInfo
 	// Push nulo é o app sem notificação (ADR 14).
-	Push   *push.Service
+	Push *push.Service
+	// SignIn diz aos apps que botões de entrar mostrar (ADR 15).
+	SignIn SignInOptions
 	Mailer mail.Mailer
 	// MailEnabled diz se existe mailer que entrega na caixa de alguém.
 	MailEnabled bool
@@ -82,6 +84,7 @@ type Server struct {
 	health            *health.Monitor
 	legal             LegalInfo
 	push              *push.Service
+	signIn            SignInOptions
 	iosRelease        *AppRelease
 	androidRelease    *AppRelease
 }
@@ -107,6 +110,7 @@ func NewServer(d Deps) *Server {
 		health:        d.Health,
 		legal:         d.Legal,
 		push:          d.Push,
+		signIn:        d.SignIn,
 		iosRelease:    d.IOSRelease, androidRelease: d.AndroidRelease,
 	}
 }
@@ -149,6 +153,7 @@ type userJSON struct {
 	Email string    `json:"email" example:"maria@example.com"`
 	// O app mostra o convite a confirmar enquanto for falso (ADR 12).
 	EmailVerified bool      `json:"email_verified" doc:"Whether the person proved the email is theirs"`
+	HasPassword   bool      `json:"has_password" doc:"False for someone who only signs in with Google or Apple"`
 	PhotoURL      string    `json:"photo_url,omitempty" doc:"Missing for someone with no photo"`
 	Roles         []string  `json:"roles" doc:"The user's permissions. Empty for someone who has none — this is how the app decides to hide management actions"`
 	CreatedAt     time.Time `json:"created_at"`
@@ -164,7 +169,8 @@ type sessionJSON struct {
 func (s *Server) userJSON(ctx context.Context, u sqlc.User) userJSON {
 	return userJSON{
 		ID: u.ID, Name: u.Name, Email: u.Email, EmailVerified: u.EmailVerifiedAt != nil,
-		PhotoURL: s.photoURL(u), Roles: s.userRoles(ctx, u), CreatedAt: u.CreatedAt,
+		HasPassword: u.PasswordHash != nil,
+		PhotoURL:    s.photoURL(u), Roles: s.userRoles(ctx, u), CreatedAt: u.CreatedAt,
 	}
 }
 
@@ -225,7 +231,16 @@ type appOutput struct {
 		IOS           *AppRelease     `json:"ios,omitempty" doc:"Missing when no iPhone version is refused"`
 		Android       *AppRelease     `json:"android,omitempty" doc:"Missing when no Android version is refused"`
 		PushPlatforms []string        `json:"push_platforms" doc:"Where this server can send notifications. The app only offers them when its platform is here"`
+		SignIn        SignInOptions   `json:"sign_in" doc:"The ways to sign in besides the password"`
 	}
+}
+
+// SignInOptions são os provedores ligados neste servidor. Os client IDs são públicos por natureza,
+// e vêm daqui para o app não precisar de versão nova quando um deles mudar.
+type SignInOptions struct {
+	GoogleIOSClientID string `json:"google_ios_client_id,omitempty" doc:"Missing when Google is off on iPhone"`
+	GoogleWebClientID string `json:"google_web_client_id,omitempty" doc:"The one Android uses. Missing when Google is off there"`
+	Apple             bool   `json:"apple" doc:"Only the iPhone offers it"`
 }
 
 // AppRelease é o aviso de "atualize o app" de uma plataforma (ADR 10).
@@ -243,6 +258,7 @@ func (s *Server) getApp(ctx context.Context, _ *struct{}) (*appOutput, error) {
 		out.Body.PushPlatforms = s.push.Platforms()
 	}
 	out.Body.IOS, out.Body.Android = s.iosRelease, s.androidRelease
+	out.Body.SignIn = s.signIn
 	return out, nil
 }
 
@@ -282,6 +298,22 @@ type loginInput struct {
 
 func (s *Server) login(ctx context.Context, in *loginInput) (*sessionOutput, error) {
 	sess, err := s.svc.Login(ctx, in.Body.Email, in.Body.Password)
+	if err != nil {
+		return nil, businessError(s.log, err)
+	}
+	return &sessionOutput{Body: s.sessionJSON(ctx, sess)}, nil
+}
+
+type socialInput struct {
+	Body struct {
+		Provider string `json:"provider" enum:"google,apple"`
+		IDToken  string `json:"id_token" doc:"The identity token the provider gave the app"`
+		Name     string `json:"name,omitempty" doc:"Only for a new account. Apple tells the app the name once, outside the token"`
+	}
+}
+
+func (s *Server) social(ctx context.Context, in *socialInput) (*sessionOutput, error) {
+	sess, err := s.svc.LoginWithProvider(ctx, sqlc.AuthProvider(in.Body.Provider), in.Body.IDToken, in.Body.Name)
 	if err != nil {
 		return nil, businessError(s.log, err)
 	}

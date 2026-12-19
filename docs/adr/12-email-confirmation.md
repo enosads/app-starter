@@ -13,7 +13,8 @@ pessoa. O app precisa saber quais endereços são de verdade.
    depende do serviço de e-mail, e quem digitou o e-mail de outro não faz o app escrever para um estranho.
 3. **Seis dígitos, 30 minutos, cinco tentativas**, e pedir outro aposenta o anterior. A tentativa se conta na mesma
    consulta que lê o código, para tentativas simultâneas não furarem o teto.
-4. **Redefinir a senha também confirma**: o código chegou ao mesmo endereço.
+4. **Redefinir a senha também confirma**: o código chegou ao mesmo endereço. Entrar com Google ou Apple também
+   ([ADR 15](15-social-sign-in.md)).
 5. **O template não exige confirmação para nada.** Quando uma ação do seu app pedir (convidar alguém, pagar, escrever em
    público), confira `user.EmailVerifiedAt` no handler e responda 403 com um `type` próprio, para o app levar à tela.
 

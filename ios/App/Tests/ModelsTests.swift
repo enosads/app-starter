@@ -32,10 +32,10 @@ final class ModelsTests: XCTestCase {
 
     /// A lista de permissões do app é a mesma do `parseRole` do backend (ADR 04).
     func testRolesMatchTheBackend() throws {
-        let source = try Fixture.repoFile("backend/internal/api/dev.go")
+        let source = try Fixture.repoFile("backend/internal/api/admin.go")
         let pattern = try Regex(#"case sqlc\.Role(\w+):"#, as: (Substring, Substring).self)
         let backend = Set(source.matches(of: pattern).map { $0.output.1.lowercased() })
-        XCTAssertFalse(backend.isEmpty, "the parser found no role in dev.go")
+        XCTAssertFalse(backend.isEmpty, "the parser found no role in admin.go")
         XCTAssertEqual(backend, Set(Role.allCases.map(\.rawValue)))
     }
 

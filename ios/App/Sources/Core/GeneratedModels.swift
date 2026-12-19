@@ -94,6 +94,41 @@ struct NotePage: Codable, Equatable, Sendable {
     }
 }
 
+struct Account: Codable, Equatable, Sendable, Identifiable {
+    let id: UUID
+    let name: String
+    let email: String
+    let roles: [String]
+    var photoUrl: String?
+
+    enum CodingKeys: String, CodingKey {
+        case id
+        case name
+        case email
+        case roles
+        case photoUrl = "photo_url"
+    }
+}
+
+struct AccountPage: Codable, Equatable, Sendable {
+    let accounts: [Account]
+    var nextCursor: String?
+
+    enum CodingKeys: String, CodingKey {
+        case accounts
+        case nextCursor = "next_cursor"
+    }
+}
+
+struct Feature: Codable, Equatable, Sendable {
+    let key: String
+    var enabled: Bool?
+}
+
+struct FeatureList: Codable, Equatable, Sendable {
+    let features: [Feature]
+}
+
 struct TestNotebookSignInCode: Codable, Equatable, Sendable {
     let code: String
 }
@@ -170,6 +205,10 @@ struct ProfileRequest: Codable, Equatable, Sendable {
         case name
         case photoKey = "photo_key"
     }
+}
+
+struct FeatureRequest: Codable, Equatable, Sendable {
+    let enabled: Bool
 }
 
 struct UploadRequest: Codable, Equatable, Sendable {

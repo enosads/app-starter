@@ -21,11 +21,11 @@ São nove elos, e nenhum teste aponta todos de uma vez:
 1. a migração com o `ALTER TYPE role ADD VALUE`, sozinha;
 2. `make sqlc-gen`;
 3. a regra no `internal/authz`, e o teste de que `admin` a contém;
-4. o `case` no `parseRole`, em `internal/api/dev.go`: sem ele a permissão existe no banco e ninguém consegue
+4. o `case` no `parseRole`, em `internal/api/admin.go`: sem ele a permissão existe no banco e ninguém consegue
    concedê-la;
-5. o `enum` na struct de entrada, no mesmo arquivo;
-6. `Role` no `Models.swift`;
-7. `Role` no `Models.kt`;
+5. o `enum` na struct de entrada do `internal/api/dev.go`;
+6. `Role` no `Models.swift`, e o nome dela no `AdminView.swift`;
+7. `Role` no `Models.kt`, com o nome dela;
 8. a matriz no [`01-requirements.md`](01-requirements.md#matriz-de-permissões);
 9. o caso no notebook, com `needs: ["permission:<nome>"]`.
 
@@ -36,7 +36,7 @@ e não revoga permissão nem desliga a rota.
 
 - Nasce em três arquivos no mesmo commit: `knownFlags` (`features.go`), `factoryDefaults` (`Flags.swift`) e
   `factoryDefaults` (`Flags.kt`).
-- Liga-se com `PUT /v1/features/{key}`, por quem tem `admin`. Os apps releem ao voltar para a frente.
+- Liga-se em Profile → Administration → Features, por quem tem `admin`. Os apps releem ao voltar para a frente.
 - Quando o recurso entrar de vez, **apague-a nos três**, e a tela primeiro: tirar a chave e deixar o `if`
   prende o recurso no último valor guardado.
 - Link direto para uma tela escondida segue a bandeira, ou vira a única porta aberta para uma coisa fechada.

@@ -65,6 +65,9 @@ struct ProfileView: View {
         }
         if user.can(.tests) {
             Section {
+                if user.can(.admin) {
+                    NavigationLink { AdminView() } label: { Label("Administration", systemImage: "gearshape") }
+                }
                 Button("Test notebook", systemImage: "checklist") { Task { await openNotebook() } }
             }
         }

@@ -72,13 +72,9 @@ type featureFlagOutput struct {
 func (s *Server) putFeatureFlag(
 	ctx context.Context, in *putFeatureFlagInput,
 ) (*featureFlagOutput, error) {
-	actor, err := s.actorFrom(ctx)
+	actor, err := s.requireAdmin(ctx)
 	if err != nil {
-		return nil, businessError(s.log, err)
-	}
-	if !actor.CanAdminister() {
-		return nil, errorf(http.StatusForbidden, "forbidden",
-			"you do not have permission to turn app features on or off")
+		return nil, err
 	}
 
 	key := strings.TrimSpace(in.Key)
@@ -93,9 +89,8 @@ func (s *Server) putFeatureFlag(
 		)
 	}
 
-	author := userIn(ctx).ID
 	row, err := s.q.UpsertFeatureFlag(ctx, sqlc.UpsertFeatureFlagParams{
-		Key: key, Enabled: in.Body.Enabled, UpdatedBy: &author,
+		Key: key, Enabled: in.Body.Enabled, UpdatedBy: &actor.UserID,
 	})
 	if err != nil {
 		return nil, businessError(s.log, err)

@@ -1,5 +1,6 @@
 package com.example.starter.data
 
+import androidx.annotation.StringRes
 import com.example.starter.R
 import java.time.OffsetDateTime
 import kotlinx.serialization.KSerializer
@@ -22,10 +23,10 @@ object OffsetDateTimeSerializer : KSerializer<OffsetDateTime> {
  * As permissões (ADR 04). [ADMIN] contém as demais. O `RoleParityTest` confere esta lista
  * com o `parseRole` do backend.
  */
-enum class Role(val wire: String) {
-    ADMIN("admin"),
-    PUBLISH("publish"),
-    TESTS("tests"),
+enum class Role(val wire: String, @StringRes val title: Int, @StringRes val explanation: Int) {
+    ADMIN("admin", R.string.administrator, R.string.can_do_everything_including_changing),
+    PUBLISH("publish", R.string.publish_notes, R.string.writes_and_deletes_notes),
+    TESTS("tests", R.string.test_the_app, R.string.opens_the_test_notebook),
 }
 
 /** `roles` é texto cru: permissão nova no servidor não pode derrubar a leitura da conta num app antigo. */

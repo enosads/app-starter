@@ -7,6 +7,10 @@
   "Upload": { "name": "Upload", "omit": ["public_url", "expires_at"] },
   "NoteJSON": { "name": "Note" },
   "ListNotesOutputBody": { "name": "NotePage" },
+  "AccountJSON": { "name": "Account" },
+  "ListAccountsOutputBody": { "name": "AccountPage" },
+  "FeatureJSON": { "name": "Feature" },
+  "ListFeaturesOutputBody": { "name": "FeatureList" },
   "TestSignInCodeOutputBody": { "name": "TestNotebookSignInCode", "omit": ["expires_at"] },
 
   "LoginInputBody": { "name": "LoginRequest" },
@@ -19,6 +23,7 @@
   "ConfirmEmailInputBody": { "name": "EmailCodeRequest" },
   "ChangePasswordInputBody": { "name": "ChangePasswordRequest" },
   "UpdateMeInputBody": { "name": "ProfileRequest" },
+  "PutFeatureFlagInputBody": { "name": "FeatureRequest" },
   "PresignInputBody": { "name": "UploadRequest" },
   "PresignFile": { "name": "UploadFile" },
   "DeleteMeInputBody": { "name": "PasswordRequest" },

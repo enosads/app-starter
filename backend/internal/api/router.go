@@ -18,6 +18,7 @@ const (
 	tagProfile = "Profile"
 	tagNotes   = "Notes"
 	tagMedia   = "Media"
+	tagAdmin   = "Administration"
 	tagTests   = "Test notebook"
 	tagDev     = "Development"
 )
@@ -82,6 +83,7 @@ func (s *Server) build() (chi.Router, huma.API) {
 	s.pushRoutes(api)
 	s.noteRoutes(api, limits)
 	s.mediaRoutes(api)
+	s.adminRoutes(api)
 	s.testNotebookRoutes(api)
 	s.developmentRoutes(api, r)
 	return r, api

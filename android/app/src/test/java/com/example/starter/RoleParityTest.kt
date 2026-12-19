@@ -1,6 +1,7 @@
 package com.example.starter
 
-import com.example.starter.data.Role import com.example.starter.data.can
+import com.example.starter.data.Role
+import com.example.starter.data.can
 import com.example.starter.data.User
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -11,9 +12,9 @@ import org.junit.Test
 class RoleParityTest {
     @Test
     fun rolesMatchTheBackend() {
-        val backend = Regex("""case sqlc\.Role(\w+):""").findAll(repoFile("backend/internal/api/dev.go"))
+        val backend = Regex("""case sqlc\.Role(\w+):""").findAll(repoFile("backend/internal/api/admin.go"))
             .map { it.groupValues[1].replace(Regex("(?<=.)(?=\\p{Lu})"), "_").lowercase() }.toSet()
-        assertTrue("the parser found no role in dev.go", backend.isNotEmpty())
+        assertTrue("the parser found no role in admin.go", backend.isNotEmpty())
         assertEquals(backend, Role.entries.map { it.wire }.toSet())
     }
 

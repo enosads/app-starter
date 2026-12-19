@@ -1,0 +1,2 @@
+cases: [operations.permissions, operations.feature-flag]
+note: Administrators manage permissions and features from Profile.

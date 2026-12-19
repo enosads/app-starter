@@ -57,11 +57,11 @@ type Querier interface {
 	GetTestRun(ctx context.Context, id uuid.UUID) (TestRun, error)
 	GetUserByEmail(ctx context.Context, email string) (User, error)
 	GetUserByID(ctx context.Context, id uuid.UUID) (User, error)
-	// Usada só pela rota de promoção de desenvolvimento. Em produção, a primeira
-	// permissão é concedida por SQL (README); a tela de gestão é uma fatia sua.
 	GrantUserRole(ctx context.Context, arg GrantUserRoleParams) error
 	IncrementResetAttempts(ctx context.Context, id uuid.UUID) (int32, error)
 	InvalidateUserPasswordResets(ctx context.Context, userID uuid.UUID) error
+	// A busca da administração. `strpos`, e não `ILIKE`: o `_` e o `%` digitados são texto comum.
+	ListAccounts(ctx context.Context, arg ListAccountsParams) ([]ListAccountsRow, error)
 	// As bandeiras de recurso. A leitura viaja dentro do `GET /v1/app`, que o app já
 	// busca no boot: uma rota própria seria uma segunda ida ao servidor.
 	// Chave que ninguém gravou **não aparece**, e é isso que faz o cliente cair no
@@ -96,6 +96,7 @@ type Querier interface {
 	ReleaseTestFix(ctx context.Context, arg ReleaseTestFixParams) error
 	RevokeRefreshToken(ctx context.Context, id uuid.UUID) error
 	RevokeUserRefreshTokens(ctx context.Context, userID uuid.UUID) error
+	RevokeUserRole(ctx context.Context, arg RevokeUserRoleParams) error
 	RotateRefreshToken(ctx context.Context, arg RotateRefreshTokenParams) error
 	SaveDevice(ctx context.Context, arg SaveDeviceParams) error
 	SaveEmailConfirmation(ctx context.Context, arg SaveEmailConfirmationParams) error

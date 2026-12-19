@@ -36,21 +36,6 @@ func (s *Server) devPromote(ctx context.Context, in *devPromoteInput) (*struct{}
 	return nil, nil
 }
 
-// parseRole lê uma permissão concedível. Os testes leem os `case` daqui por
-// regex: permissão nova entra como um `case` por linha, e também no `enum` acima.
-func parseRole(raw string) (sqlc.Role, bool) {
-	switch role := sqlc.Role(raw); role {
-	case sqlc.RoleAdmin:
-		return role, true
-	case sqlc.RolePublish:
-		return role, true
-	case sqlc.RoleTests:
-		return role, true
-	default:
-		return "", false
-	}
-}
-
 // --- armazenamento de mídia em desenvolvimento ---
 
 // devMediaRoutes registra o PUT e o GET que fazem do driver de dev um

@@ -73,6 +73,34 @@ data class NotePage(
 )
 
 @Serializable
+data class Account(
+    val id: String,
+    val name: String,
+    val email: String,
+    val roles: List<String>,
+    @SerialName("photo_url")
+    val photoUrl: String? = null,
+)
+
+@Serializable
+data class AccountPage(
+    val accounts: List<Account>,
+    @SerialName("next_cursor")
+    val nextCursor: String? = null,
+)
+
+@Serializable
+data class Feature(
+    val key: String,
+    val enabled: Boolean? = null,
+)
+
+@Serializable
+data class FeatureList(
+    val features: List<Feature>,
+)
+
+@Serializable
 data class TestNotebookSignInCode(
     val code: String,
 )
@@ -141,6 +169,11 @@ data class ProfileRequest(
     val name: String? = null,
     @SerialName("photo_key")
     val photoKey: String? = null,
+)
+
+@Serializable
+data class FeatureRequest(
+    val enabled: Boolean,
 )
 
 @Serializable

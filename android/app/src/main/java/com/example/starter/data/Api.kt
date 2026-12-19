@@ -84,6 +84,21 @@ interface Api {
     @DELETE("v1/notes/{id}")
     suspend fun deleteNote(@Path("id") id: String): Response<Unit>
 
+    @GET("v1/admin/users")
+    suspend fun accounts(@Query("query") query: String, @Query("cursor") cursor: String? = null): AccountPage
+
+    @PUT("v1/admin/users/{id}/roles/{role}")
+    suspend fun grantRole(@Path("id") id: String, @Path("role") role: String): Account
+
+    @DELETE("v1/admin/users/{id}/roles/{role}")
+    suspend fun revokeRole(@Path("id") id: String, @Path("role") role: String): Account
+
+    @GET("v1/admin/features")
+    suspend fun features(): FeatureList
+
+    @PUT("v1/features/{key}")
+    suspend fun setFeature(@Path("key") key: String, @Body body: FeatureRequest): Response<Unit>
+
     /** O código de uso único que leva ao test notebook (ADR 03). */
     @POST("v1/test-notebook/sign-in-code")
     suspend fun testNotebookSignInCode(): TestNotebookSignInCode

@@ -91,7 +91,7 @@ func TestResolve(t *testing.T) {
 	}
 	if !slices.Equal(ids, []string{
 		"notes.publish", "operations.minimum-version", "operations.notebook-sign-in",
-		"operations.feature-flag", "operations.readyz",
+		"operations.feature-flag", "operations.permissions", "operations.readyz",
 	}) {
 		t.Fatalf("got %v", ids)
 	}

@@ -45,6 +45,9 @@ reaproveitado**: o test notebook cita estes números em `requirements:`, e um te
 - **RF-11 Prontidão.** O servidor diz se consegue trabalhar (`/readyz`), separado de estar vivo
   (`/healthz`) ([ADR 02](adr/02-observability.md)).
 
+- **RF-16 Administração.** Quem tem `admin` acha uma pessoa pelo nome ou e-mail, dá e tira permissões, e liga e desliga
+  funções, no Perfil. Vale na hora. Ninguém tira o próprio `admin`.
+
 ## Matriz de permissões
 
 | Ação | Sem conta | Com conta | `publish` | `tests` | `admin` |
@@ -53,6 +56,7 @@ reaproveitado**: o test notebook cita estes números em `requirements:`, e um te
 | Publicar e apagar avisos | — | — | sim | — | sim |
 | Test notebook | — | — | — | sim | sim |
 | Ligar e desligar bandeira | — | — | — | — | sim |
+| Ver as contas, dar e tirar permissão | — | — | — | — | sim |
 
 `admin` contém as demais. O detalhe está na [ADR 04](adr/04-roles.md).
 

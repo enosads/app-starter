@@ -132,9 +132,9 @@ func TestPasswordResetGateIsWiredInMain(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	line := regexp.MustCompile(`PasswordResetEnabled:\s*(.+),`).FindSubmatch(source)
+	line := regexp.MustCompile(`EmailCodesEnabled:\s*(.+),`).FindSubmatch(source)
 	if line == nil {
-		t.Fatal("main.go does not turn on PasswordResetEnabled")
+		t.Fatal("main.go does not turn on EmailCodesEnabled")
 	}
 	if v := string(line[1]); !strings.Contains(v, "MailConfigured()") || !strings.Contains(v, `cfg.Env != "prod"`) {
 		t.Errorf("the gate changed its condition: %s", v)
@@ -179,7 +179,7 @@ func TestPasswordResetDoesNotRevealAccounts(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			svc := auth.NewService(q, nil, brokenMailer{}, log, []byte("secret"), time.Minute, time.Hour, time.Minute)
-			s := &Server{svc: svc, log: log, passwordResetEnabled: true}
+			s := &Server{svc: svc, log: log, emailCodesEnabled: true}
 			if _, err := s.forgotPassword(context.Background(), in); err != nil {
 				t.Fatalf("want 204, got %v", err)
 			}

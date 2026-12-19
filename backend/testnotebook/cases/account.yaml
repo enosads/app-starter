@@ -48,6 +48,18 @@ cases:
       On the second device the sign-in sheet comes up over the screen, saying the session expired. The
       notes stay visible behind it.
 
+  - id: account.confirm-email
+    title: Confirm the email with the code
+    platforms: [ios, android]
+    audience: everyone
+    requirements: [RF-12]
+    steps:
+      - With an account whose email you can read, go to Profile → Confirm email and tap Send code.
+      - Type a wrong code and confirm. Then type the one that arrived.
+    expected: >-
+      The wrong code says "invalid or expired code" and the screen stays open. With the right one you go back to
+      Profile, and Confirm email is no longer there.
+
   - id: account.delete
     title: Delete the account
     platforms: [ios, android]

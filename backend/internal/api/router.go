@@ -76,7 +76,7 @@ func (s *Server) build() (chi.Router, huma.API) {
 	s.healthRoutes(api)
 	s.appRoutes(api, limits)
 	s.authRoutes(api, limits)
-	s.profileRoutes(api)
+	s.profileRoutes(api, limits)
 	s.noteRoutes(api, limits)
 	s.mediaRoutes(api)
 	s.testNotebookRoutes(api)

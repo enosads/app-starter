@@ -38,6 +38,9 @@ struct ProfileView: View {
                 Text(user.name).font(.headline)
                 Text(user.email).foregroundStyle(Palette.supportingText)
             }
+            if !user.emailVerified {
+                NavigationLink("Confirm email") { ConfirmEmailView(email: user.email) }
+            }
         }
         if user.can(.tests) {
             Section {

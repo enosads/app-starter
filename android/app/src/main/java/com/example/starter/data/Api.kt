@@ -51,6 +51,12 @@ interface Api {
     @GET("v1/me")
     suspend fun me(): User
 
+    @POST("v1/me/email/code")
+    suspend fun sendEmailCode(): Response<Unit>
+
+    @POST("v1/me/email/confirm")
+    suspend fun confirmEmail(@Body body: EmailCodeRequest): User
+
     @PUT("v1/me/password")
     suspend fun changePassword(@Body body: ChangePasswordRequest): Response<Unit>
 

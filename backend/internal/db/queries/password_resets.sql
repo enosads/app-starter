@@ -26,3 +26,6 @@ WHERE id = $1;
 UPDATE password_resets
 SET used_at = now()
 WHERE user_id = $1 AND used_at IS NULL;
+
+-- name: DeleteExpiredPasswordResets :execrows
+DELETE FROM password_resets WHERE expires_at < now() - interval '7 days';

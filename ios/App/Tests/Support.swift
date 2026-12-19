@@ -55,7 +55,7 @@ final class StubServer: URLProtocol {
 
 enum Fixture {
     static let user = """
-    {"id":"11111111-2222-3333-4444-555555555555","name":"Ana","email":"ana@example.com","roles":["publish"]}
+    {"id":"11111111-2222-3333-4444-555555555555","name":"Ana","email":"ana@example.com","email_verified":false,"roles":["publish"]}
     """
     static let session = """
     {"access_token":"fresh","refresh_token":"r2","user":\(user)}

@@ -22,7 +22,16 @@ struct User: Codable, Equatable, Sendable, Identifiable {
     let id: UUID
     let name: String
     let email: String
+    let emailVerified: Bool
     let roles: [String]
+
+    enum CodingKeys: String, CodingKey {
+        case id
+        case name
+        case email
+        case emailVerified = "email_verified"
+        case roles
+    }
 }
 
 struct Session: Codable, Equatable, Sendable {
@@ -98,6 +107,10 @@ struct ResetPasswordRequest: Codable, Equatable, Sendable {
         case code
         case newPassword = "new_password"
     }
+}
+
+struct EmailCodeRequest: Codable, Equatable, Sendable {
+    let code: String
 }
 
 struct ChangePasswordRequest: Codable, Equatable, Sendable {

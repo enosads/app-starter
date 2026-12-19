@@ -1,0 +1,2 @@
+cases: [account.confirm-email, account.sign-up]
+note: Profile now invites you to confirm your email with a code.

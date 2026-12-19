@@ -220,6 +220,10 @@ func (s *Service) ResetPassword(ctx context.Context, email, code, newPassword st
 		if err := q.UpdatePassword(ctx, sqlc.UpdatePasswordParams{ID: user.ID, PasswordHash: &hash}); err != nil {
 			return fmt.Errorf("updating password: %w", err)
 		}
+		// O código chegou ao e-mail dela: serve também de confirmação (ADR 12).
+		if _, err := q.MarkEmailVerified(ctx, user.ID); err != nil {
+			return fmt.Errorf("marking the email as confirmed: %w", err)
+		}
 		// Troca de senha derruba todas as sessões existentes.
 		if err := q.RevokeUserRefreshTokens(ctx, user.ID); err != nil {
 			return fmt.Errorf("revoking sessions: %w", err)

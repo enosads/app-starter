@@ -38,11 +38,12 @@ type Deps struct {
 	// MediaEnabled é falso quando não há armazenamento utilizável: o presign
 	// responde 503 e o resto da API segue funcionando.
 	MediaEnabled bool
-	// PasswordResetEnabled diz se dá para **entregar** o código de redefinição.
+	// EmailCodesEnabled diz se dá para **entregar** um código: o de redefinir a senha e o de
+	// confirmar o e-mail.
 	// Em dev é sempre verdadeiro (o `mail.LogMailer` escreve o código no
 	// terminal); em produção exige mailer de verdade — ver `forgotPassword`.
-	PasswordResetEnabled bool
-	Mailer               mail.Mailer
+	EmailCodesEnabled bool
+	Mailer            mail.Mailer
 	// MailEnabled diz se existe mailer que entrega na caixa de alguém.
 	MailEnabled bool
 	// PublicBaseURL é a raiz pública do servidor, para os links que saem dele.
@@ -58,39 +59,39 @@ type Deps struct {
 }
 
 type Server struct {
-	svc                  *auth.Service
-	q                    sqlc.Querier
-	pool                 *pgxpool.Pool
-	log                  *slog.Logger
-	media                media.Storage
-	relaxLimits          bool
-	clientIPHeader       string
-	devRoutes            bool
-	mediaEnabled         bool
-	passwordResetEnabled bool
-	mailer               mail.Mailer
-	mailEnabled          bool
-	publicBaseURL        string
-	sessionSecret        []byte
-	authz                *authz.Loader
-	health               *health.Monitor
-	iosRelease           *AppRelease
-	androidRelease       *AppRelease
+	svc               *auth.Service
+	q                 sqlc.Querier
+	pool              *pgxpool.Pool
+	log               *slog.Logger
+	media             media.Storage
+	relaxLimits       bool
+	clientIPHeader    string
+	devRoutes         bool
+	mediaEnabled      bool
+	emailCodesEnabled bool
+	mailer            mail.Mailer
+	mailEnabled       bool
+	publicBaseURL     string
+	sessionSecret     []byte
+	authz             *authz.Loader
+	health            *health.Monitor
+	iosRelease        *AppRelease
+	androidRelease    *AppRelease
 }
 
 func NewServer(d Deps) *Server {
 	return &Server{
-		svc:                  d.Auth,
-		q:                    d.Queries,
-		pool:                 d.Pool,
-		log:                  d.Log,
-		media:                d.Media,
-		relaxLimits:          d.RelaxLimits,
-		clientIPHeader:       d.ClientIPHeader,
-		devRoutes:            d.DevRoutes,
-		mediaEnabled:         d.MediaEnabled,
-		passwordResetEnabled: d.PasswordResetEnabled,
-		mailer:               d.Mailer,
+		svc:               d.Auth,
+		q:                 d.Queries,
+		pool:              d.Pool,
+		log:               d.Log,
+		media:             d.Media,
+		relaxLimits:       d.RelaxLimits,
+		clientIPHeader:    d.ClientIPHeader,
+		devRoutes:         d.DevRoutes,
+		mediaEnabled:      d.MediaEnabled,
+		emailCodesEnabled: d.EmailCodesEnabled,
+		mailer:            d.Mailer,
 		// A conjunção aqui é o que poupa cada handler de conferir as duas coisas.
 		mailEnabled:   d.MailEnabled && d.Mailer != nil,
 		publicBaseURL: strings.TrimSuffix(d.PublicBaseURL, "/"),
@@ -134,11 +135,13 @@ func validationError(message string) error {
 // --- payloads ---
 
 type userJSON struct {
-	ID        uuid.UUID `json:"id" format:"uuid"`
-	Name      string    `json:"name" example:"Maria Silva"`
-	Email     string    `json:"email" example:"maria@example.com"`
-	Roles     []string  `json:"roles" doc:"The user's permissions. Empty for someone who has none — this is how the app decides to hide management actions"`
-	CreatedAt time.Time `json:"created_at"`
+	ID    uuid.UUID `json:"id" format:"uuid"`
+	Name  string    `json:"name" example:"Maria Silva"`
+	Email string    `json:"email" example:"maria@example.com"`
+	// O app mostra o convite a confirmar enquanto for falso (ADR 12).
+	EmailVerified bool      `json:"email_verified" doc:"Whether the person proved the email is theirs"`
+	Roles         []string  `json:"roles" doc:"The user's permissions. Empty for someone who has none — this is how the app decides to hide management actions"`
+	CreatedAt     time.Time `json:"created_at"`
 }
 
 type sessionJSON struct {
@@ -149,7 +152,10 @@ type sessionJSON struct {
 }
 
 func (s *Server) userJSON(ctx context.Context, u sqlc.User) userJSON {
-	return userJSON{ID: u.ID, Name: u.Name, Email: u.Email, Roles: s.userRoles(ctx, u), CreatedAt: u.CreatedAt}
+	return userJSON{
+		ID: u.ID, Name: u.Name, Email: u.Email, EmailVerified: u.EmailVerifiedAt != nil,
+		Roles: s.userRoles(ctx, u), CreatedAt: u.CreatedAt,
+	}
 }
 
 // userRoles lista as permissões do usuário. Vai junto no /v1/me e na sessão:
@@ -291,7 +297,7 @@ func (s *Server) forgotPassword(ctx context.Context, in *forgotPasswordInput) (*
 	//
 	// 503 não vaza nada sobre a conta: ele é sobre a configuração do servidor, e
 	// sai **antes** de qualquer consulta.
-	if !s.passwordResetEnabled {
+	if !s.emailCodesEnabled {
 		return nil, errorf(http.StatusServiceUnavailable, "password_reset_unavailable",
 			"password reset by email is unavailable at the moment")
 	}
@@ -338,6 +344,33 @@ type userOutput struct {
 
 func (s *Server) me(ctx context.Context, _ *struct{}) (*userOutput, error) {
 	return &userOutput{Body: s.userJSON(ctx, userIn(ctx))}, nil
+}
+
+// sendEmailCode manda o código que confirma o e-mail. Como na redefinição de senha, sem mailer
+// de verdade o código iria para o log.
+func (s *Server) sendEmailCode(ctx context.Context, _ *struct{}) (*struct{}, error) {
+	if !s.emailCodesEnabled {
+		return nil, errorf(http.StatusServiceUnavailable, "email_unavailable",
+			"confirming the email is unavailable at the moment")
+	}
+	if err := s.svc.SendEmailCode(ctx, userIn(ctx)); err != nil {
+		return nil, businessError(s.log, err)
+	}
+	return nil, nil
+}
+
+type confirmEmailInput struct {
+	Body struct {
+		Code string `json:"code" doc:"6-digit code sent by email"`
+	}
+}
+
+func (s *Server) confirmEmail(ctx context.Context, in *confirmEmailInput) (*userOutput, error) {
+	user, err := s.svc.ConfirmEmail(ctx, userIn(ctx).ID, in.Body.Code)
+	if err != nil {
+		return nil, businessError(s.log, err)
+	}
+	return &userOutput{Body: s.userJSON(ctx, user)}, nil
 }
 
 type changePasswordInput struct {

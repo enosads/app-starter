@@ -16,3 +16,4 @@ Uma ADR por decisão que tem **alternativa descartada e custo para voltar atrás
 | 09 | [Modelos gerados do contrato](09-generated-models.md) |
 | 10 | [Versão mínima do app](10-minimum-version.md) |
 | 11 | [Os textos moram fora do código](11-translations.md) |
+| 12 | [Confirmar o e-mail](12-email-confirmation.md) |

@@ -183,12 +183,12 @@ func run(cfg config.Config) error {
 		DevRoutes:      devMode,
 		// Em dev o `LogMailer` entrega o código no terminal; em produção, sem
 		// mailer de verdade, a rota recusa em vez de escrever o código no log.
-		PasswordResetEnabled: cfg.MailConfigured() || cfg.Env != "prod",
-		Mailer:               mailer,
-		MailEnabled:          cfg.MailConfigured(),
-		PublicBaseURL:        cfg.PublicBaseURL,
-		SessionSecret:        cfg.JWTSecret,
-		Health:               mon,
+		EmailCodesEnabled: cfg.MailConfigured() || cfg.Env != "prod",
+		Mailer:            mailer,
+		MailEnabled:       cfg.MailConfigured(),
+		PublicBaseURL:     cfg.PublicBaseURL,
+		SessionSecret:     cfg.JWTSecret,
+		Health:            mon,
 	})
 	// A hora em que cada declaração de reteste chegou (ADR 03). Falhar não
 	// derruba a subida: o notebook só deixa de saber o que pedir de novo.

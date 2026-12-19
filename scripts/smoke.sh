@@ -92,6 +92,9 @@ check "/v1/me belongs to whoever signed in" "$EMAIL" "$(field "$(body GET /v1/me
 check "without a token, /v1/me returns 401" 401 "$(status GET /v1/me)"
 check "the session renews" 200 "$(status POST /v1/auth/refresh "{\"refresh_token\":\"$REFRESH\"}")"
 
+check "asking for the code that confirms the email returns 204" 204 "$(status POST /v1/me/email/code "" "$ACCESS")"
+check "a wrong code returns 400" 400 "$(status POST /v1/me/email/confirm '{"code":"wrong"}' "$ACCESS")"
+
 echo "== notes: publish, read without an account, delete"
 NOTE="{\"title\":\"Note $RUN\",\"body\":\"Note text.\"}"
 check "without permission, publishing returns 403" 403 "$(status POST /v1/notes "$NOTE" "$ACCESS")"

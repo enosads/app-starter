@@ -39,6 +39,18 @@ func (q *Queries) CreatePasswordReset(ctx context.Context, arg CreatePasswordRes
 	return i, err
 }
 
+const deleteExpiredPasswordResets = `-- name: DeleteExpiredPasswordResets :execrows
+DELETE FROM password_resets WHERE expires_at < now() - interval '7 days'
+`
+
+func (q *Queries) DeleteExpiredPasswordResets(ctx context.Context) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteExpiredPasswordResets)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const getActivePasswordReset = `-- name: GetActivePasswordReset :one
 SELECT id, user_id, code_hash, expires_at, attempts, used_at, created_at FROM password_resets
 WHERE user_id = $1

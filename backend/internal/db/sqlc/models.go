@@ -55,6 +55,15 @@ func (ns NullRole) Value() (driver.Value, error) {
 	return string(ns.Role), nil
 }
 
+type EmailConfirmation struct {
+	ID        uuid.UUID
+	UserID    uuid.UUID
+	CodeHash  []byte
+	ExpiresAt time.Time
+	Attempts  int32
+	CreatedAt time.Time
+}
+
 type FeatureFlag struct {
 	Key       string
 	Enabled   bool
@@ -130,13 +139,14 @@ type TestTouchedSeen struct {
 }
 
 type User struct {
-	ID           uuid.UUID
-	Name         string
-	Email        string
-	PasswordHash *string
-	CreatedAt    time.Time
-	UpdatedAt    time.Time
-	DeletedAt    *time.Time
+	ID              uuid.UUID
+	Name            string
+	Email           string
+	PasswordHash    *string
+	CreatedAt       time.Time
+	UpdatedAt       time.Time
+	DeletedAt       *time.Time
+	EmailVerifiedAt *time.Time
 }
 
 type UserRole struct {

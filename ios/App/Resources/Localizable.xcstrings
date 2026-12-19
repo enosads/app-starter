@@ -2,6 +2,7 @@
   "sourceLanguage" : "en",
   "strings" : {
     "6-digit code" : {},
+    "By creating an account you agree to the terms of use and the privacy policy." : {},
     "Cancel" : {},
     "Change password" : {},
     "Change password and sign in" : {},
@@ -60,6 +61,7 @@
     "Notes" : {},
     "OK" : {},
     "Password" : {},
+    "Privacy policy" : {},
     "Profile" : {},
     "Publish" : {},
     "Publish note" : {},
@@ -69,6 +71,7 @@
     "Share note" : {},
     "Sign in" : {},
     "Sign out" : {},
+    "Terms of use" : {},
     "Test notebook" : {},
     "Text" : {},
     "The account and your data are deleted, and this cannot be undone." : {},

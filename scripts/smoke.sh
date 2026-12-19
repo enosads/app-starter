@@ -82,6 +82,8 @@ READYZ=$(body GET /readyz)
 check "the database responds" True "$(field "$READYZ" "['db_ok']")"
 check "the schema is the one in this build" True "$(field "$READYZ" "['schema_ok']")"
 
+for PAGE in privacy terms delete-account; do check "/$PAGE opens without an account" 200 "$(status GET "/$PAGE")"; done
+
 echo "== account and session"
 SESSION=$(new_account member)
 ACCESS=$(field "$SESSION" "['access_token']")

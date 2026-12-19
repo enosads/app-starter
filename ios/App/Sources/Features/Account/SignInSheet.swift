@@ -59,6 +59,14 @@ struct SignInSheet: View {
                     }
                     if let error { Text(error).foregroundStyle(Palette.errorText) }
                 }
+                if mode == .signUp {
+                    // As lojas pedem o aceite antes de a conta existir.
+                    Section {
+                        Text("By creating an account you agree to the terms of use and the privacy policy.")
+                        Link("Terms of use", destination: Config.termsURL)
+                        Link("Privacy policy", destination: Config.privacyURL)
+                    }
+                }
                 Section {
                     Button(action) { Task { await submit() } }.disabled(sending)
                     switch mode {

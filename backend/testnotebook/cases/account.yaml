@@ -12,6 +12,8 @@ paths:
   - "android/app/src/main/java/com/example/starter/data/Api.kt"
   - "backend/internal/auth/**"
   - "backend/internal/authz/**"
+  - "backend/internal/api/legal*"
+  - "backend/internal/api/legal/**"
 cases:
   - id: account.sign-up
     title: Create an account in the app
@@ -59,6 +61,17 @@ cases:
     expected: >-
       The wrong code says "invalid or expired code" and the screen stays open. With the right one you go back to
       Profile, and Confirm email is no longer there.
+
+  - id: account.legal
+    title: Read the privacy policy and the terms
+    platforms: [ios, android]
+    audience: everyone
+    requirements: [RF-13]
+    steps:
+      - With no account, open the Profile tab and tap Privacy policy. Go back and tap Terms of use.
+      - Tap Sign in, then Create account, and look for the two links there.
+    expected: >-
+      Each link opens its page in the browser, readable in light and dark mode, with a contact email.
 
   - id: account.delete
     title: Delete the account

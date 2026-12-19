@@ -8,7 +8,7 @@ para onde mora o detalhe. É **reescrito** a cada fatia, nunca acrescentado.
 - **Fatia em andamento:** nenhuma. O repositório acabou de sair do template, com a fatia de exemplo
   ([0.1](slices/0.1-notes.md)). Copie o [modelo](slices/TEMPLATE.md) para começar a primeira.
 - **Produção:** ainda não publicada.
-- **Última migração:** 0005.
+- **Última migração:** 0006.
 
 ## Onde mora cada coisa
 

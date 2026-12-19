@@ -50,3 +50,18 @@ cases:
       - Turn on airplane mode, close the app and open it again.
     expected: >-
       The same list appears, with a banner saying the content is the last saved one.
+
+  - id: notes.push
+    title: Receive a notification of a new note
+    platforms: [ios, android]
+    audience: everyone
+    needs: [second-account, "permission:publish"]
+    requirements: [RF-14]
+    steps:
+      - You need two phones with different accounts. On the first, go to Profile → Turn on notifications and allow it.
+      - Lock the first phone. On the second, publish a note.
+      - Tap the notification on the first phone.
+      - On the first phone, sign out. On the second, publish another note.
+    expected: >-
+      The first note arrives as a notification, and only on the first phone; tapping it opens Notes. After signing out,
+      nothing arrives. If Profile has no such button, this server has no push credential for your system.

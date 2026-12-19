@@ -16,6 +16,7 @@ exemplo (um mural de avisos) feita nos três lados, para você copiar o formato 
 | **Test notebook** | os casos em YAML no repositório, a página que qualquer pessoa usa no celular, as marcas no banco, e o erro marcado virando PR em rascunho |
 | **Testes** | unidade, paridade entre os três lados, schema, smoke de ponta a ponta, gate do deploy |
 | **CI e entrega** (GitHub Actions, Fly.io, TestFlight) | um workflow de PR com sete checks, deploy que confere cada máquina e volta sozinho, versão do app calculada pelos commits |
+| **Notificações** | push direto na Apple e no Google, com fila, nova tentativa e desligado até haver credencial ([ADR 14](docs/adr/14-push.md)) |
 | **Operação** | `/healthz` e `/readyz` separados, alarme no Pushover e no e-mail, sonda de fora num Cloudflare Worker, ambiente de homologação |
 | **Documentação** | requisitos numerados, ADRs, roteiro por fatia, uma pendência por arquivo, com teto de linhas cobrado no CI |
 
@@ -76,6 +77,7 @@ Cada parte liga separada, e o que não foi ligado fica pulado no CI, sem erro.
 | **Deploy do backend** (Fly.io) | variáveis `FLY_DEPLOY=1` e `FLY_APP`; secret `FLY_API_TOKEN` |
 | **TestFlight** | variáveis `TESTFLIGHT=1` e `APPLE_TEAM_ID`; secrets `APP_STORE_CONNECT_PRIVATE_KEY`, `APP_STORE_CONNECT_KEY_ID` e `APP_STORE_CONNECT_ISSUER_ID`; e a primeira tag, `app-v0.1.0` |
 | **Google Play** | variável `PLAY=1`; secrets `UPLOAD_KEYSTORE_BASE64`, `UPLOAD_STORE_PASSWORD`, `UPLOAD_KEY_ALIAS`, `UPLOAD_KEY_PASSWORD` e `PLAY_SERVICE_ACCOUNT_JSON`. O primeiro `.aab` sobe à mão no console ([ADR 01](docs/adr/01-pr-and-cicd.md)) |
+| **Notificações** | secret `GOOGLE_SERVICES_JSON`, para o envio ao Play. O resto é no servidor e nos consoles ([ADR 14](docs/adr/14-push.md)) |
 | **Erro do notebook vira PR** | secret `ANTHROPIC_API_KEY` (e `TEST_NOTEBOOK_PR_TOKEN`, para o CI rodar sozinho nesse PR); no backend, `GITHUB_DISPATCH_TOKEN` e `GITHUB_REPO` |
 | **Máquina própria no CI** | variáveis `LINUX_RUNNER` e `IOS_RUNNER`. Só em repositório **privado** |
 

@@ -8,6 +8,8 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class AppInfo(
     val features: Map<String, Boolean>,
+    @SerialName("push_platforms")
+    val pushPlatforms: List<String>,
     val android: AppRelease? = null,
     val ios: AppRelease? = null,
 )
@@ -91,6 +93,20 @@ data class ResetPasswordRequest(
     val code: String,
     @SerialName("new_password")
     val newPassword: String,
+)
+
+@Serializable
+data class DeviceRequest(
+    val token: String,
+    val platform: String,
+)
+
+@Serializable
+data class SignOutRequest(
+    @SerialName("refresh_token")
+    val refreshToken: String,
+    @SerialName("device_token")
+    val deviceToken: String? = null,
 )
 
 @Serializable

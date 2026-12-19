@@ -52,10 +52,12 @@
     <string name="the_other_devices_you_signed_in_on">The other devices you signed in on will ask for the new password.</string>
     <string name="this_version_no_longer_works_install_the">This version no longer works. Install the latest one to continue.</string>
     <string name="title">Title</string>
+    <string name="turn_on_notifications">Turn on notifications</string>
     <string name="update">Update</string>
     <string name="update_the_app">Update the app</string>
     <string name="we_sent_a_code_to">We sent a code to %1$s.</string>
     <string name="we_will_send_a_code_to">We will send a code to %1$s.</string>
+    <string name="you_are_told_when_there_is_a_new_note">You are told when there is a new note.</string>
     <string name="you_can_read_the_notes_without_an">You can read the notes without an account.</string>
     <string name="your_session_expired_sign_in_again_to">Your session expired. Sign in again to continue.</string>
 </resources>

@@ -180,8 +180,13 @@ class AuthRepository(private val tokens: TokenVault, private val baseUrl: String
 
     /** Avisar o servidor é gentileza: sem rede, sai do mesmo jeito. */
     suspend fun signOut() {
-        tokens.refreshToken?.let { token -> runCatching { call { logout(RefreshRequest(token)) } } }
+        tokens.refreshToken?.let { token -> runCatching { call { logout(SignOutRequest(refreshToken = token, deviceToken = Notifications.deviceToken)) } } }
         tokens.clear()
+    }
+
+    /** Falhar aqui não é erro de tela: a próxima abertura repete. */
+    suspend fun registerDevice(token: String) {
+        runCatching { call { registerDevice(DeviceRequest(token = token, platform = "android")) } }
     }
 
     /** Apaga a credencial **sem avisar**: é a saída deliberada. */

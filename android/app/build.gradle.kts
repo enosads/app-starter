@@ -17,6 +17,10 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
 }
 
+// Notificações (ADR 14). Com o plugin e sem o arquivo, o build falha; por isso ele só entra junto
+// do arquivo, que fica fora do git. O arquivo tem de listar também o pacote `.homolog`.
+if (file("google-services.json").exists()) apply(plugin = "com.google.gms.google-services")
+
 android {
     namespace = "com.example.starter"
     compileSdk {
@@ -126,6 +130,8 @@ dependencies {
     implementation(libs.retrofit.kotlinx.serialization)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.okhttp)
+    implementation(platform(libs.firebase.bom))
+    implementation(libs.firebase.messaging)
     testImplementation(libs.junit)
     testImplementation(libs.okhttp.mockwebserver)
 }

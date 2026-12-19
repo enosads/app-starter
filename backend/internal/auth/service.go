@@ -225,7 +225,7 @@ func (s *Service) ResetPassword(ctx context.Context, email, code, newPassword st
 			return fmt.Errorf("marking the email as confirmed: %w", err)
 		}
 		// Troca de senha derruba todas as sessões existentes.
-		if err := q.RevokeUserRefreshTokens(ctx, user.ID); err != nil {
+		if err := endSessions(ctx, q, user.ID); err != nil {
 			return fmt.Errorf("revoking sessions: %w", err)
 		}
 		return nil
@@ -266,7 +266,7 @@ func (s *Service) ChangePassword(ctx context.Context, userID uuid.UUID, current,
 		// Troca de senha derruba todas as sessões existentes — a mesma regra do
 		// reset, e pelo mesmo motivo: se a troca foi porque a senha vazou, deixar
 		// de pé a sessão de quem a usou é não ter trocado nada.
-		if err := q.RevokeUserRefreshTokens(ctx, userID); err != nil {
+		if err := endSessions(ctx, q, userID); err != nil {
 			return fmt.Errorf("revoking sessions: %w", err)
 		}
 		return nil
@@ -296,7 +296,7 @@ func (s *Service) DeleteAccount(ctx context.Context, userID uuid.UUID, password 
 		if err := q.AnonymizeUser(ctx, userID); err != nil {
 			return fmt.Errorf("anonymizing user: %w", err)
 		}
-		if err := q.RevokeUserRefreshTokens(ctx, userID); err != nil {
+		if err := endSessions(ctx, q, userID); err != nil {
 			return fmt.Errorf("revoking sessions: %w", err)
 		}
 		return nil
@@ -315,4 +315,12 @@ func (s *Service) ValidateAccess(token string) (uuid.UUID, error) {
 func isUniqueViolation(err error) bool {
 	var pgErr *pgconn.PgError
 	return errors.As(err, &pgErr) && pgErr.Code == "23505"
+}
+
+// endSessions encerra todas as sessões da pessoa, e cala os aparelhos que as tinham (ADR 14).
+func endSessions(ctx context.Context, q sqlc.Querier, userID uuid.UUID) error {
+	if err := q.RevokeUserRefreshTokens(ctx, userID); err != nil {
+		return err
+	}
+	return q.DeleteUserDevices(ctx, userID)
 }

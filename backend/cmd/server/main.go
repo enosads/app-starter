@@ -23,6 +23,7 @@ import (
 	"github.com/enosads/app-starter/backend/internal/health"
 	"github.com/enosads/app-starter/backend/internal/mail"
 	"github.com/enosads/app-starter/backend/internal/media"
+	"github.com/enosads/app-starter/backend/internal/push"
 	"github.com/enosads/app-starter/backend/internal/testfix"
 	"github.com/enosads/app-starter/backend/testnotebook"
 )
@@ -139,6 +140,25 @@ func run(cfg config.Config) error {
 			}).Start(ctx, 5*time.Minute)
 		mon.RegisterWorker(testfix.LockKey, "notebook auto-fix queue", 20*time.Minute)
 	}
+
+	senders := map[string]push.Sender{}
+	if cfg.APNs.Configured() {
+		if senders[push.IOS], err = push.NewAPNs(cfg.APNs); err != nil {
+			return err
+		}
+	}
+	if cfg.FCMServiceAccountJSON != "" {
+		if senders[push.Android], err = push.NewFCM(ctx, cfg.FCMServiceAccountJSON); err != nil {
+			return err
+		}
+	}
+	pushes := push.New(pool, log, senders)
+	if len(senders) == 0 {
+		log.Info("no APNS_KEY_P8 and no FCM_SERVICE_ACCOUNT_JSON: the app runs without notifications")
+	} else {
+		pushes.Start(ctx, 30*time.Second)
+		mon.RegisterWorker(push.LockKey, "notifications", 10*time.Minute)
+	}
 	mon.Start(ctx)
 
 	// Faltar R2 em produção avisa, mas não impede o boot: só o envio de foto cai.
@@ -179,6 +199,7 @@ func run(cfg config.Config) error {
 
 	server := api.NewServer(api.Deps{
 		Legal: legal,
+		Push:  pushes,
 		Auth: auth.NewService(queries, pool, mailer, log, cfg.JWTSecret,
 			cfg.AccessTokenTTL, cfg.RefreshTTL, cfg.ResetTTL),
 		Queries:        queries,

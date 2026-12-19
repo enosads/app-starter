@@ -34,12 +34,16 @@ final class AuthSession {
     func refresh() async {
         if let info: AppInfo = try? await api.get("/v1/app") {
             FeatureFlags.shared.apply(info.features)
+            Notifications.shared.offered = info.pushPlatforms.contains("ios")
             requiredUpdate = info.ios.flatMap {
                 AppVersion.isBelow(AppVersion.installed, minimum: $0.minVersion) ? $0 : nil
             }
         }
         guard await api.hasSession else { return }
-        if let me: User = try? await api.get("/v1/me", auth: .required) { user = me }
+        if let me: User = try? await api.get("/v1/me", auth: .required) {
+            user = me
+            await registerDevice()
+        }
     }
 
     // MARK: - Entrar
@@ -49,6 +53,16 @@ final class AuthSession {
         await cache.clear()
         user = session.user
         expired = false
+        await registerDevice()
+    }
+
+    /// Liga este aparelho à conta (ADR 14). Chamado quando a conta **ou** o token chega: a ordem
+    /// entre os dois não é garantida. Falhar aqui não é erro de tela, e a próxima abertura repete.
+    func registerDevice() async {
+        guard user != nil, let token = Notifications.shared.deviceToken else { return }
+        let _: APIClient.Empty? = try? await api.send(
+            "PUT", "/v1/me/device", body: DeviceRequest(token: token, platform: "ios")
+        )
     }
 
     func signIn(email: String, password: String) async throws {
@@ -90,7 +104,7 @@ final class AuthSession {
     func signOut() async {
         if let token = await api.refreshToken {
             let _: APIClient.Empty? = try? await api.send(
-                "POST", "/v1/auth/logout", body: RefreshRequest(refreshToken: token)
+                "POST", "/v1/auth/logout", body: SignOutRequest(refreshToken: token, deviceToken: Notifications.shared.deviceToken)
             )
         }
         await leave()

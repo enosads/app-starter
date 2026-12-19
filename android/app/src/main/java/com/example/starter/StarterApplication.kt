@@ -3,6 +3,7 @@ package com.example.starter
 import android.app.Application
 import com.example.starter.data.AuthRepository
 import com.example.starter.data.FeatureFlags
+import com.example.starter.data.Notifications
 import com.example.starter.data.ReadCache
 import com.example.starter.data.TokenStore
 import java.io.File
@@ -19,6 +20,7 @@ class StarterApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         FeatureFlags.start(this)
+        Notifications.createChannel(this)
         cache = ReadCache(File(cacheDir, "read-cache"))
         repository = AuthRepository(TokenStore(this), BuildConfig.API_BASE_URL)
     }

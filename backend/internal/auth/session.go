@@ -58,7 +58,7 @@ func (s *Service) Refresh(ctx context.Context, refreshToken string) (Session, er
 			if replaced == 0 {
 				s.log.Warn("refresh token reuse detected", "user_id", record.UserID)
 				refused = true
-				if err := q.RevokeUserRefreshTokens(ctx, record.UserID); err != nil {
+				if err := endSessions(ctx, q, record.UserID); err != nil {
 					return fmt.Errorf("revoking the sessions: %w", err)
 				}
 				return nil

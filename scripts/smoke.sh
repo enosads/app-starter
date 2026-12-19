@@ -158,6 +158,13 @@ check "the page has a CSP, and no script" ok \
   "$(python3 -c "import sys; h=sys.argv[1]; print('ok' if 'content-security-policy' in h and 'script-src' not in h else 'missing')" "$HEADERS")"
 check "closing the run returns 200" 200 "$(status POST "/v1/test-notebook/runs/$RUN_ID/close" "" "$TESTER")"
 
+echo "== notifications"
+DEVICE="{\"token\":\"smoke-$RUN\",\"platform\":\"ios\"}"
+check "registering the device returns 204" 204 "$(status PUT /v1/me/device "$DEVICE" "$ACCESS")"
+check "and it asks for a session" 401 "$(status PUT /v1/me/device "$DEVICE")"
+check "the app knows which platforms have notifications" ok \
+  "$(python3 -c "import json,sys; print('ok' if isinstance(json.loads(sys.argv[1])['push_platforms'], list) else 'missing')" "$(body GET /v1/app)")"
+
 echo "== deleting the account (and cleaning up this run)"
 CONFIRM="{\"password\":\"$PASSWORD\"}"
 check "deleting returns 204" 204 "$(status DELETE /v1/me "$CONFIRM" "$ACCESS")"

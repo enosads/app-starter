@@ -10,6 +10,8 @@ import (
 	"regexp"
 	"strings"
 	"time"
+
+	"github.com/enosads/app-starter/backend/internal/push"
 )
 
 type Config struct {
@@ -44,6 +46,10 @@ type Config struct {
 	// Quem responde pelo app nas páginas de privacidade e termos (ADR 13).
 	OperatorName string
 	ContactEmail string
+
+	// Notificações push (ADR 14). Cada plataforma liga sozinha.
+	APNs                  push.APNsConfig
+	FCMServiceAccountJSON string
 
 	// Mídia (Cloudflare R2). Sem credencial, o driver de desenvolvimento guarda
 	// os arquivos em disco e os serve por /v1/dev/media/*.
@@ -88,6 +94,14 @@ func Load() (Config, error) {
 		PushoverUser:  strings.TrimSpace(os.Getenv("PUSHOVER_USER")),
 		AlertEmailTo:  strings.TrimSpace(os.Getenv("ALERT_EMAIL_TO")),
 		AlertEnv:      env("ALERT_ENV", env("ENV", "dev")),
+
+		APNs: push.APNsConfig{
+			KeyP8:  strings.ReplaceAll(os.Getenv("APNS_KEY_P8"), `\n`, "\n"),
+			KeyID:  strings.TrimSpace(os.Getenv("APNS_KEY_ID")),
+			TeamID: strings.TrimSpace(os.Getenv("APNS_TEAM_ID")),
+			Topic:  env("APNS_TOPIC", "com.example.starter"),
+		},
+		FCMServiceAccountJSON: os.Getenv("FCM_SERVICE_ACCOUNT_JSON"),
 
 		OperatorName: strings.TrimSpace(os.Getenv("OPERATOR_NAME")),
 		ContactEmail: strings.TrimSpace(os.Getenv("CONTACT_EMAIL")),

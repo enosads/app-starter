@@ -47,6 +47,7 @@ targets:
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         APP_DISPLAY_NAME: Starter
         TARGETED_DEVICE_FAMILY: "1"
+        CODE_SIGN_ENTITLEMENTS: App/Starter.entitlements
       configs:
         Homolog:
           PRODUCT_BUNDLE_IDENTIFIER: com.example.starter.homolog

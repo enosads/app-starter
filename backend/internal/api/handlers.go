@@ -16,6 +16,7 @@ import (
 	"github.com/enosads/app-starter/backend/internal/health"
 	"github.com/enosads/app-starter/backend/internal/mail"
 	"github.com/enosads/app-starter/backend/internal/media"
+	"github.com/enosads/app-starter/backend/internal/push"
 )
 
 // Deps são as dependências do servidor. É um struct, e não uma lista de
@@ -44,7 +45,9 @@ type Deps struct {
 	// terminal); em produção exige mailer de verdade — ver `forgotPassword`.
 	EmailCodesEnabled bool
 	// Legal é quem responde pelo app nas páginas de privacidade e termos (ADR 13).
-	Legal  LegalInfo
+	Legal LegalInfo
+	// Push nulo é o app sem notificação (ADR 14).
+	Push   *push.Service
 	Mailer mail.Mailer
 	// MailEnabled diz se existe mailer que entrega na caixa de alguém.
 	MailEnabled bool
@@ -78,6 +81,7 @@ type Server struct {
 	authz             *authz.Loader
 	health            *health.Monitor
 	legal             LegalInfo
+	push              *push.Service
 	iosRelease        *AppRelease
 	androidRelease    *AppRelease
 }
@@ -102,6 +106,7 @@ func NewServer(d Deps) *Server {
 		authz:         authz.NewLoader(d.Queries),
 		health:        d.Health,
 		legal:         d.Legal,
+		push:          d.Push,
 		iosRelease:    d.IOSRelease, androidRelease: d.AndroidRelease,
 	}
 }
@@ -208,9 +213,10 @@ func (s *Server) healthz(_ context.Context, _ *struct{}) (*healthOutput, error) 
 
 type appOutput struct {
 	Body struct {
-		Features map[string]bool `json:"features" doc:"The stored flags. A missing key means 'keep the app's factory value'"`
-		IOS      *AppRelease     `json:"ios,omitempty" doc:"Missing when no iPhone version is refused"`
-		Android  *AppRelease     `json:"android,omitempty" doc:"Missing when no Android version is refused"`
+		Features      map[string]bool `json:"features" doc:"The stored flags. A missing key means 'keep the app's factory value'"`
+		IOS           *AppRelease     `json:"ios,omitempty" doc:"Missing when no iPhone version is refused"`
+		Android       *AppRelease     `json:"android,omitempty" doc:"Missing when no Android version is refused"`
+		PushPlatforms []string        `json:"push_platforms" doc:"Where this server can send notifications. The app only offers them when its platform is here"`
 	}
 }
 
@@ -224,6 +230,10 @@ type AppRelease struct {
 func (s *Server) getApp(ctx context.Context, _ *struct{}) (*appOutput, error) {
 	out := &appOutput{}
 	out.Body.Features = s.currentFlags(ctx)
+	out.Body.PushPlatforms = []string{}
+	if s.push != nil {
+		out.Body.PushPlatforms = s.push.Platforms()
+	}
 	out.Body.IOS, out.Body.Android = s.iosRelease, s.androidRelease
 	return out, nil
 }
@@ -330,12 +340,20 @@ func (s *Server) resetPassword(ctx context.Context, in *resetPasswordInput) (*st
 type logoutInput struct {
 	Body struct {
 		RefreshToken string `json:"refresh_token"`
+		DeviceToken  string `json:"device_token,omitempty" doc:"The device that stops receiving notifications"`
 	}
 }
 
 func (s *Server) logout(ctx context.Context, in *logoutInput) (*struct{}, error) {
 	if err := s.svc.Logout(ctx, userIn(ctx).ID, in.Body.RefreshToken); err != nil {
 		return nil, businessError(s.log, err)
+	}
+	if in.Body.DeviceToken != "" {
+		if err := s.q.DeleteUserDevice(ctx, sqlc.DeleteUserDeviceParams{
+			Token: in.Body.DeviceToken, UserID: userIn(ctx).ID,
+		}); err != nil {
+			return nil, businessError(s.log, err)
+		}
 	}
 	return nil, nil
 }

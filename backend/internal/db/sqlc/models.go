@@ -55,6 +55,16 @@ func (ns NullRole) Value() (driver.Value, error) {
 	return string(ns.Role), nil
 }
 
+type Device struct {
+	ID         uuid.UUID
+	UserID     uuid.UUID
+	Token      string
+	Platform   string
+	ApnsEnv    *string
+	LastSeenAt time.Time
+	CreatedAt  time.Time
+}
+
 type EmailConfirmation struct {
 	ID        uuid.UUID
 	UserID    uuid.UUID
@@ -87,6 +97,17 @@ type PasswordReset struct {
 	Attempts  int32
 	UsedAt    *time.Time
 	CreatedAt time.Time
+}
+
+type PushQueue struct {
+	ID            uuid.UUID
+	DeviceID      uuid.UUID
+	Title         string
+	Body          string
+	Screen        string
+	Attempts      int32
+	NextAttemptAt time.Time
+	CreatedAt     time.Time
 }
 
 type RefreshToken struct {

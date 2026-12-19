@@ -21,6 +21,9 @@ type Querier interface {
 	// na fila, e um terceiro pedido substituiria o segundo em silêncio.
 	// Erro e "caso a revisar" só: uma marca que já voltou a aprovado não conserta nada.
 	ClaimNextTestFix(ctx context.Context, arg ClaimNextTestFixParams) (ClaimNextTestFixRow, error)
+	// Pegar já marca a próxima tentativa, dobrando a espera a cada uma. Quem falha, ou cai no meio,
+	// não precisa gravar mais nada: a linha volta sozinha.
+	ClaimPushes(ctx context.Context, batch int32) ([]ClaimPushesRow, error)
 	// Fechar duas vezes não sobrescreve quem fechou: o WHERE só pega a aberta, e a
 	// linha que não volta é o 409 do handler.
 	CloseTestRun(ctx context.Context, arg CloseTestRunParams) (TestRun, error)
@@ -37,12 +40,17 @@ type Querier interface {
 	CreateTestRun(ctx context.Context, arg CreateTestRunParams) (TestRun, error)
 	CreateTestSignInCode(ctx context.Context, arg CreateTestSignInCodeParams) error
 	CreateUser(ctx context.Context, arg CreateUserParams) (User, error)
+	DeleteDevice(ctx context.Context, id uuid.UUID) error
 	DeleteEmailConfirmation(ctx context.Context, userID uuid.UUID) error
 	DeleteExpiredEmailConfirmations(ctx context.Context) (int64, error)
 	DeleteExpiredPasswordResets(ctx context.Context) (int64, error)
 	DeleteExpiredRefreshTokens(ctx context.Context) (int64, error)
 	DeleteExpiredTestSignInCodes(ctx context.Context, userID uuid.UUID) error
 	DeleteNote(ctx context.Context, id uuid.UUID) (int64, error)
+	DeletePush(ctx context.Context, id uuid.UUID) error
+	// O `user_id` impede que uma conta apague o aparelho de outra.
+	DeleteUserDevice(ctx context.Context, arg DeleteUserDeviceParams) error
+	DeleteUserDevices(ctx context.Context, userID uuid.UUID) error
 	DeleteUserRoles(ctx context.Context, userID uuid.UUID) error
 	GetActivePasswordReset(ctx context.Context, userID uuid.UUID) (PasswordReset, error)
 	GetRefreshTokenByHash(ctx context.Context, tokenHash []byte) (RefreshToken, error)
@@ -78,6 +86,8 @@ type Querier interface {
 	// Quem já provou mantém a data da primeira vez.
 	MarkEmailVerified(ctx context.Context, id uuid.UUID) (User, error)
 	MarkPasswordResetUsed(ctx context.Context, id uuid.UUID) error
+	// Todos os aparelhos, menos os de quem escreveu: ninguém precisa ser avisado do que fez.
+	QueuePushForEveryone(ctx context.Context, arg QueuePushForEveryoneParams) (int64, error)
 	// A primeira vez que este banco viu a declaração. Subir de novo não move a
 	// data: ela é a hora em que a mudança chegou, não a do último boot.
 	RecordTouchedSeen(ctx context.Context, arg RecordTouchedSeenParams) error
@@ -87,7 +97,9 @@ type Querier interface {
 	RevokeRefreshToken(ctx context.Context, id uuid.UUID) error
 	RevokeUserRefreshTokens(ctx context.Context, userID uuid.UUID) error
 	RotateRefreshToken(ctx context.Context, arg RotateRefreshTokenParams) error
+	SaveDevice(ctx context.Context, arg SaveDeviceParams) error
 	SaveEmailConfirmation(ctx context.Context, arg SaveEmailConfirmationParams) error
+	SetDeviceAPNsEnv(ctx context.Context, arg SetDeviceAPNsEnvParams) error
 	// Só alcança o token que ninguém usou. Zero linhas quer dizer que ele já foi trocado ou revogado.
 	SupersedeRefreshToken(ctx context.Context, id uuid.UUID) (int64, error)
 	// Conta a tentativa e devolve o código na mesma consulta: tentativas simultâneas não furam o teto.

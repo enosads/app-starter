@@ -39,7 +39,10 @@ exemplo (um mural de avisos) feita nos três lados, para você copiar o formato 
 4. Reescreva este README, troque ou apague o [`LICENSE`](LICENSE) (seu app não precisa ser aberto), troque o [`docs/01-requirements.md`](docs/01-requirements.md) pelos requisitos do seu app, escreva a
    primeira fatia a partir do [modelo](docs/slices/TEMPLATE.md) e aponte para ela no
    [`docs/04-current-slice.md`](docs/04-current-slice.md).
-5. Quando a sua primeira fatia estiver no ar, apague a de exemplo. Os arquivos dela estão
+5. Troque o ícone provisório: o `AppIcon.png` (1024×1024, sem transparência) em
+   `ios/App/Resources/Assets.xcassets/AppIcon.appiconset/` e, no Android, o
+   `ic_launcher_foreground.xml` e a cor em `values/colors.xml`.
+6. Quando a sua primeira fatia estiver no ar, apague a de exemplo. Os arquivos dela estão
    [listados aqui](docs/slices/0.1-notes.md#apagar-a-fatia-de-exemplo).
 
 ## Rodar na sua máquina

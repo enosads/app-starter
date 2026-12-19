@@ -1,0 +1,2 @@
+cases: [account.saved-password, account.sign-up, notes.*]
+note: On Android, the phone can now save and fill in your password, and the store build is smaller. Go through the main screens once.

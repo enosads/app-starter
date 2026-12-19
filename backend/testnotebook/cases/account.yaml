@@ -36,6 +36,17 @@ cases:
     expected: >-
       "wrong email or password" appears. The screen stays open, with the email filled in.
 
+  - id: account.saved-password
+    title: The phone saves and fills in the password
+    platforms: [ios, android]
+    audience: everyone
+    requirements: [RF-02]
+    steps:
+      - With the phone's password manager on, sign in and accept the offer to save the password.
+      - Sign out, tap Sign in and touch the Email field.
+    expected: >-
+      The phone offers the saved account, and accepting it fills in the email and the password.
+
   - id: account.expired-session
     title: An ended session asks for sign-in without emptying the screen
     platforms: [ios, android]

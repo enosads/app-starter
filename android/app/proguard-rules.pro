@@ -1,0 +1,7 @@
+# As regras do R8 deste app. As das bibliotecas (Retrofit, OkHttp, serialização, Firebase) vêm
+# com elas. Código alcançado **por nome**, em texto, é o que o R8 não enxerga: o teste de JVM
+# roda sem ele, então confira no aparelho com o build de `release`.
+
+# A pilha de uma falha com o arquivo e a linha, e não só o método.
+-keepattributes SourceFile,LineNumberTable
+-renamesourcefileattribute SourceFile

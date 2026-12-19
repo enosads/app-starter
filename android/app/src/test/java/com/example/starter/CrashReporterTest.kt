@@ -48,7 +48,8 @@ class CrashReporterTest {
         val report = Json.decodeFromString(CrashReport.serializer(), file.readText())
         assertEquals("java.lang.IllegalStateException", report.title)
         val lines = report.stack.lines()
-        assertTrue(lines[0], Regex("""com\.example\.starter\.CrashReporterTest\..*\(CrashReporterTest\.kt:\d+\)""").matches(lines[0]))
+        assertTrue(lines[0], lines[0].startsWith("com.example.starter.CrashReporterTest."))
+        assertTrue(lines[0], Regex(""".* \(CrashReporterTest\.kt:\d+\)""").matches(lines[0]))
         assertTrue("only the app's lines have a number", lines.none { "(" in it && "com.example.starter" !in it })
     }
 

@@ -15,7 +15,7 @@ import (
 const createRefreshToken = `-- name: CreateRefreshToken :one
 INSERT INTO refresh_tokens (user_id, token_hash, expires_at)
 VALUES ($1, $2, $3)
-RETURNING id, user_id, token_hash, expires_at, created_at, revoked_at, replaced_by
+RETURNING id, user_id, token_hash, expires_at, created_at, revoked_at, replaced_by, superseded
 `
 
 type CreateRefreshTokenParams struct {
@@ -35,6 +35,7 @@ func (q *Queries) CreateRefreshToken(ctx context.Context, arg CreateRefreshToken
 		&i.CreatedAt,
 		&i.RevokedAt,
 		&i.ReplacedBy,
+		&i.Superseded,
 	)
 	return i, err
 }
@@ -53,7 +54,7 @@ func (q *Queries) DeleteExpiredRefreshTokens(ctx context.Context) (int64, error)
 }
 
 const getRefreshTokenByHash = `-- name: GetRefreshTokenByHash :one
-SELECT id, user_id, token_hash, expires_at, created_at, revoked_at, replaced_by FROM refresh_tokens
+SELECT id, user_id, token_hash, expires_at, created_at, revoked_at, replaced_by, superseded FROM refresh_tokens
 WHERE token_hash = $1
 `
 
@@ -68,6 +69,30 @@ func (q *Queries) GetRefreshTokenByHash(ctx context.Context, tokenHash []byte) (
 		&i.CreatedAt,
 		&i.RevokedAt,
 		&i.ReplacedBy,
+		&i.Superseded,
+	)
+	return i, err
+}
+
+const lockRefreshToken = `-- name: LockRefreshToken :one
+SELECT id, user_id, token_hash, expires_at, created_at, revoked_at, replaced_by, superseded FROM refresh_tokens
+WHERE token_hash = $1
+FOR UPDATE
+`
+
+// Trava a linha até o fim da transação: renovações simultâneas do mesmo token entram em fila.
+func (q *Queries) LockRefreshToken(ctx context.Context, tokenHash []byte) (RefreshToken, error) {
+	row := q.db.QueryRow(ctx, lockRefreshToken, tokenHash)
+	var i RefreshToken
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.TokenHash,
+		&i.ExpiresAt,
+		&i.CreatedAt,
+		&i.RevokedAt,
+		&i.ReplacedBy,
+		&i.Superseded,
 	)
 	return i, err
 }
@@ -108,4 +133,19 @@ type RotateRefreshTokenParams struct {
 func (q *Queries) RotateRefreshToken(ctx context.Context, arg RotateRefreshTokenParams) error {
 	_, err := q.db.Exec(ctx, rotateRefreshToken, arg.ID, arg.ReplacedBy)
 	return err
+}
+
+const supersedeRefreshToken = `-- name: SupersedeRefreshToken :execrows
+UPDATE refresh_tokens
+SET revoked_at = now(), superseded = true
+WHERE id = $1 AND revoked_at IS NULL
+`
+
+// Só alcança o token que ninguém usou. Zero linhas quer dizer que ele já foi trocado ou revogado.
+func (q *Queries) SupersedeRefreshToken(ctx context.Context, id uuid.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, supersedeRefreshToken, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }

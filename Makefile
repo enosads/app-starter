@@ -13,7 +13,8 @@ MIGRATE_ON_START ?= 1
 .PHONY: help compose-up compose-down migrate-up migrate-down migrate-create sqlc-gen sqlc-prepare \
         be-build be-test be-run be-lint be-fmt be-tidy smoke deploy-gate-test next-version-test \
         api-docs api-spec api-gen api-check docs-check lang-check lang-check-shrink test-impact \
-        size-check size-check-shrink db-rehearse ios-gen ios-build ios-test android-build android-test
+        size-check size-check-shrink db-rehearse rename-test ios-gen ios-build ios-test \
+        ios-strings ios-strings-check android-build android-test
 
 help:
 	@echo "Backend:"
@@ -34,6 +35,7 @@ help:
 	@echo "  make api-spec         - saves the OpenAPI spec to backend/openapi.json"
 	@echo "iOS:"
 	@echo "  make ios-gen, ios-build, ios-test"
+	@echo "  make ios-strings      - collects the texts of the screens into the translation catalog"
 	@echo "Android:"
 	@echo "  make android-build, android-test"
 	@echo "Rules and delivery:"
@@ -140,6 +142,10 @@ lang-check:
 	./scripts/check-identifier-language.sh $(if $(shell git rev-parse -q --verify origin/main),--touched origin/main)
 
 # Depois de renomear: tira da baseline o que sumiu. Nunca acrescenta.
+# Só existe no template: copia o projeto, troca os nomes e roda as regras na cópia.
+rename-test:
+	./scripts/rename-project-test.sh
+
 lang-check-shrink:
 	./scripts/check-identifier-language.sh --shrink
 

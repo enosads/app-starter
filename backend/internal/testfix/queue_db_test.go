@@ -3,29 +3,22 @@ package testfix
 import (
 	"context"
 	"errors"
-	"os"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/enosads/app-starter/backend/internal/db"
+	"github.com/enosads/app-starter/backend/internal/db/dbtest"
 	"github.com/enosads/app-starter/backend/internal/db/sqlc"
 )
 
 // As consultas da fila contra o Postgres de verdade: é a SQL que decide o teto,
-// o espaçamento e a passagem para erro, e um fake não a exercita. Tudo roda
-// numa transação desfeita no fim, então o banco de desenvolvimento não sofre.
+// o espaçamento e a passagem para erro, e um fake não a exercita.
 func TestQueueAgainstPostgres(t *testing.T) {
-	url := os.Getenv("DATABASE_URL")
-	if url == "" {
-		if os.Getenv("CI") != "" {
-			t.Fatal("no DATABASE_URL in CI: a test that skips itself proves nothing")
-		}
-		t.Skip("no DATABASE_URL")
-	}
 	ctx := context.Background()
-	conn, err := pgx.Connect(ctx, url)
+	conn, err := pgx.Connect(ctx, dbtest.Migrated(t, db.Migrate))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -37,11 +30,6 @@ func TestQueueAgainstPostgres(t *testing.T) {
 	defer tx.Rollback(ctx) //nolint:errcheck // desfazer é o ponto
 	q := sqlc.New(tx)
 
-	// O banco de desenvolvimento pode ter marcas de verdade: a rodada de teste
-	// começa de um quadro limpo (e a transação desfaz).
-	if _, err := tx.Exec(ctx, "DELETE FROM test_results"); err != nil {
-		t.Fatal(err)
-	}
 	user, err := q.CreateUser(ctx, sqlc.CreateUserParams{Name: "Test", Email: uuid.NewString() + "@example.com"})
 	if err != nil {
 		t.Fatal(err)

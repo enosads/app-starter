@@ -78,13 +78,14 @@ jobs:
               - 'ios/**'
               - 'backend/internal/api/dev.go'
               - 'scripts/ios-sim.sh'
+              - 'scripts/ios-strings.py'
               - '.github/workflows/ci.yml'
             probe:
               - 'ops/probe/**'
               - '.github/workflows/ci.yml'
       # O que retestar no notebook (ADR 03): só informa, não reprova.
       - uses: actions/setup-go@v7
-        if: github.event_name == 'pull_request' && steps.filter.outputs.backend == 'true'
+        if: github.event_name == 'workflow_dispatch' || steps.filter.outputs.backend == 'true'
         with:
           go-version-file: backend/go.mod
           cache-dependency-path: backend/go.sum
@@ -112,6 +113,12 @@ jobs:
         run: ./scripts/check-identifier-language.sh --self-test
       - name: Language check
         run: ./scripts/check-identifier-language.sh ${{ github.event_name == 'pull_request' && format('--touched origin/{0}', github.base_ref) || '' }}
+
+      # Só no template: o projeto novo tem de nascer verde. Depois da troca de nomes o script
+      # não existe mais, e o passo é pulado.
+      - name: A freshly renamed project passes its own rules
+        if: (github.event_name == 'workflow_dispatch' || steps.filter.outputs.backend == 'true') && hashFiles('scripts/rename-project-test.sh') != ''
+        run: ./scripts/rename-project-test.sh
 
   # ── Backend ────────────────────────────────────────────────────────────────
 

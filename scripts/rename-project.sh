@@ -83,7 +83,21 @@ for path in filter(None, files.split("\0")):
         if os.path.dirname(target):
             os.makedirs(os.path.dirname(target), exist_ok=True)
         subprocess.run(["git", "mv", path, target], check=True)
+
+# O `make lang-check` reprova português no código, e o nome do app pode ser português. Só ele
+# entra como exceção: o nome inteiro como locução, e cada parte do identificador.
+def words(name):
+    return [w.lower() for w in re.findall(r"[A-Z]+(?=[A-Z][a-z])|[A-Z]?[a-z]+|[A-Z]+", name)]
+
+allowed = {" ".join(words(type_name)), " ".join(words(re.sub(r"[^A-Za-z0-9]", " ", plain))), slug}
+allowed |= {" ".join(words(part)) for part in re.split(r"[./]", bundle + "/" + module)}
+with open("scripts/lang-check/exceptions.txt", "a", encoding="utf-8") as f:
+    f.write("\n# Project name (scripts/rename-project.sh).\n")
+    f.writelines(sorted(f"{name}\n" for name in allowed if len(name) > 2))
 PY
+
+# Já serviu: num projeto com nome próprio, os dois só confundem (o CI pula o que não existe).
+git rm -q --force scripts/rename-project.sh scripts/rename-project-test.sh
 
 # A ordem dos imports mudou com o nome do módulo.
 if command -v gofmt >/dev/null 2>&1; then gofmt -w backend; fi

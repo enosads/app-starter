@@ -178,7 +178,7 @@ func TestPasswordResetDoesNotRevealAccounts(t *testing.T) {
 		"email with no account": querierWithoutAccount{},
 	} {
 		t.Run(name, func(t *testing.T) {
-			svc := auth.NewService(q, brokenMailer{}, log, []byte("secret"), time.Minute, time.Hour, time.Minute)
+			svc := auth.NewService(q, nil, brokenMailer{}, log, []byte("secret"), time.Minute, time.Hour, time.Minute)
 			s := &Server{svc: svc, log: log, passwordResetEnabled: true}
 			if _, err := s.forgotPassword(context.Background(), in); err != nil {
 				t.Fatalf("want 204, got %v", err)

@@ -13,6 +13,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/enosads/app-starter/backend/internal/db/sqlc"
 	"github.com/enosads/app-starter/backend/internal/mail"
@@ -35,6 +36,7 @@ const maxResetAttempts = 5
 
 type Service struct {
 	q          sqlc.Querier
+	pool       *pgxpool.Pool // para as gravações que têm de cair juntas
 	mailer     mail.Mailer
 	log        *slog.Logger
 	jwtSecret  []byte
@@ -43,11 +45,11 @@ type Service struct {
 	resetTTL   time.Duration
 }
 
-func NewService(q sqlc.Querier, mailer mail.Mailer,
+func NewService(q sqlc.Querier, pool *pgxpool.Pool, mailer mail.Mailer,
 	log *slog.Logger, jwtSecret []byte, accessTTL, refreshTTL, resetTTL time.Duration,
 ) *Service {
 	return &Service{
-		q: q, mailer: mailer, log: log,
+		q: q, pool: pool, mailer: mailer, log: log,
 		jwtSecret: jwtSecret, accessTTL: accessTTL, refreshTTL: refreshTTL, resetTTL: resetTTL,
 	}
 }
@@ -119,51 +121,6 @@ func (s *Service) Login(ctx context.Context, email, password string) (Session, e
 		return Session{}, ErrInvalidCredentials
 	}
 	return s.issueSession(ctx, user)
-}
-
-func (s *Service) Refresh(ctx context.Context, refreshToken string) (Session, error) {
-	record, err := s.q.GetRefreshTokenByHash(ctx, HashRefreshToken(refreshToken))
-	if err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return Session{}, ErrInvalidToken
-		}
-		return Session{}, fmt.Errorf("looking up refresh token: %w", err)
-	}
-	if record.RevokedAt != nil {
-		// Token já rotacionado sendo reapresentado = possível roubo.
-		// Revoga todas as sessões do usuário por segurança.
-		s.log.Warn("refresh token reuse detected", "user_id", record.UserID)
-		if err := s.q.RevokeUserRefreshTokens(ctx, record.UserID); err != nil {
-			return Session{}, fmt.Errorf("revoking sessions: %w", err)
-		}
-		return Session{}, ErrInvalidToken
-	}
-	if time.Now().After(record.ExpiresAt) {
-		return Session{}, ErrInvalidToken
-	}
-	user, err := s.q.GetUserByID(ctx, record.UserID)
-	if err != nil {
-		// Só "não existe" mata a sessão. Banco fora respondido como token inválido
-		// vira 401, e 401 na renovação faz o app deslogar a pessoa (ADR 05).
-		if errors.Is(err, pgx.ErrNoRows) {
-			return Session{}, ErrInvalidToken
-		}
-		return Session{}, fmt.Errorf("looking up user: %w", err)
-	}
-	session, err := s.issueSession(ctx, user)
-	if err != nil {
-		return Session{}, err
-	}
-	newRecord, err := s.q.GetRefreshTokenByHash(ctx, HashRefreshToken(session.RefreshToken))
-	if err != nil {
-		return Session{}, fmt.Errorf("finding the new token: %w", err)
-	}
-	if err := s.q.RotateRefreshToken(ctx, sqlc.RotateRefreshTokenParams{
-		ID: record.ID, ReplacedBy: &newRecord.ID,
-	}); err != nil {
-		return Session{}, fmt.Errorf("rotating token: %w", err)
-	}
-	return session, nil
 }
 
 func (s *Service) Logout(ctx context.Context, userID uuid.UUID, refreshToken string) error {
@@ -256,15 +213,21 @@ func (s *Service) ResetPassword(ctx context.Context, email, code, newPassword st
 	if err != nil {
 		return err
 	}
-	if err := s.q.MarkPasswordResetUsed(ctx, reset.ID); err != nil {
-		return fmt.Errorf("marking reset as used: %w", err)
-	}
-	if err := s.q.UpdatePassword(ctx, sqlc.UpdatePasswordParams{ID: user.ID, PasswordHash: &hash}); err != nil {
-		return fmt.Errorf("updating password: %w", err)
-	}
-	// Troca de senha derruba todas as sessões existentes.
-	if err := s.q.RevokeUserRefreshTokens(ctx, user.ID); err != nil {
-		return fmt.Errorf("revoking sessions: %w", err)
+	err = s.inTx(ctx, func(q sqlc.Querier) error {
+		if err := q.MarkPasswordResetUsed(ctx, reset.ID); err != nil {
+			return fmt.Errorf("marking reset as used: %w", err)
+		}
+		if err := q.UpdatePassword(ctx, sqlc.UpdatePasswordParams{ID: user.ID, PasswordHash: &hash}); err != nil {
+			return fmt.Errorf("updating password: %w", err)
+		}
+		// Troca de senha derruba todas as sessões existentes.
+		if err := q.RevokeUserRefreshTokens(ctx, user.ID); err != nil {
+			return fmt.Errorf("revoking sessions: %w", err)
+		}
+		return nil
+	})
+	if err != nil {
+		return err
 	}
 	s.log.Info("password reset", "user_id", user.ID)
 	return nil
@@ -292,14 +255,20 @@ func (s *Service) ChangePassword(ctx context.Context, userID uuid.UUID, current,
 	if err != nil {
 		return err
 	}
-	if err := s.q.UpdatePassword(ctx, sqlc.UpdatePasswordParams{ID: userID, PasswordHash: &hash}); err != nil {
-		return fmt.Errorf("updating password: %w", err)
-	}
-	// Troca de senha derruba todas as sessões existentes — a mesma regra do
-	// reset, e pelo mesmo motivo: se a troca foi porque a senha vazou, deixar
-	// de pé a sessão de quem a usou é não ter trocado nada.
-	if err := s.q.RevokeUserRefreshTokens(ctx, userID); err != nil {
-		return fmt.Errorf("revoking sessions: %w", err)
+	err = s.inTx(ctx, func(q sqlc.Querier) error {
+		if err := q.UpdatePassword(ctx, sqlc.UpdatePasswordParams{ID: userID, PasswordHash: &hash}); err != nil {
+			return fmt.Errorf("updating password: %w", err)
+		}
+		// Troca de senha derruba todas as sessões existentes — a mesma regra do
+		// reset, e pelo mesmo motivo: se a troca foi porque a senha vazou, deixar
+		// de pé a sessão de quem a usou é não ter trocado nada.
+		if err := q.RevokeUserRefreshTokens(ctx, userID); err != nil {
+			return fmt.Errorf("revoking sessions: %w", err)
+		}
+		return nil
+	})
+	if err != nil {
+		return err
 	}
 	s.log.Info("password changed", "user_id", userID, "first", user.PasswordHash == nil)
 	return nil
@@ -316,14 +285,20 @@ func (s *Service) DeleteAccount(ctx context.Context, userID uuid.UUID, password 
 	if user.PasswordHash != nil && !VerifyPassword(password, *user.PasswordHash) {
 		return ErrWrongPassword
 	}
-	if err := s.q.DeleteUserRoles(ctx, userID); err != nil {
-		return fmt.Errorf("removing permissions: %w", err)
-	}
-	if err := s.q.AnonymizeUser(ctx, userID); err != nil {
-		return fmt.Errorf("anonymizing user: %w", err)
-	}
-	if err := s.q.RevokeUserRefreshTokens(ctx, userID); err != nil {
-		return fmt.Errorf("revoking sessions: %w", err)
+	err = s.inTx(ctx, func(q sqlc.Querier) error {
+		if err := q.DeleteUserRoles(ctx, userID); err != nil {
+			return fmt.Errorf("removing permissions: %w", err)
+		}
+		if err := q.AnonymizeUser(ctx, userID); err != nil {
+			return fmt.Errorf("anonymizing user: %w", err)
+		}
+		if err := q.RevokeUserRefreshTokens(ctx, userID); err != nil {
+			return fmt.Errorf("revoking sessions: %w", err)
+		}
+		return nil
+	})
+	if err != nil {
+		return err
 	}
 	s.log.Info("account deleted (anonymized)", "user_id", userID)
 	return nil
@@ -331,30 +306,6 @@ func (s *Service) DeleteAccount(ctx context.Context, userID uuid.UUID, password 
 
 func (s *Service) ValidateAccess(token string) (uuid.UUID, error) {
 	return ValidateAccessToken(s.jwtSecret, token)
-}
-
-func (s *Service) issueSession(ctx context.Context, user sqlc.User) (Session, error) {
-	access, expiresAt, err := GenerateAccessToken(s.jwtSecret, user.ID, s.accessTTL)
-	if err != nil {
-		return Session{}, err
-	}
-	refresh, hash, err := GenerateRefreshToken()
-	if err != nil {
-		return Session{}, err
-	}
-	if _, err := s.q.CreateRefreshToken(ctx, sqlc.CreateRefreshTokenParams{
-		UserID:    user.ID,
-		TokenHash: hash,
-		ExpiresAt: time.Now().Add(s.refreshTTL),
-	}); err != nil {
-		return Session{}, fmt.Errorf("storing refresh token: %w", err)
-	}
-	return Session{
-		User:            user,
-		AccessToken:     access,
-		AccessExpiresAt: expiresAt,
-		RefreshToken:    refresh,
-	}, nil
 }
 
 func isUniqueViolation(err error) bool {

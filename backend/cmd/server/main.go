@@ -169,7 +169,7 @@ func run(cfg config.Config) error {
 	}
 
 	server := api.NewServer(api.Deps{
-		Auth: auth.NewService(queries, mailer, log, cfg.JWTSecret,
+		Auth: auth.NewService(queries, pool, mailer, log, cfg.JWTSecret,
 			cfg.AccessTokenTTL, cfg.RefreshTTL, cfg.ResetTTL),
 		Queries:        queries,
 		Pool:           pool,

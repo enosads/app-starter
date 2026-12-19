@@ -1,6 +1,16 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "%@, version %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@, version %2$@"
+          }
+        }
+      }
+    },
     "6-digit code" : {},
     "Administration" : {},
     "Administrator" : {},
@@ -20,6 +30,7 @@
     "Could not delete the note." : {},
     "Could not finish. Try again." : {},
     "Could not load more notes." : {},
+    "Could not load the crashes." : {},
     "Could not load the features." : {},
     "Could not load the notes." : {},
     "Could not load the people." : {},
@@ -41,6 +52,7 @@
     "Could not refresh — showing what you saw yesterday at %@" : {},
     "Could not save your session on this device. Try again." : {},
     "Could not sign in. Try again." : {},
+    "Crashes" : {},
     "Create account" : {},
     "Create password" : {},
     "Current password" : {},
@@ -54,6 +66,7 @@
     "Features" : {},
     "I already have an account" : {},
     "I forgot my password" : {},
+    "Last seen" : {},
     "Load more" : {},
     "Name" : {},
     "Name or email" : {},
@@ -71,6 +84,7 @@
     },
     "No connection — showing what you saw today at %@" : {},
     "No connection — showing what you saw yesterday at %@" : {},
+    "No crashes" : {},
     "No internet connection." : {},
     "No notes yet" : {},
     "Notes" : {},
@@ -93,6 +107,7 @@
     "Sign in" : {},
     "Sign in with Google" : {},
     "Sign out" : {},
+    "System" : {},
     "Terms of use" : {},
     "Test notebook" : {},
     "Test the app" : {},
@@ -102,10 +117,12 @@
     "The server does not know part of this screen yet. Try again later." : {},
     "They are blocked for this app. The button opens the system settings." : {},
     "This version no longer works. Install the latest one to continue." : {},
+    "Times" : {},
     "Title" : {},
     "Turn on notifications" : {},
     "Update" : {},
     "Update the app" : {},
+    "Version" : {},
     "We sent a code to %@." : {},
     "We will send a code to %@." : {},
     "Writes and deletes notes." : {},

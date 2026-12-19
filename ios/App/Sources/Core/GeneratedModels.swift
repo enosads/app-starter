@@ -145,6 +145,32 @@ struct FeatureList: Codable, Equatable, Sendable {
     let features: [Feature]
 }
 
+struct Crash: Codable, Equatable, Sendable, Identifiable {
+    let id: String
+    let platform: String
+    let appVersion: String
+    let system: String
+    let title: String
+    let stack: String
+    let times: Int
+    let lastSeenAt: Date
+
+    enum CodingKeys: String, CodingKey {
+        case id
+        case platform
+        case appVersion = "app_version"
+        case system
+        case title
+        case stack
+        case times
+        case lastSeenAt = "last_seen_at"
+    }
+}
+
+struct CrashList: Codable, Equatable, Sendable {
+    let crashes: [Crash]
+}
+
 struct TestNotebookSignInCode: Codable, Equatable, Sendable {
     let code: String
 }
@@ -256,6 +282,22 @@ struct UploadFile: Codable, Equatable, Sendable {
 
 struct PasswordRequest: Codable, Equatable, Sendable {
     var password: String?
+}
+
+struct CrashReport: Codable, Equatable, Sendable {
+    let platform: String
+    let appVersion: String
+    let system: String
+    let title: String
+    let stack: String
+
+    enum CodingKeys: String, CodingKey {
+        case platform
+        case appVersion = "app_version"
+        case system
+        case title
+        case stack
+    }
 }
 
 struct NoteRequest: Codable, Equatable, Sendable {

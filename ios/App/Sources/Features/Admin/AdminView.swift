@@ -6,6 +6,7 @@ struct AdminView: View {
         List {
             NavigationLink { PeopleView() } label: { Label("People", systemImage: "person.2") }
             NavigationLink { FeaturesView() } label: { Label("Features", systemImage: "switch.2") }
+            NavigationLink { CrashesView() } label: { Label("Crashes", systemImage: "exclamationmark.triangle") }
         }
         .navigationTitle("Administration")
     }

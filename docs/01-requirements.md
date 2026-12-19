@@ -49,6 +49,8 @@ reaproveitado**: o test notebook cita estes números em `requirements:`, e um te
   funções, no Perfil. Vale na hora. Ninguém tira o próprio `admin`.
 - **RF-17 Entrar com Google e Apple.** O botão aparece quando o servidor tem a credencial: Google nos dois apps, Apple no
   iPhone. O e-mail que o provedor confirma leva à conta que já existe ([ADR 15](adr/15-social-sign-in.md)).
+- **RF-18 Falhas dos apps.** O app que fechou sozinho conta ao servidor na abertura seguinte, sem dizer de quem foi. Quem
+  tem `admin` vê a lista, e a falha nova toca o alarme ([ADR 16](adr/16-app-crashes.md)).
 
 ## Matriz de permissões
 

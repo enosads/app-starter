@@ -12,6 +12,8 @@
   "ListAccountsOutputBody": { "name": "AccountPage" },
   "FeatureJSON": { "name": "Feature" },
   "ListFeaturesOutputBody": { "name": "FeatureList" },
+  "CrashJSON": { "name": "Crash", "omit": ["first_seen_at"] },
+  "ListCrashesOutputBody": { "name": "CrashList" },
   "TestSignInCodeOutputBody": { "name": "TestNotebookSignInCode", "omit": ["expires_at"] },
 
   "LoginInputBody": { "name": "LoginRequest" },
@@ -29,5 +31,6 @@
   "PresignInputBody": { "name": "UploadRequest" },
   "PresignFile": { "name": "UploadFile" },
   "DeleteMeInputBody": { "name": "PasswordRequest" },
+  "CrashInputBody": { "name": "CrashReport" },
   "CreateNoteInputBody": { "name": "NoteRequest" }
 }

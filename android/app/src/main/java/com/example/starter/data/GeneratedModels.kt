@@ -114,6 +114,26 @@ data class FeatureList(
 )
 
 @Serializable
+data class Crash(
+    val id: String,
+    val platform: String,
+    @SerialName("app_version")
+    val appVersion: String,
+    val system: String,
+    val title: String,
+    val stack: String,
+    val times: Int,
+    @SerialName("last_seen_at")
+    @Serializable(with = OffsetDateTimeSerializer::class)
+    val lastSeenAt: OffsetDateTime,
+)
+
+@Serializable
+data class CrashList(
+    val crashes: List<Crash>,
+)
+
+@Serializable
 data class TestNotebookSignInCode(
     val code: String,
 )
@@ -213,6 +233,16 @@ data class UploadFile(
 @Serializable
 data class PasswordRequest(
     val password: String? = null,
+)
+
+@Serializable
+data class CrashReport(
+    val platform: String,
+    @SerialName("app_version")
+    val appVersion: String,
+    val system: String,
+    val title: String,
+    val stack: String,
 )
 
 @Serializable

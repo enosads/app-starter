@@ -72,6 +72,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
     ) -> Bool {
         // Cedo assim, senão o toque que **abriu** o app se perde.
         UNUserNotificationCenter.current().delegate = Notifications.shared
+        CrashReporter.shared.start()
         return true
     }
 

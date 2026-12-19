@@ -97,6 +97,18 @@ func (ns NullRole) Value() (driver.Value, error) {
 	return string(ns.Role), nil
 }
 
+type AppCrash struct {
+	Fingerprint []byte
+	Platform    string
+	AppVersion  string
+	System      string
+	Title       string
+	Stack       string
+	Times       int32
+	FirstSeenAt time.Time
+	LastSeenAt  time.Time
+}
+
 type AuthIdentity struct {
 	Provider  AuthProvider
 	Subject   string

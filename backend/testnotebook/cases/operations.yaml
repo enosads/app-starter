@@ -8,6 +8,9 @@ paths:
   - "backend/internal/api/admin*.go"
   - "ios/App/Sources/Features/Admin/**"
   - "android/app/src/main/java/com/example/starter/ui/Admin*.kt"
+  - "backend/internal/api/crashes.go"
+  - "ios/App/Sources/Core/CrashReporter.swift"
+  - "android/app/src/main/java/com/example/starter/data/CrashReporter.kt"
   - "backend/internal/api/test_notebook*.go"
   - "backend/internal/health/**"
   - "backend/testnotebook/*.go"
@@ -67,6 +70,20 @@ cases:
     expected: >-
       The other person gets the button to publish without signing in again. On your own name, the
       Administrator switch does not move.
+
+  - id: operations.crashes
+    title: A crash shows up in the administration
+    platforms: [ios, android]
+    audience: technical
+    needs: ["permission:admin"]
+    requirements: [RF-18]
+    steps:
+      - Temporarily put a crash behind a button, install the app on a real device and tap the button.
+      - Open the app again and go to Profile → Administration → Crashes.
+      - Make it crash the same way once more.
+    expected: >-
+      The crash is in the list with the version and the system, and the alert arrives once. The second time
+      only raises the count.
 
   - id: operations.readyz
     title: Readiness tells which version is live

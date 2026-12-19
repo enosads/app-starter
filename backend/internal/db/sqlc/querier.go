@@ -30,6 +30,7 @@ type Querier interface {
 	// Uso único e prazo no mesmo UPDATE: dois navegadores trocando o mesmo código
 	// ao mesmo tempo, só um recebe a linha. Quem chama é a página de entrada.
 	ConsumeTestSignInCode(ctx context.Context, codeHash []byte) (uuid.UUID, error)
+	CountAgainAppCrash(ctx context.Context, arg CountAgainAppCrashParams) (int64, error)
 	CreateAuthIdentity(ctx context.Context, arg CreateAuthIdentityParams) error
 	// A fatia de exemplo (avisos).
 	CreateNote(ctx context.Context, arg CreateNoteParams) (Note, error)
@@ -48,6 +49,7 @@ type Querier interface {
 	DeleteExpiredRefreshTokens(ctx context.Context) (int64, error)
 	DeleteExpiredTestSignInCodes(ctx context.Context, userID uuid.UUID) error
 	DeleteNote(ctx context.Context, id uuid.UUID) (int64, error)
+	DeleteOldAppCrashes(ctx context.Context) (int64, error)
 	DeletePush(ctx context.Context, id uuid.UUID) error
 	DeleteUserAuthIdentities(ctx context.Context, userID uuid.UUID) error
 	// O `user_id` impede que uma conta apague o aparelho de outra.
@@ -66,6 +68,7 @@ type Querier interface {
 	InvalidateUserPasswordResets(ctx context.Context, userID uuid.UUID) error
 	// A busca da administração. `strpos`, e não `ILIKE`: o `_` e o `%` digitados são texto comum.
 	ListAccounts(ctx context.Context, arg ListAccountsParams) ([]ListAccountsRow, error)
+	ListAppCrashes(ctx context.Context, limit int32) ([]AppCrash, error)
 	// As bandeiras de recurso. A leitura viaja dentro do `GET /v1/app`, que o app já
 	// busca no boot: uma rota própria seria uma segunda ida ao servidor.
 	// Chave que ninguém gravou **não aparece**, e é isso que faz o cliente cair no
@@ -104,6 +107,9 @@ type Querier interface {
 	RotateRefreshToken(ctx context.Context, arg RotateRefreshTokenParams) error
 	SaveDevice(ctx context.Context, arg SaveDeviceParams) error
 	SaveEmailConfirmation(ctx context.Context, arg SaveEmailConfirmationParams) error
+	// O teto por dia existe porque a rota é aberta: sem ele, qualquer um encheria a tabela e tocaria o
+	// alarme a cada relato inventado.
+	SaveNewAppCrash(ctx context.Context, arg SaveNewAppCrashParams) (int64, error)
 	SetDeviceAPNsEnv(ctx context.Context, arg SetDeviceAPNsEnvParams) error
 	// Só alcança o token que ninguém usou. Zero linhas quer dizer que ele já foi trocado ou revogado.
 	SupersedeRefreshToken(ctx context.Context, id uuid.UUID) (int64, error)

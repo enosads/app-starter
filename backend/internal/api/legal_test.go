@@ -47,6 +47,7 @@ func TestPrivacyPolicyCoversTheAppleManifest(t *testing.T) {
 		"Name":           "your name",
 		"PhotosorVideos": "your photo",
 		"EmailAddress":   "email address",
+		"CrashData":      "where the app crashed",
 		"DeviceID":       "notification address of your device",
 	}
 	manifest, err := os.ReadFile("../../../ios/App/Resources/PrivacyInfo.xcprivacy")

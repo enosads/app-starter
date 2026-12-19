@@ -19,7 +19,7 @@ class RoleParityTest {
 
     @Test
     fun adminContainsEveryPermission() {
-        val admin = User("1", "Ana", "ana@example.com", listOf("admin"))
+        val admin = User(id = "1", name = "Ana", email = "ana@example.com", emailVerified = true, roles = listOf("admin"))
         assertTrue(Role.entries.all(admin::can))
         assertFalse(admin.copy(roles = listOf("publish")).can(Role.TESTS))
     }

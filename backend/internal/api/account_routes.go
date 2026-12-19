@@ -73,7 +73,7 @@ func (s *Server) authRoutes(api huma.API, limits routeLimits) {
 }
 
 // profileRoutes registra as rotas: perfil.
-func (s *Server) profileRoutes(api huma.API) {
+func (s *Server) profileRoutes(api huma.API, limits routeLimits) {
 	huma.Register(api, huma.Operation{
 		OperationID: "get-me",
 		Method:      http.MethodGet,
@@ -84,6 +84,29 @@ func (s *Server) profileRoutes(api huma.API) {
 		Security:    requiresAuth,
 		Middlewares: huma.Middlewares{asHumaMiddleware(s.authenticated)},
 	}, s.me)
+
+	huma.Register(api, huma.Operation{
+		OperationID:   "send-email-code",
+		Method:        http.MethodPost,
+		Path:          "/v1/me/email/code",
+		Summary:       "Send the code that confirms the email",
+		Description:   "A new code replaces the previous one. Does nothing when the email is already confirmed.",
+		Tags:          []string{tagProfile},
+		Security:      requiresAuth,
+		DefaultStatus: http.StatusNoContent,
+		Middlewares:   huma.Middlewares{asHumaMiddleware(limits.password), asHumaMiddleware(s.authenticated)},
+	}, s.sendEmailCode)
+
+	huma.Register(api, huma.Operation{
+		OperationID: "confirm-email",
+		Method:      http.MethodPost,
+		Path:        "/v1/me/email/confirm",
+		Summary:     "Confirm the email with the code",
+		Description: "A wrong or expired code returns 400. After five wrong attempts, ask for a new one.",
+		Tags:        []string{tagProfile},
+		Security:    requiresAuth,
+		Middlewares: huma.Middlewares{asHumaMiddleware(limits.password), asHumaMiddleware(s.authenticated)},
+	}, s.confirmEmail)
 
 	huma.Register(api, huma.Operation{
 		OperationID:   "change-password",

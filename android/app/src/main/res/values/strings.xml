@@ -5,6 +5,7 @@
     <string name="cancel">Cancel</string>
     <string name="change_password">Change password</string>
     <string name="change_password_and_sign_in">Change password and sign in</string>
+    <string name="confirm_email">Confirm email</string>
     <string name="create_account">Create account</string>
     <string name="current_password">Current password</string>
     <string name="delete">Delete</string>
@@ -31,6 +32,7 @@
     <string name="publish">Publish</string>
     <string name="publish_note">Publish note</string>
     <string name="recover_password">Recover password</string>
+    <string name="send_another_code">Send another code</string>
     <string name="send_code">Send code</string>
     <string name="server_outdated">The server does not know part of this screen yet. Try again later.</string>
     <string name="server_unreachable">Could not reach the server. Try again in a moment.</string>
@@ -49,6 +51,8 @@
     <string name="title">Title</string>
     <string name="update">Update</string>
     <string name="update_the_app">Update the app</string>
+    <string name="we_sent_a_code_to">We sent a code to %1$s.</string>
+    <string name="we_will_send_a_code_to">We will send a code to %1$s.</string>
     <string name="you_can_read_the_notes_without_an">You can read the notes without an account.</string>
     <string name="your_session_expired_sign_in_again_to">Your session expired. Sign in again to continue.</string>
 </resources>

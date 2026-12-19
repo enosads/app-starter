@@ -1,4 +1,4 @@
-// Package cleanup é o worker de exemplo: apaga as sessões vencidas. Existe para
+// Package cleanup é o worker de exemplo: apaga as sessões e os códigos vencidos. Existe para
 // mostrar a forma que todo worker daqui tem — trava consultiva, trabalho **na
 // conexão da trava** e batimento de graça (ver db.WithAdvisoryLock).
 package cleanup
@@ -6,6 +6,7 @@ package cleanup
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"time"
 
@@ -48,11 +49,20 @@ func (w *Worker) Start(ctx context.Context, every time.Duration) {
 // Run faz uma passada. Sem a trava (outra instância está nela), não faz nada.
 func (w *Worker) Run(ctx context.Context) error {
 	_, err := db.WithAdvisoryLock(ctx, w.pool, w.log, LockKey, func(q *sqlc.Queries) error {
-		n, err := q.DeleteExpiredRefreshTokens(ctx)
-		if err == nil && n > 0 {
-			w.log.Info("expired sessions deleted", "n", n)
+		for what, purge := range map[string]func(context.Context) (int64, error){
+			"sessions":            q.DeleteExpiredRefreshTokens,
+			"password resets":     q.DeleteExpiredPasswordResets,
+			"email confirmations": q.DeleteExpiredEmailConfirmations,
+		} {
+			n, err := purge(ctx)
+			if err != nil {
+				return fmt.Errorf("deleting expired %s: %w", what, err)
+			}
+			if n > 0 {
+				w.log.Info("expired rows deleted", "what", what, "n", n)
+			}
 		}
-		return err
+		return nil
 	})
 	return err
 }

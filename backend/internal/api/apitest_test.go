@@ -7,12 +7,15 @@ package api_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"regexp"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -24,7 +27,6 @@ import (
 	"github.com/enosads/app-starter/backend/internal/db/dbtest"
 	"github.com/enosads/app-starter/backend/internal/db/sqlc"
 	"github.com/enosads/app-starter/backend/internal/i18n"
-	"github.com/enosads/app-starter/backend/internal/mail"
 	"github.com/enosads/app-starter/backend/internal/media"
 )
 
@@ -49,6 +51,7 @@ type testAPI struct {
 	t    *testing.T
 	url  string
 	pool *pgxpool.Pool
+	mail *outbox
 }
 
 func newAPI(t *testing.T) testAPI {
@@ -63,15 +66,45 @@ func newAPI(t *testing.T) testAPI {
 	log := slog.New(slog.DiscardHandler)
 	secret := []byte("test-secret")
 	queries := sqlc.New(pool)
-	mailer := mail.LogMailer{Log: log}
+	mailer := &outbox{}
 	server := httptest.NewServer(api.NewServer(api.Deps{
 		Auth:    auth.NewService(queries, pool, mailer, log, secret, time.Hour, time.Hour, time.Hour),
 		Queries: queries, Pool: pool, Log: log, Mailer: mailer,
 		Media: media.NewDev("http://media.test", secret), MediaEnabled: true,
-		RelaxLimits: true, PasswordResetEnabled: true, SessionSecret: secret,
+		RelaxLimits: true, EmailCodesEnabled: true, SessionSecret: secret,
 	}).Router())
 	t.Cleanup(server.Close)
-	return testAPI{t: t, url: server.URL, pool: pool}
+	return testAPI{t: t, url: server.URL, pool: pool, mail: mailer}
+}
+
+// outbox guarda o que a API mandou por e-mail, e falha quando `broken`.
+type outbox struct {
+	mu     sync.Mutex
+	bodies []string
+	broken bool
+}
+
+func (o *outbox) Send(_ context.Context, _, _, body string) error {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	if o.broken {
+		return errors.New("mail is down")
+	}
+	o.bodies = append(o.bodies, body)
+	return nil
+}
+
+var sixDigits = regexp.MustCompile(`\b\d{6}\b`)
+
+// code tira o código do último e-mail.
+func (o *outbox) code(t *testing.T) string {
+	t.Helper()
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	if len(o.bodies) == 0 {
+		t.Fatal("no email was sent")
+	}
+	return sixDigits.FindString(o.bodies[len(o.bodies)-1])
 }
 
 type reply struct {

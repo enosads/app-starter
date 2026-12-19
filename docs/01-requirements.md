@@ -19,6 +19,9 @@ reaproveitado**: o test notebook cita estes números em `requirements:`, e um te
 - **RF-04 Trocar a senha.** Pede a senha atual e encerra todas as sessões.
 - **RF-05 Excluir a conta.** Pede a senha e apaga os dados da pessoa. É exigência das duas lojas.
 
+- **RF-12 Confirmar o e-mail.** O Perfil convida a confirmar com um código de 6 dígitos. Nada fica trancado enquanto isso
+  ([ADR 12](adr/12-email-confirmation.md)).
+
 ### Avisos (a fatia de exemplo)
 
 - **RF-06 Ler sem conta.** A lista de avisos é aberta.

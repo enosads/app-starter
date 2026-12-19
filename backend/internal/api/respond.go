@@ -28,6 +28,8 @@ func businessError(log *slog.Logger, err error) error {
 		return errorf(http.StatusUnauthorized, "invalid_session", err.Error())
 	case errors.Is(err, auth.ErrInvalidCode):
 		return errorf(http.StatusBadRequest, "invalid_code", err.Error())
+	case errors.Is(err, auth.ErrEmailNotSent):
+		return errorf(http.StatusBadGateway, "email_not_sent", err.Error())
 	case errors.Is(err, auth.ErrWrongPassword):
 		return errorf(http.StatusForbidden, "wrong_password", err.Error())
 	case errors.Is(err, pgx.ErrNoRows):

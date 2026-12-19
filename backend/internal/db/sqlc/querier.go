@@ -37,6 +37,9 @@ type Querier interface {
 	CreateTestRun(ctx context.Context, arg CreateTestRunParams) (TestRun, error)
 	CreateTestSignInCode(ctx context.Context, arg CreateTestSignInCodeParams) error
 	CreateUser(ctx context.Context, arg CreateUserParams) (User, error)
+	DeleteEmailConfirmation(ctx context.Context, userID uuid.UUID) error
+	DeleteExpiredEmailConfirmations(ctx context.Context) (int64, error)
+	DeleteExpiredPasswordResets(ctx context.Context) (int64, error)
 	DeleteExpiredRefreshTokens(ctx context.Context) (int64, error)
 	DeleteExpiredTestSignInCodes(ctx context.Context, userID uuid.UUID) error
 	DeleteNote(ctx context.Context, id uuid.UUID) (int64, error)
@@ -72,6 +75,8 @@ type Querier interface {
 	ListUserRoles(ctx context.Context, userID uuid.UUID) ([]Role, error)
 	// Trava a linha até o fim da transação: renovações simultâneas do mesmo token entram em fila.
 	LockRefreshToken(ctx context.Context, tokenHash []byte) (RefreshToken, error)
+	// Quem já provou mantém a data da primeira vez.
+	MarkEmailVerified(ctx context.Context, id uuid.UUID) (User, error)
 	MarkPasswordResetUsed(ctx context.Context, id uuid.UUID) error
 	// A primeira vez que este banco viu a declaração. Subir de novo não move a
 	// data: ela é a hora em que a mudança chegou, não a do último boot.
@@ -82,8 +87,11 @@ type Querier interface {
 	RevokeRefreshToken(ctx context.Context, id uuid.UUID) error
 	RevokeUserRefreshTokens(ctx context.Context, userID uuid.UUID) error
 	RotateRefreshToken(ctx context.Context, arg RotateRefreshTokenParams) error
+	SaveEmailConfirmation(ctx context.Context, arg SaveEmailConfirmationParams) error
 	// Só alcança o token que ninguém usou. Zero linhas quer dizer que ele já foi trocado ou revogado.
 	SupersedeRefreshToken(ctx context.Context, id uuid.UUID) (int64, error)
+	// Conta a tentativa e devolve o código na mesma consulta: tentativas simultâneas não furam o teto.
+	TryEmailConfirmation(ctx context.Context, arg TryEmailConfirmationParams) ([]byte, error)
 	UpdatePassword(ctx context.Context, arg UpdatePasswordParams) error
 	UpsertFeatureFlag(ctx context.Context, arg UpsertFeatureFlagParams) (FeatureFlag, error)
 	// A rodada aberta entra no WHERE do INSERT ... SELECT: marcar numa rodada que

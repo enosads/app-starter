@@ -10,6 +10,7 @@ import com.example.starter.data.ApiException
 import com.example.starter.data.AppRelease
 import com.example.starter.data.AuthRepository
 import com.example.starter.data.ChangePasswordRequest
+import com.example.starter.data.EmailCodeRequest
 import com.example.starter.data.EmailRequest
 import com.example.starter.data.FeatureFlags
 import com.example.starter.data.PasswordRequest
@@ -100,6 +101,12 @@ class AccountViewModel(private val repository: AuthRepository, private val cache
         repository.call { resetPassword(ResetPasswordRequest(email = email.trim(), code = code.trim(), newPassword = password)) }
         enter(repository.signIn(email.trim(), password))
     }
+
+    /** Confirmar o e-mail (ADR 12). */
+    fun sendEmailCode(onDone: () -> Unit) = submit(onDone) { repository.call { sendEmailCode() } }
+
+    fun confirmEmail(code: String, onDone: () -> Unit) =
+        submit(onDone) { user = repository.call { confirmEmail(EmailCodeRequest(code.trim())) } }
 
     /** O servidor derruba todas as sessões, inclusive esta: entra de novo com a senha nova. */
     fun changePassword(current: String, new: String, onDone: () -> Unit) = submit(onDone) {

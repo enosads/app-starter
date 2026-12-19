@@ -59,6 +59,7 @@ class MainActivity : ComponentActivity() {
 private enum class Screen(@StringRes val title: Int, val icon: ImageVector? = null) {
     NOTES(R.string.notes, Icons.Filled.Notifications),
     PROFILE(R.string.profile, Icons.Filled.Person),
+    CONFIRM_EMAIL(R.string.confirm_email),
     CHANGE_PASSWORD(R.string.change_password),
     DELETE_ACCOUNT(R.string.delete_account),
 }
@@ -130,10 +131,12 @@ private fun Root(account: AccountViewModel, notes: NotesViewModel) {
                 AccountScreen(
                     account,
                     onSignIn = { signingIn = true },
+                    onConfirmEmail = { navigation.navigate(Screen.CONFIRM_EMAIL.name) },
                     onChangePassword = { navigation.navigate(Screen.CHANGE_PASSWORD.name) },
                     onDeleteAccount = { navigation.navigate(Screen.DELETE_ACCOUNT.name) },
                 )
             }
+            composable(Screen.CONFIRM_EMAIL.name) { ConfirmEmailScreen(account, { navigation.popBackStack() }) }
             composable(Screen.CHANGE_PASSWORD.name) { ChangePasswordScreen(account, { navigation.popBackStack() }) }
             composable(Screen.DELETE_ACCOUNT.name) { DeleteAccountScreen(account, { navigation.popBackStack() }) }
         }

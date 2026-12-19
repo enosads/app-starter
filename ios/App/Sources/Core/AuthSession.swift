@@ -99,6 +99,15 @@ final class AuthSession {
     /// Fechou a folha de sessão expirada sem entrar.
     func giveUp() async { await leave() }
 
+    /// Confirmar o e-mail (ADR 12).
+    func sendEmailCode() async throws {
+        let _: APIClient.Empty = try await api.send("POST", "/v1/me/email/code")
+    }
+
+    func confirmEmail(code: String) async throws {
+        user = try await api.send("POST", "/v1/me/email/confirm", body: EmailCodeRequest(code: code))
+    }
+
     /// O servidor derruba todas as sessões, inclusive esta: entra de novo com a senha nova.
     func changePassword(current: String, new: String) async throws {
         let _: APIClient.Empty = try await api.send(

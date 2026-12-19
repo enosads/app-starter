@@ -42,6 +42,7 @@ import com.example.starter.data.can
 fun AccountScreen(
     model: AccountViewModel,
     onSignIn: () -> Unit,
+    onConfirmEmail: () -> Unit,
     onChangePassword: () -> Unit,
     onDeleteAccount: () -> Unit,
     modifier: Modifier = Modifier,
@@ -56,6 +57,9 @@ fun AccountScreen(
         }
         Text(user.name, style = MaterialTheme.typography.titleLarge)
         Text(user.email)
+        if (!user.emailVerified) {
+            OutlinedButton(onClick = onConfirmEmail, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.confirm_email)) }
+        }
         if (user.can(Role.TESTS)) {
             OutlinedButton(
                 onClick = { model.openTestNotebook(browser::openUri) },
@@ -67,6 +71,26 @@ fun AccountScreen(
         OutlinedButton(onClick = onChangePassword, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.change_password)) }
         OutlinedButton(onClick = onDeleteAccount, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.delete_account)) }
         TextButton(onClick = model::signOut, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.sign_out)) }
+    }
+}
+
+/** A pessoa prova que o e-mail é dela com um código (ADR 12). O código só sai quando ela pede. */
+@Composable
+fun ConfirmEmailScreen(model: AccountViewModel, onDone: () -> Unit, modifier: Modifier = Modifier) {
+    var sent by rememberSaveable { mutableStateOf(false) }
+    var code by remember { mutableStateOf("") }
+    ClearErrorOnLeave(model)
+    val send = { model.sendEmailCode { sent = true; code = "" } }
+    FormColumn(modifier) {
+        Text(stringResource(if (sent) R.string.we_sent_a_code_to else R.string.we_will_send_a_code_to, model.user?.email.orEmpty()))
+        if (sent) CodeField(code) { code = it }
+        ErrorLine(model.error)
+        Button(
+            onClick = { if (sent) model.confirmEmail(code, onDone) else send() },
+            enabled = !model.busy && (!sent || code.isNotEmpty()),
+            modifier = Modifier.fillMaxWidth(),
+        ) { Text(stringResource(if (sent) R.string.confirm_email else R.string.send_code)) }
+        if (sent) TextButton(onClick = send, enabled = !model.busy) { Text(stringResource(R.string.send_another_code)) }
     }
 }
 
@@ -158,15 +182,7 @@ fun SignInSheet(model: AccountViewModel, onDismiss: () -> Unit) {
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                 modifier = Modifier.fillMaxWidth(),
             )
-            if (mode == SignInMode.USE_CODE) {
-                OutlinedTextField(
-                    code, { code = it },
-                    label = { Text(stringResource(R.string.digit_6_digit_code)) },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
+            if (mode == SignInMode.USE_CODE) CodeField(code) { code = it }
             if (mode != SignInMode.ASK_CODE) {
                 PasswordField(stringResource(if (mode == SignInMode.USE_CODE) R.string.new_password else R.string.password), password) { password = it }
             }
@@ -201,6 +217,17 @@ private fun FormColumn(modifier: Modifier = Modifier, content: @Composable Colum
         modifier = modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
         content = content,
+    )
+}
+
+@Composable
+private fun CodeField(value: String, onChange: (String) -> Unit) {
+    OutlinedTextField(
+        value, onChange,
+        label = { Text(stringResource(R.string.digit_6_digit_code)) },
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+        modifier = Modifier.fillMaxWidth(),
     )
 }
 

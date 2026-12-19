@@ -12,6 +12,7 @@
   "RefreshInputBody": { "name": "RefreshRequest" },
   "ForgotPasswordInputBody": { "name": "EmailRequest" },
   "ResetPasswordInputBody": { "name": "ResetPasswordRequest" },
+  "ConfirmEmailInputBody": { "name": "EmailCodeRequest" },
   "ChangePasswordInputBody": { "name": "ChangePasswordRequest" },
   "DeleteMeInputBody": { "name": "PasswordRequest" },
   "CreateNoteInputBody": { "name": "NoteRequest" }

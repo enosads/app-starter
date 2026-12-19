@@ -25,6 +25,8 @@ data class User(
     val id: String,
     val name: String,
     val email: String,
+    @SerialName("email_verified")
+    val emailVerified: Boolean,
     val roles: List<String>,
 )
 
@@ -89,6 +91,11 @@ data class ResetPasswordRequest(
     val code: String,
     @SerialName("new_password")
     val newPassword: String,
+)
+
+@Serializable
+data class EmailCodeRequest(
+    val code: String,
 )
 
 @Serializable

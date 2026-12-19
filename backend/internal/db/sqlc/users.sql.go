@@ -7,6 +7,7 @@ package sqlc
 
 import (
 	"context"
+	"time"
 
 	"github.com/google/uuid"
 )
@@ -110,6 +111,67 @@ func (q *Queries) GetUserByID(ctx context.Context, id uuid.UUID) (User, error) {
 		&i.PhotoKey,
 	)
 	return i, err
+}
+
+const listAccounts = `-- name: ListAccounts :many
+SELECT u.id, u.name, u.email, u.password_hash, u.created_at, u.updated_at, u.deleted_at, u.email_verified_at, u.photo_key,
+       ARRAY(SELECT r.role::text FROM user_roles r WHERE r.user_id = u.id ORDER BY 1)::text[] AS roles
+FROM users u
+WHERE u.deleted_at IS NULL
+  AND (strpos(lower(u.name), lower($1::text)) > 0
+       OR strpos(lower(u.email::text), lower($1::text)) > 0)
+  AND (u.created_at, u.id) < ($2::timestamptz, $3::uuid)
+ORDER BY u.created_at DESC, u.id DESC
+LIMIT $4::int
+`
+
+type ListAccountsParams struct {
+	Query     string
+	BeforeAt  time.Time
+	BeforeID  uuid.UUID
+	PageLimit int32
+}
+
+type ListAccountsRow struct {
+	User  User
+	Roles []string
+}
+
+// A busca da administração. `strpos`, e não `ILIKE`: o `_` e o `%` digitados são texto comum.
+func (q *Queries) ListAccounts(ctx context.Context, arg ListAccountsParams) ([]ListAccountsRow, error) {
+	rows, err := q.db.Query(ctx, listAccounts,
+		arg.Query,
+		arg.BeforeAt,
+		arg.BeforeID,
+		arg.PageLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListAccountsRow{}
+	for rows.Next() {
+		var i ListAccountsRow
+		if err := rows.Scan(
+			&i.User.ID,
+			&i.User.Name,
+			&i.User.Email,
+			&i.User.PasswordHash,
+			&i.User.CreatedAt,
+			&i.User.UpdatedAt,
+			&i.User.DeletedAt,
+			&i.User.EmailVerifiedAt,
+			&i.User.PhotoKey,
+			&i.Roles,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const updatePassword = `-- name: UpdatePassword :exec

@@ -1,11 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Os textos do app (ADR 11). Idioma novo é uma pasta ao lado, como `values-pt-rBR`. -->
 <resources>
+    <string name="administration">Administration</string>
+    <string name="administrator">Administrator</string>
     <string name="back">Back</string>
     <string name="by_creating_an_account_you_agree">By creating an account you agree to the terms of use and the privacy policy.</string>
+    <string name="can_do_everything_including_changing">Can do everything, including changing permissions.</string>
     <string name="cancel">Cancel</string>
     <string name="change_password">Change password</string>
     <string name="change_password_and_sign_in">Change password and sign in</string>
+    <string name="changes_take_effect_right_away">Changes take effect right away.</string>
     <string name="choose_a_photo">Choose a photo</string>
     <string name="confirm_email">Confirm email</string>
     <string name="could_not_open_this_photo">Could not open this photo. Choose another one.</string>
@@ -19,23 +23,30 @@
     <string name="digit_6_digit_code">6-digit code</string>
     <string name="edit_profile">Edit profile</string>
     <string name="email">Email</string>
+    <string name="features">Features</string>
     <string name="i_already_have_an_account">I already have an account</string>
     <string name="i_forgot_my_password">I forgot my password</string>
     <string name="load_more">Load more</string>
     <string name="name">Name</string>
+    <string name="name_or_email">Name or email</string>
     <string name="new_note">New note</string>
     <string name="new_password">New password</string>
     <string name="no_internet_connection">No internet connection.</string>
     <string name="no_notes_yet">No notes yet</string>
+    <string name="nobody_found">Nobody found.</string>
     <string name="notes">Notes</string>
     <string name="offline_on_date">No connection — showing what you saw on %1$s at %2$s</string>
     <string name="offline_today">No connection — showing what you saw today at %1$s</string>
     <string name="offline_yesterday">No connection — showing what you saw yesterday at %1$s</string>
+    <string name="opens_the_test_notebook">Opens the test notebook.</string>
     <string name="password">Password</string>
+    <string name="people">People</string>
+    <string name="permissions">Permissions</string>
     <string name="privacy_policy">Privacy policy</string>
     <string name="profile">Profile</string>
     <string name="publish">Publish</string>
     <string name="publish_note">Publish note</string>
+    <string name="publish_notes">Publish notes</string>
     <string name="recover_password">Recover password</string>
     <string name="remove_photo">Remove photo</string>
     <string name="save">Save</string>
@@ -45,6 +56,7 @@
     <string name="server_unreachable">Could not reach the server. Try again in a moment.</string>
     <string name="session_not_saved">Could not save your session on this device. Try again.</string>
     <string name="share_note">Share note</string>
+    <string name="shows_or_hides_the_feature_for_everyone">Shows or hides the feature for everyone, the next time they open the app.</string>
     <string name="sign_in">Sign in</string>
     <string name="sign_out">Sign out</string>
     <string name="stale_on_date">Could not refresh — showing what you saw on %1$s at %2$s</string>
@@ -52,6 +64,7 @@
     <string name="stale_yesterday">Could not refresh — showing what you saw yesterday at %1$s</string>
     <string name="terms_of_use">Terms of use</string>
     <string name="test_notebook">Test notebook</string>
+    <string name="test_the_app">Test the app</string>
     <string name="text">Text</string>
     <string name="the_account_and_your_data_are_deleted">The account and your data are deleted, and this cannot be undone.</string>
     <string name="the_other_devices_you_signed_in_on">The other devices you signed in on will ask for the new password.</string>
@@ -62,6 +75,7 @@
     <string name="update_the_app">Update the app</string>
     <string name="we_sent_a_code_to">We sent a code to %1$s.</string>
     <string name="we_will_send_a_code_to">We will send a code to %1$s.</string>
+    <string name="writes_and_deletes_notes">Writes and deletes notes.</string>
     <string name="you_are_told_when_there_is_a_new_note">You are told when there is a new note.</string>
     <string name="you_can_read_the_notes_without_an">You can read the notes without an account.</string>
     <string name="your_session_expired_sign_in_again_to">Your session expired. Sign in again to continue.</string>

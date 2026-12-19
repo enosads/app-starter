@@ -61,6 +61,7 @@ fun AccountScreen(
     onConfirmEmail: () -> Unit,
     onChangePassword: () -> Unit,
     onDeleteAccount: () -> Unit,
+    onAdmin: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val browser = LocalUriHandler.current
@@ -86,6 +87,9 @@ fun AccountScreen(
             OutlinedButton(onClick = onConfirmEmail, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.confirm_email)) }
         }
         NotificationsButton(model.pushOffered)
+        if (user.can(Role.ADMIN)) {
+            OutlinedButton(onClick = onAdmin, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.administration)) }
+        }
         if (user.can(Role.TESTS)) {
             OutlinedButton(
                 onClick = { model.openTestNotebook(browser::openUri) },

@@ -22,8 +22,6 @@ type GrantUserRoleParams struct {
 	Role   Role
 }
 
-// Usada só pela rota de promoção de desenvolvimento. Em produção, a primeira
-// permissão é concedida por SQL (README); a tela de gestão é uma fatia sua.
 func (q *Queries) GrantUserRole(ctx context.Context, arg GrantUserRoleParams) error {
 	_, err := q.db.Exec(ctx, grantUserRole, arg.UserID, arg.Role)
 	return err
@@ -51,4 +49,18 @@ func (q *Queries) ListUserRoles(ctx context.Context, userID uuid.UUID) ([]Role, 
 		return nil, err
 	}
 	return items, nil
+}
+
+const revokeUserRole = `-- name: RevokeUserRole :exec
+DELETE FROM user_roles WHERE user_id = $1 AND role = $2
+`
+
+type RevokeUserRoleParams struct {
+	UserID uuid.UUID
+	Role   Role
+}
+
+func (q *Queries) RevokeUserRole(ctx context.Context, arg RevokeUserRoleParams) error {
+	_, err := q.db.Exec(ctx, revokeUserRole, arg.UserID, arg.Role)
+	return err
 }

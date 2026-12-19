@@ -5,6 +5,9 @@ paths:
   - "ios/App/Sources/Core/Flags.swift"
   - "android/app/src/main/java/com/example/starter/data/Flags.kt"
   - "backend/internal/api/features.go"
+  - "backend/internal/api/admin*.go"
+  - "ios/App/Sources/Features/Admin/**"
+  - "android/app/src/main/java/com/example/starter/ui/Admin*.kt"
   - "backend/internal/api/test_notebook*.go"
   - "backend/internal/health/**"
   - "backend/testnotebook/*.go"
@@ -45,9 +48,25 @@ cases:
     needs: ["permission:admin"]
     requirements: [RF-09]
     steps:
-      - Turn the flag on with PUT /v1/features/note_share and the body {"enabled":true}.
-      - Send the app to the background and come back.
-    expected: Every note gets a share button. Turning the flag off makes it disappear.
+      - Open Profile → Administration → Features and turn note_share on.
+      - Open the Notes tab.
+      - On another device, send the app to the background and come back.
+    expected: Every note gets a share button, on both devices. Turning the feature off makes it disappear.
+
+  - id: operations.permissions
+    title: Give someone a permission from inside the app
+    platforms: [ios, android]
+    audience: technical
+    needs: ["permission:admin"]
+    requirements: [RF-16]
+    steps:
+      - Open Profile → Administration → People, search for part of a name and open the person.
+      - Turn Publish notes on.
+      - On the other person's device, send the app to the background and come back.
+      - Open your own name in the list.
+    expected: >-
+      The other person gets the button to publish without signing in again. On your own name, the
+      Administrator switch does not move.
 
   - id: operations.readyz
     title: Readiness tells which version is live

@@ -9,9 +9,9 @@ import (
 	"testing"
 )
 
-// A lista de permissões concedíveis está escrita duas vezes no `dev.go`: no
-// `enum` do schema, que o Huma valida **antes** do handler, e nos `case` do
-// `parseRole`. Quando as duas divergem, a permissão que só está na segunda
+// A lista de permissões concedíveis está escrita duas vezes: no `enum` do
+// schema do `dev.go`, que o Huma valida **antes** do handler, e nos `case` do
+// `parseRole`, no `admin.go`. Quando as duas divergem, a permissão que só está na segunda
 // responde 422 sem nunca chegar lá — e nenhum outro teste cai.
 func TestDevPromoteEnumMatchesParseRole(t *testing.T) {
 	field, ok := reflect.TypeOf(devPromoteInput{}.Body).FieldByName("Role")
@@ -25,7 +25,7 @@ func TestDevPromoteEnumMatchesParseRole(t *testing.T) {
 		}
 	}
 
-	source, err := os.ReadFile("dev.go")
+	source, err := os.ReadFile("admin.go")
 	if err != nil {
 		t.Fatal(err)
 	}

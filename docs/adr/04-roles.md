@@ -8,7 +8,9 @@ A pessoa tem um **conjunto** de permissões, cada uma com o nome do que ela deix
 hierarquia de cargos, que acaba pedindo um cargo novo a cada exceção. O cargo, se o app precisar mostrar um, é outro campo
 e não decide acesso.
 
-`admin` é a exceção: **contém todas**, e só ele mexe em bandeiras. Um teste confere que permissão nova já nasce contida.
+`admin` é a exceção: **contém todas**, e só ele mexe em bandeiras e nas permissões dos
+outros. Ninguém tira o próprio `admin`: assim o app nunca fica sem nenhum, e o primeiro nasce no banco. Cada mudança vai
+para o log, com quem a fez. Um teste confere que permissão nova já nasce contida.
 
 ## 2. A regra mora num pacote só
 

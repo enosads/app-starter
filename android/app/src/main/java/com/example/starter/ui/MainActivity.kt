@@ -62,10 +62,13 @@ class MainActivity : ComponentActivity() {
         val factory = viewModelFactory {
             initializer { AccountViewModel(app.repository, app.cache) }
             initializer { NotesViewModel(app.repository, app.cache) }
+            initializer { AdminViewModel(app.repository) }
         }
         setContent {
             StarterTheme {
-                Root(viewModel(factory = factory), viewModel(factory = factory), screenToOpen) { screenToOpen = null }
+                Root(viewModel(factory = factory), viewModel(factory = factory), viewModel(factory = factory), screenToOpen) {
+                    screenToOpen = null
+                }
             }
         }
     }
@@ -77,11 +80,21 @@ private enum class Screen(@StringRes val title: Int, val icon: ImageVector? = nu
     CONFIRM_EMAIL(R.string.confirm_email),
     CHANGE_PASSWORD(R.string.change_password),
     DELETE_ACCOUNT(R.string.delete_account),
+    ADMIN(R.string.administration),
+    PEOPLE(R.string.people),
+    PERSON(R.string.permissions),
+    FEATURES(R.string.features),
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun Root(account: AccountViewModel, notes: NotesViewModel, screenToOpen: String?, onOpened: () -> Unit) {
+private fun Root(
+    account: AccountViewModel,
+    notes: NotesViewModel,
+    admin: AdminViewModel,
+    screenToOpen: String?,
+    onOpened: () -> Unit,
+) {
     val navigation = rememberNavController()
     val entry by navigation.currentBackStackEntryAsState()
     val screen = Screen.entries.find { it.name == entry?.destination?.route } ?: Screen.NOTES
@@ -151,11 +164,23 @@ private fun Root(account: AccountViewModel, notes: NotesViewModel, screenToOpen:
                     onConfirmEmail = { navigation.navigate(Screen.CONFIRM_EMAIL.name) },
                     onChangePassword = { navigation.navigate(Screen.CHANGE_PASSWORD.name) },
                     onDeleteAccount = { navigation.navigate(Screen.DELETE_ACCOUNT.name) },
+                    onAdmin = { navigation.navigate(Screen.ADMIN.name) },
                 )
             }
             composable(Screen.CONFIRM_EMAIL.name) { ConfirmEmailScreen(account, { navigation.popBackStack() }) }
             composable(Screen.CHANGE_PASSWORD.name) { ChangePasswordScreen(account, { navigation.popBackStack() }) }
             composable(Screen.DELETE_ACCOUNT.name) { DeleteAccountScreen(account, { navigation.popBackStack() }) }
+            composable(Screen.ADMIN.name) {
+                AdminScreen({ navigation.navigate(Screen.PEOPLE.name) }, { navigation.navigate(Screen.FEATURES.name) })
+            }
+            composable(Screen.PEOPLE.name) {
+                PeopleScreen(admin) {
+                    admin.selected = it.id
+                    navigation.navigate(Screen.PERSON.name)
+                }
+            }
+            composable(Screen.PERSON.name) { PersonScreen(admin, account.user?.id) }
+            composable(Screen.FEATURES.name) { FeaturesScreen(admin, onChanged = account::refresh) }
         }
     }
 

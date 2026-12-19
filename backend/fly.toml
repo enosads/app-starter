@@ -6,7 +6,7 @@
 # Segredos (`flyctl secrets set`): DATABASE_URL e JWT_SECRET são obrigatórios. Os
 # opcionais, cada um com o seu caminho degradado, estão no `.env.example`.
 app = "starter-api"
-primary_region = "gru"
+primary_region = "iad"
 
 [build]
   dockerfile = "Dockerfile"

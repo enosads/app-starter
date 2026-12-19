@@ -114,6 +114,9 @@ jobs:
       - name: Language check
         run: ./scripts/check-identifier-language.sh ${{ github.event_name == 'pull_request' && format('--touched origin/{0}', github.base_ref) || '' }}
 
+      - name: The required checks exist
+        run: ./scripts/setup-github.sh --check
+
       # Só no template: o projeto novo tem de nascer verde. Depois da troca de nomes o script
       # não existe mais, e o passo é pulado.
       - name: A freshly renamed project passes its own rules

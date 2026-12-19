@@ -42,7 +42,8 @@ exemplo (um mural de avisos) feita nos três lados, para você copiar o formato 
 5. Troque o ícone provisório: o `AppIcon.png` (1024×1024, sem transparência) em
    `ios/App/Resources/Assets.xcassets/AppIcon.appiconset/` e, no Android, o
    `ic_launcher_foreground.xml` e a cor em `values/colors.xml`.
-6. Quando a sua primeira fatia estiver no ar, apague a de exemplo. Os arquivos dela estão
+6. Proteja a `main` (`./scripts/setup-github.sh`) e coloque no ar: [`docs/going-live.md`](docs/going-live.md).
+7. Quando a sua primeira fatia estiver no ar, apague a de exemplo. Os arquivos dela estão
    [listados aqui](docs/slices/0.1-notes.md#apagar-a-fatia-de-exemplo).
 
 ## Rodar na sua máquina
@@ -73,6 +74,9 @@ Se a porta 5433 já for de outro projeto, escolha outra: `POSTGRES_PORT=5544 mak
 
 ## Colocar no ar
 
+**O passo a passo, do servidor ao app no celular, está em [`docs/going-live.md`](docs/going-live.md)**: Fly.io, e-mail,
+App Store Connect e o envio ao TestFlight direto do seu Mac (`make testflight`), sem gastar a cota do GitHub.
+
 Cada parte liga separada, e o que não foi ligado fica pulado no CI, sem erro.
 
 | O quê | O que criar no GitHub (Settings → Secrets and variables → Actions) |
@@ -86,21 +90,17 @@ Cada parte liga separada, e o que não foi ligado fica pulado no CI, sem erro.
 
 As credenciais do backend estão comentadas, uma a uma, em [`backend/.env.example`](backend/.env.example).
 
-**A proteção da `main` não vem com o template**: o GitHub não copia essa configuração. Exija PR e estes sete
-checks pelo nome: `test-backend`, `smoke`, `lint`, `build`, `test-ios`, `check`, `rules`
-([ADR 01](docs/adr/01-pr-and-cicd.md)).
+**A proteção da `main` não vem com o template**: o GitHub não copia essa configuração. `./scripts/setup-github.sh` a
+aplica, com os sete checks exigidos pelo nome ([ADR 01](docs/adr/01-pr-and-cicd.md)).
+
+**Dois limites que parecem defeito.** Sem o serviço de e-mail (`RESEND_API_KEY`), recuperar a senha e confirmar o e-mail
+respondem 503. E em repositório privado, quando acaba a cota do GitHub Actions, os checks ficam vermelhos sem rodar.
+[A lista inteira](docs/going-live.md#os-limites).
 
 **Antes de enviar às lojas**, preencha `OPERATOR_NAME` e `CONTACT_EMAIL` e peça a revisão dos textos de `/privacy`, `/terms` e
 `/delete-account`: eles são um modelo ([ADR 13](docs/adr/13-legal-pages.md)).
 
 **Antes de ter gente usando**, leia [`docs/database.md`](docs/database.md): tamanho do banco, backup e o ensaio da volta.
-
-**A primeira conta com `admin`** em produção se concede no banco, porque a rota que promove só existe em
-desenvolvimento:
-
-```sql
-INSERT INTO user_roles (user_id, role) SELECT id, 'admin' FROM users WHERE email = 'voce@exemplo.com';
-```
 
 ## O jeito de trabalhar
 

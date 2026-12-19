@@ -14,7 +14,7 @@ MIGRATE_ON_START ?= 1
         be-build be-test be-run be-lint be-fmt be-tidy smoke deploy-gate-test next-version-test \
         api-docs api-spec api-gen api-check docs-check lang-check lang-check-shrink test-impact \
         size-check size-check-shrink db-rehearse rename-test ios-gen ios-build ios-test \
-        ios-strings ios-strings-check android-build android-test
+        ios-strings ios-strings-check android-build android-test testflight github-setup
 
 help:
 	@echo "Backend:"
@@ -47,6 +47,8 @@ help:
 	@echo "  make test-impact      - notebook cases this branch asks to retest"
 	@echo "  make deploy-gate-test - the deploy gate, with fake flyctl and curl"
 	@echo "  make next-version-test - the app version numbering"
+	@echo "  make testflight       - uploads the app to TestFlight from this Mac"
+	@echo "  make github-setup     - protects main and requires the checks"
 
 compose-up:
 	cd backend && docker compose up -d --wait
@@ -153,6 +155,14 @@ lang-check-shrink:
 # foi commitado. O job `rules` roda o mesmo no PR.
 test-impact:
 	cd backend && $(GO) run ./cmd/testimpact -base origin/main -worktree
+
+# Envia o app ao TestFlight deste Mac, sem o GitHub Actions (docs/going-live.md).
+testflight:
+	./scripts/testflight-local.sh
+
+# A main protegida e os sete checks (docs/going-live.md). Uma vez por repositório.
+github-setup:
+	./scripts/setup-github.sh
 
 ios-gen:
 	cd ios && xcodegen generate

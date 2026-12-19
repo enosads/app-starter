@@ -9,7 +9,7 @@
 # **Sem PUSHOVER_* e sem ALERT_EMAIL_TO.** Alarme de homolog acordando alguém às
 # 3h é como se aprende a ignorar alarme.
 app = "starter-homolog"
-primary_region = "gru"
+primary_region = "iad"
 
 [build]
   dockerfile = "Dockerfile"

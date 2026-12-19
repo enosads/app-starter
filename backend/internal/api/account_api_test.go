@@ -1,8 +1,10 @@
 package api_test
 
 import (
+	"context"
 	"net/http"
 	"strings"
+	"sync"
 	"testing"
 )
 
@@ -26,16 +28,89 @@ func TestMeNeedsASession(t *testing.T) {
 	a.want(http.StatusUnauthorized, "POST", "/v1/auth/login", obj{"email": "ana@example.com", "password": "wrong"}, "")
 }
 
-// Refresh token reapresentado é indício de roubo, e derruba também o que o substituiu.
+func (a testAPI) renew(want int, refreshToken string) session {
+	a.t.Helper()
+	r := a.want(want, "POST", "/v1/auth/refresh", obj{"refresh_token": refreshToken}, "")
+	if want != http.StatusOK {
+		return session{}
+	}
+	return decode[session](a.t, r)
+}
+
+func (a testAPI) signIn(name, password string) session {
+	a.t.Helper()
+	return decode[session](a.t, a.want(http.StatusOK, "POST", "/v1/auth/login",
+		obj{"email": name + "@example.com", "password": password}, ""))
+}
+
+// Token trocado que reaparece **depois** de o substituto ser usado é indício de roubo.
 func TestReusedRefreshTokenEndsEverySession(t *testing.T) {
 	a := newAPI(t)
 	s := a.signUp("ana")
-	renewed := decode[session](t, a.want(http.StatusOK, "POST", "/v1/auth/refresh", obj{"refresh_token": s.RefreshToken}, ""))
-	if renewed.RefreshToken == "" || renewed.RefreshToken == s.RefreshToken {
+	second := a.renew(http.StatusOK, s.RefreshToken)
+	if second.RefreshToken == "" || second.RefreshToken == s.RefreshToken {
 		t.Fatal("renewing did not replace the refresh token")
 	}
-	a.want(http.StatusUnauthorized, "POST", "/v1/auth/refresh", obj{"refresh_token": s.RefreshToken}, "")
-	a.want(http.StatusUnauthorized, "POST", "/v1/auth/refresh", obj{"refresh_token": renewed.RefreshToken}, "")
+	third := a.renew(http.StatusOK, second.RefreshToken)
+	a.renew(http.StatusUnauthorized, s.RefreshToken)
+	a.renew(http.StatusUnauthorized, third.RefreshToken)
+}
+
+// A resposta se perdeu: o app só tem o token antigo, e tentar de novo não pode deslogar ninguém.
+func TestLostRefreshAnswerKeepsTheSession(t *testing.T) {
+	a := newAPI(t)
+	s := a.signUp("ana")
+	other := a.signIn("ana", testPassword)
+	lost := a.renew(http.StatusOK, s.RefreshToken)
+	a.renew(http.StatusOK, s.RefreshToken)
+	a.renew(http.StatusOK, s.RefreshToken)
+	a.renew(http.StatusOK, other.RefreshToken)
+	// O que se perdeu não volta a valer: se aparecer, alguém o copiou.
+	a.renew(http.StatusUnauthorized, lost.RefreshToken)
+	a.renew(http.StatusUnauthorized, s.RefreshToken)
+}
+
+func TestSimultaneousRefreshesLeaveOneToken(t *testing.T) {
+	a := newAPI(t)
+	s := a.signUp("ana")
+	var all sync.WaitGroup
+	for range 8 {
+		all.Go(func() { a.call("POST", "/v1/auth/refresh", obj{"refresh_token": s.RefreshToken}, "") })
+	}
+	all.Wait()
+	var live int
+	if err := a.pool.QueryRow(context.Background(),
+		"select count(*) from refresh_tokens where revoked_at is null").Scan(&live); err != nil {
+		t.Fatal(err)
+	}
+	if live != 1 {
+		t.Errorf("%d live tokens, want 1", live)
+	}
+}
+
+// O aparelho que ficou com a sessão antiga não pode derrubar quem entrou com a senha nova.
+func TestOldDeviceDoesNotEndTheNewSession(t *testing.T) {
+	a := newAPI(t)
+	old := a.signUp("ana")
+	a.want(http.StatusNoContent, "PUT", "/v1/me/password",
+		obj{"current_password": testPassword, "new_password": "another-password"}, old.AccessToken)
+	fresh := a.signIn("ana", "another-password")
+	a.renew(http.StatusUnauthorized, old.RefreshToken)
+	a.renew(http.StatusOK, fresh.RefreshToken)
+}
+
+// Uma gravação que falha desfaz as anteriores: a senha não muda com as sessões antigas de pé.
+func TestPasswordChangeIsAllOrNothing(t *testing.T) {
+	a := newAPI(t)
+	s := a.signUp("ana")
+	if _, err := a.pool.Exec(context.Background(),
+		"alter table refresh_tokens add constraint no_revoking check (revoked_at is null)"); err != nil {
+		t.Fatal(err)
+	}
+	a.want(http.StatusInternalServerError, "PUT", "/v1/me/password",
+		obj{"current_password": testPassword, "new_password": "another-password"}, s.AccessToken)
+	a.want(http.StatusInternalServerError, "DELETE", "/v1/me", obj{"password": testPassword}, s.AccessToken)
+	a.signIn("ana", testPassword)
 }
 
 func TestForgotPasswordDoesNotRevealWhoHasAnAccount(t *testing.T) {

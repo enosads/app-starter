@@ -37,3 +37,19 @@ Fechar a folha sem entrar é desistir da conta neste aparelho: aí sim a credenc
 
 Sair, excluir a conta e trocar a senha **não** passam pelo `expireSession()`. Dizer "sua sessão expirou" a quem tocou em
 Sair seria mentira.
+
+## A resposta que se perde
+
+O refresh token se troca a cada uso, e o antigo que reaparece era tratado como roubo: derrubava a conta em todos os
+aparelhos. Só que a rede também produz esse caso. O servidor troca, a resposta não chega, e o app só tem o antigo.
+
+O que separa os dois é se o **substituto chegou a ser usado**:
+
+| o substituto | o que aconteceu | o servidor |
+|---|---|---|
+| nunca foi usado | a resposta se perdeu | aposenta o substituto (`superseded`) e entrega outro |
+| já foi usado, ou é o próprio aposentado que reaparece | alguém tem uma cópia | derruba todas as sessões |
+| não existe: a pessoa saiu ou trocou a senha | token velho num aparelho esquecido | recusa só aquele |
+
+Nunca ficam dois tokens valendo, e por isso a cópia roubada aparece na renovação seguinte. Não há prazo: o app pode
+perder a resposta à noite e só tentar de novo de manhã. A troca trava a linha, e renovações simultâneas entram em fila.

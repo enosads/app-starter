@@ -70,6 +70,8 @@ type Querier interface {
 	ListTestRuns(ctx context.Context) ([]ListTestRunsRow, error)
 	ListTouchedSeen(ctx context.Context) ([]TestTouchedSeen, error)
 	ListUserRoles(ctx context.Context, userID uuid.UUID) ([]Role, error)
+	// Trava a linha até o fim da transação: renovações simultâneas do mesmo token entram em fila.
+	LockRefreshToken(ctx context.Context, tokenHash []byte) (RefreshToken, error)
 	MarkPasswordResetUsed(ctx context.Context, id uuid.UUID) error
 	// A primeira vez que este banco viu a declaração. Subir de novo não move a
 	// data: ela é a hora em que a mudança chegou, não a do último boot.
@@ -80,6 +82,8 @@ type Querier interface {
 	RevokeRefreshToken(ctx context.Context, id uuid.UUID) error
 	RevokeUserRefreshTokens(ctx context.Context, userID uuid.UUID) error
 	RotateRefreshToken(ctx context.Context, arg RotateRefreshTokenParams) error
+	// Só alcança o token que ninguém usou. Zero linhas quer dizer que ele já foi trocado ou revogado.
+	SupersedeRefreshToken(ctx context.Context, id uuid.UUID) (int64, error)
 	UpdatePassword(ctx context.Context, arg UpdatePasswordParams) error
 	UpsertFeatureFlag(ctx context.Context, arg UpsertFeatureFlagParams) (FeatureFlag, error)
 	// A rodada aberta entra no WHERE do INSERT ... SELECT: marcar numa rodada que

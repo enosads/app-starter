@@ -322,14 +322,24 @@ class Checker:
 
     def flagged_text(self, text: str) -> list[str]:
         """As palavras portuguesas de um texto: as do dicionário e as com acento."""
+        text = self.without_phrases(HEX.sub("", text))
         hits = []
-        for word in TEXT_WORD.findall(HEX.sub("", text)):
+        for word in TEXT_WORD.findall(text):
             accented = not word.isascii() and strip_accents(word).isascii()
             if accented and strip_accents(word) not in self.exceptions:
                 hits.append(word)
             else:
                 hits.extend(self.flagged(word))
         return hits
+
+    def without_phrases(self, text: str) -> str:
+        """Tira as locuções liberadas, com qualquer separador: "Pão de Casa", pao-de-casa."""
+        # Letra por letra, para a posição valer nos dois textos.
+        bare = "".join((strip_accents(c) + c)[0] for c in text)
+        for phrase in self.phrases:
+            for m in re.finditer(r"(?<![a-z])" + r"[\W_]+".join(phrase) + r"(?![a-z])", bare):
+                text = text[:m.start()] + " " * (m.end() - m.start()) + text[m.end():]
+        return text
 
     def flagged(self, name: str) -> list[str]:
         parts = split_words(name)

@@ -65,7 +65,7 @@ func newAPI(t *testing.T) testAPI {
 	queries := sqlc.New(pool)
 	mailer := mail.LogMailer{Log: log}
 	server := httptest.NewServer(api.NewServer(api.Deps{
-		Auth:    auth.NewService(queries, mailer, log, secret, time.Hour, time.Hour, time.Hour),
+		Auth:    auth.NewService(queries, pool, mailer, log, secret, time.Hour, time.Hour, time.Hour),
 		Queries: queries, Pool: pool, Log: log, Mailer: mailer,
 		Media: media.NewDev("http://media.test", secret), MediaEnabled: true,
 		RelaxLimits: true, PasswordResetEnabled: true, SessionSecret: secret,

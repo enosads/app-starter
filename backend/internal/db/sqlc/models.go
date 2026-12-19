@@ -88,6 +88,7 @@ type RefreshToken struct {
 	CreatedAt  time.Time
 	RevokedAt  *time.Time
 	ReplacedBy *uuid.UUID
+	Superseded bool
 }
 
 type TestNotebookSignInCode struct {

@@ -47,6 +47,9 @@ type Config struct {
 	OperatorName string
 	ContactEmail string
 
+	// Entrar com Google e Apple (ADR 15). Vazio = o botão não aparece no app.
+	GoogleIOSClientID, GoogleWebClientID, AppleClientID string
+
 	// Notificações push (ADR 14). Cada plataforma liga sozinha.
 	APNs                  push.APNsConfig
 	FCMServiceAccountJSON string
@@ -94,6 +97,10 @@ func Load() (Config, error) {
 		PushoverUser:  strings.TrimSpace(os.Getenv("PUSHOVER_USER")),
 		AlertEmailTo:  strings.TrimSpace(os.Getenv("ALERT_EMAIL_TO")),
 		AlertEnv:      env("ALERT_ENV", env("ENV", "dev")),
+
+		GoogleIOSClientID: strings.TrimSpace(os.Getenv("GOOGLE_IOS_CLIENT_ID")),
+		GoogleWebClientID: strings.TrimSpace(os.Getenv("GOOGLE_WEB_CLIENT_ID")),
+		AppleClientID:     strings.TrimSpace(os.Getenv("APPLE_CLIENT_ID")),
 
 		APNs: push.APNsConfig{
 			KeyP8:  strings.ReplaceAll(os.Getenv("APNS_KEY_P8"), `\n`, "\n"),

@@ -109,6 +109,21 @@ Para enviar pelo GitHub, sem o seu Mac, use o `ios-testflight.yml` e a tabela do
 
 O primeiro `.aab` sobe à mão no console; depois o `android-play.yml` envia. Está na [ADR 01](adr/01-pr-and-cicd.md).
 
+## 6. Entrar com Google e Apple
+
+Opcional: sem isto, os botões não aparecem e o resto funciona ([ADR 15](adr/15-social-sign-in.md)).
+
+1. **Apple.** O passo 1 do iPhone já marcou a capacidade. Falta ligar:
+   `flyctl secrets set APPLE_CLIENT_ID=<o bundle id> -a meuapp-api`.
+2. **Google.** Em console.cloud.google.com, no projeto do app: *OAuth consent screen* (nome, e-mail e os links de `/privacy`
+   e `/terms`; publique, ou só entram as contas de teste). Depois *Credentials* → *Create credentials* → *OAuth client ID*,
+   três vezes:
+   - **iOS**, com o bundle id → `GOOGLE_IOS_CLIENT_ID`;
+   - **Web application**, sem mais nada → `GOOGLE_WEB_CLIENT_ID`;
+   - **Android**, com o pacote e o SHA-1 de quem assina. Ele não vai para lugar nenhum, mas sem ele o botão falha. São dois
+     SHA-1: o da chave de depuração e o do *Play App Signing*.
+3. Grave os dois com `flyctl secrets set`. O botão aparece quando o app voltar para a frente.
+
 ## Os limites
 
 O que para de funcionar sem defeito nenhum no código:
@@ -119,6 +134,7 @@ O que para de funcionar sem defeito nenhum no código:
 | domínio verificado no Resend | o e-mail só chega à caixa do dono da conta |
 | `R2_*` | enviar foto responde 503 |
 | cota do GitHub Actions (repositório privado) | os checks ficam vermelhos **sem rodar**, e nenhum PR entra. O teste do iPhone gasta 10 vezes mais. Saídas: repositório público, pagar o excedente ou uma máquina sua (`LINUX_RUNNER`, `IOS_RUNNER`) |
+| `GOOGLE_*_CLIENT_ID` e `APPLE_CLIENT_ID` | os botões de entrar com Google e Apple não aparecem |
 | `OPERATOR_NAME` e `CONTACT_EMAIL` | `/privacy`, `/terms` e `/delete-account` respondem 404, e as lojas pedem as três |
 | `PUSHOVER_*` ou `ALERT_EMAIL_TO` | o alarme só escreve no log: ninguém fica sabendo que o servidor caiu |
 | segunda máquina do banco | a queda da única máquina para o app. Compare o custo em [`database.md`](database.md) |

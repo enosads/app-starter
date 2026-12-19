@@ -38,6 +38,7 @@ type Service struct {
 	q          sqlc.Querier
 	pool       *pgxpool.Pool // para as gravações que têm de cair juntas
 	mailer     mail.Mailer
+	social     SocialVerifier
 	log        *slog.Logger
 	jwtSecret  []byte
 	accessTTL  time.Duration
@@ -45,11 +46,11 @@ type Service struct {
 	resetTTL   time.Duration
 }
 
-func NewService(q sqlc.Querier, pool *pgxpool.Pool, mailer mail.Mailer,
+func NewService(q sqlc.Querier, pool *pgxpool.Pool, mailer mail.Mailer, social SocialVerifier,
 	log *slog.Logger, jwtSecret []byte, accessTTL, refreshTTL, resetTTL time.Duration,
 ) *Service {
 	return &Service{
-		q: q, pool: pool, mailer: mailer, log: log,
+		q: q, pool: pool, mailer: mailer, social: social, log: log,
 		jwtSecret: jwtSecret, accessTTL: accessTTL, refreshTTL: refreshTTL, resetTTL: resetTTL,
 	}
 }
@@ -301,6 +302,9 @@ func (s *Service) DeleteAccount(ctx context.Context, userID uuid.UUID, password 
 	err = s.inTx(ctx, func(q sqlc.Querier) error {
 		if err := q.DeleteUserRoles(ctx, userID); err != nil {
 			return fmt.Errorf("removing permissions: %w", err)
+		}
+		if err := q.DeleteUserAuthIdentities(ctx, userID); err != nil {
+			return fmt.Errorf("removing the identities: %w", err)
 		}
 		if err := q.AnonymizeUser(ctx, userID); err != nil {
 			return fmt.Errorf("anonymizing user: %w", err)

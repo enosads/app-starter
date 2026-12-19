@@ -1,0 +1,2 @@
+cases: [account.google, account.apple, account.delete]
+note: You can now sign in with Google, and with Apple on iPhone.

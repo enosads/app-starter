@@ -28,6 +28,16 @@ func (s *Server) authRoutes(api huma.API, limits routeLimits) {
 	}, s.login)
 
 	huma.Register(api, huma.Operation{
+		OperationID: "social-sign-in",
+		Method:      http.MethodPost,
+		Path:        "/v1/auth/social",
+		Summary:     "Sign in with Google or Apple",
+		Description: "Creates the account on the first time, and links to the one that already has the email the provider confirmed. A provider this server has not set up returns 503.",
+		Tags:        []string{tagAuth},
+		Middlewares: huma.Middlewares{asHumaMiddleware(limits.login)},
+	}, s.social)
+
+	huma.Register(api, huma.Operation{
 		OperationID: "refresh-session",
 		Method:      http.MethodPost,
 		Path:        "/v1/auth/refresh",

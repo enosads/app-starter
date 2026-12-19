@@ -98,7 +98,9 @@ fun AccountScreen(
             ) { Text(stringResource(R.string.test_notebook)) }
         }
         ErrorLine(model.error)
-        OutlinedButton(onClick = onChangePassword, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.change_password)) }
+        OutlinedButton(onClick = onChangePassword, modifier = Modifier.fillMaxWidth()) {
+            Text(stringResource(if (user.hasPassword) R.string.change_password else R.string.create_password))
+        }
         OutlinedButton(onClick = onDeleteAccount, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.delete_account)) }
         TextButton(onClick = model::signOut, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.sign_out)) }
         LegalLinks()
@@ -129,6 +131,7 @@ fun ConfirmEmailScreen(model: AccountViewModel, onDone: () -> Unit, modifier: Mo
 fun ChangePasswordScreen(model: AccountViewModel, onDone: () -> Unit, modifier: Modifier = Modifier) {
     var current by remember { mutableStateOf("") }
     var new by remember { mutableStateOf("") }
+    val hasPassword = model.user?.hasPassword != false
     ClearErrorOnLeave(model)
     val autofill = LocalAutofillManager.current
     val changed = {
@@ -136,15 +139,15 @@ fun ChangePasswordScreen(model: AccountViewModel, onDone: () -> Unit, modifier: 
         onDone()
     }
     FormColumn(modifier) {
-        PasswordField(stringResource(R.string.current_password), current, ContentType.Password) { current = it }
+        if (hasPassword) PasswordField(stringResource(R.string.current_password), current, ContentType.Password) { current = it }
         PasswordField(stringResource(R.string.new_password), new, ContentType.NewPassword) { new = it }
         Text(stringResource(R.string.the_other_devices_you_signed_in_on))
         ErrorLine(model.error)
         Button(
-            onClick = { model.changePassword(current, new, changed) },
-            enabled = current.isNotEmpty() && new.isNotEmpty() && !model.busy,
+            onClick = { model.changePassword(current.takeIf { hasPassword }, new, changed) },
+            enabled = (!hasPassword || current.isNotEmpty()) && new.isNotEmpty() && !model.busy,
             modifier = Modifier.fillMaxWidth(),
-        ) { Text(stringResource(R.string.change_password)) }
+        ) { Text(stringResource(if (hasPassword) R.string.change_password else R.string.create_password)) }
     }
 }
 
@@ -153,14 +156,16 @@ fun ChangePasswordScreen(model: AccountViewModel, onDone: () -> Unit, modifier: 
 fun DeleteAccountScreen(model: AccountViewModel, onDone: () -> Unit, modifier: Modifier = Modifier) {
     var password by remember { mutableStateOf("") }
     var confirming by remember { mutableStateOf(false) }
+    // Quem só entra com Google ou Apple não tem senha para digitar: a sessão basta.
+    val hasPassword = model.user?.hasPassword != false
     ClearErrorOnLeave(model)
     FormColumn(modifier) {
         Text(stringResource(R.string.the_account_and_your_data_are_deleted))
-        PasswordField(stringResource(R.string.password), password, ContentType.Password) { password = it }
+        if (hasPassword) PasswordField(stringResource(R.string.password), password, ContentType.Password) { password = it }
         ErrorLine(model.error)
         Button(
             onClick = { confirming = true },
-            enabled = password.isNotEmpty() && !model.busy,
+            enabled = (!hasPassword || password.isNotEmpty()) && !model.busy,
             modifier = Modifier.fillMaxWidth(),
         ) { Text(stringResource(R.string.delete_account)) }
     }
@@ -169,7 +174,7 @@ fun DeleteAccountScreen(model: AccountViewModel, onDone: () -> Unit, modifier: M
             onDismissRequest = { confirming = false },
             title = { Text(stringResource(R.string.delete_the_account_for_good)) },
             confirmButton = {
-                TextButton(onClick = { confirming = false; model.deleteAccount(password, onDone) }) {
+                TextButton(onClick = { confirming = false; model.deleteAccount(password.takeIf { hasPassword }, onDone) }) {
                     Text(stringResource(R.string.delete_account))
                 }
             },
@@ -232,11 +237,7 @@ fun SignInSheet(model: AccountViewModel, onDismiss: () -> Unit) {
                     if (mode == SignInMode.SIGN_IN) ContentType.Password else ContentType.NewPassword,
                 ) { password = it }
             }
-            if (mode == SignInMode.SIGN_UP) {
-                // As lojas pedem o aceite antes de a conta existir.
-                Text(stringResource(R.string.by_creating_an_account_you_agree))
-                LegalLinks()
-            }
+            if (mode == SignInMode.SIGN_UP) Consent()
             ErrorLine(model.error)
             Button(
                 onClick = {
@@ -255,6 +256,15 @@ fun SignInSheet(model: AccountViewModel, onDismiss: () -> Unit) {
                 TextButton(onClick = { change(SignInMode.ASK_CODE) }) { Text(stringResource(R.string.i_forgot_my_password)) }
             } else {
                 TextButton(onClick = { change(SignInMode.SIGN_IN) }) { Text(stringResource(R.string.i_already_have_an_account)) }
+            }
+            if (model.googleClientId != null && (mode == SignInMode.SIGN_IN || mode == SignInMode.SIGN_UP)) {
+                val context = LocalContext.current
+                OutlinedButton(
+                    onClick = { model.signInWithGoogle(context, onDismiss) },
+                    enabled = !model.busy,
+                    modifier = Modifier.fillMaxWidth(),
+                ) { Text(stringResource(R.string.sign_in_with_google)) }
+                if (mode == SignInMode.SIGN_IN) Consent()
             }
         }
     }
@@ -288,6 +298,13 @@ private fun NotificationsButton(offered: Boolean) {
         Text(stringResource(R.string.turn_on_notifications))
     }
     Text(stringResource(R.string.you_are_told_when_there_is_a_new_note))
+}
+
+/** As lojas pedem o aceite antes de a conta existir, e entrar com o Google também a cria. */
+@Composable
+private fun Consent() {
+    Text(stringResource(R.string.by_creating_an_account_you_agree))
+    LegalLinks()
 }
 
 /** As páginas que as lojas pedem (ADR 13). */

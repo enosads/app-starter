@@ -14,6 +14,7 @@ linha para a outra tabela. Passou de 80 linhas, o excesso é história e vai par
 |---:|---|
 | 1 | [A arte do ícone](01-app-icon.md) |
 | 2 | [A revisão dos textos legais](02-legal-review.md) |
+| 3 | [Avisar a Apple quando a conta é excluída](03-apple-token-revocation.md) |
 
 ## Fechadas
 

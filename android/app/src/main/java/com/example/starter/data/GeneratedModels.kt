@@ -10,8 +10,19 @@ data class AppInfo(
     val features: Map<String, Boolean>,
     @SerialName("push_platforms")
     val pushPlatforms: List<String>,
+    @SerialName("sign_in")
+    val signIn: SignInOptions,
     val android: AppRelease? = null,
     val ios: AppRelease? = null,
+)
+
+@Serializable
+data class SignInOptions(
+    val apple: Boolean,
+    @SerialName("google_ios_client_id")
+    val googleIosClientId: String? = null,
+    @SerialName("google_web_client_id")
+    val googleWebClientId: String? = null,
 )
 
 @Serializable
@@ -29,6 +40,8 @@ data class User(
     val email: String,
     @SerialName("email_verified")
     val emailVerified: Boolean,
+    @SerialName("has_password")
+    val hasPassword: Boolean,
     val roles: List<String>,
     @SerialName("photo_url")
     val photoUrl: String? = null,
@@ -109,6 +122,14 @@ data class TestNotebookSignInCode(
 data class LoginRequest(
     val email: String,
     val password: String,
+)
+
+@Serializable
+data class SocialSignInRequest(
+    val provider: String,
+    @SerialName("id_token")
+    val idToken: String,
+    val name: String? = null,
 )
 
 @Serializable

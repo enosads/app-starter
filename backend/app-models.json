@@ -1,5 +1,6 @@
 {
   "AppOutputBody": { "name": "AppInfo" },
+  "SignInOptions": { "name": "SignInOptions" },
   "AppRelease": { "name": "AppRelease" },
   "UserJSON": { "name": "User", "omit": ["created_at"] },
   "SessionJSON": { "name": "Session", "omit": ["access_expires_at"] },
@@ -14,6 +15,7 @@
   "TestSignInCodeOutputBody": { "name": "TestNotebookSignInCode", "omit": ["expires_at"] },
 
   "LoginInputBody": { "name": "LoginRequest" },
+  "SocialInputBody": { "name": "SocialSignInRequest" },
   "RegisterInputBody": { "name": "RegisterRequest" },
   "RefreshInputBody": { "name": "RefreshRequest" },
   "ForgotPasswordInputBody": { "name": "EmailRequest" },

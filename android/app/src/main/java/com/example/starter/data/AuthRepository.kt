@@ -176,6 +176,9 @@ class AuthRepository(private val tokens: TokenVault, private val baseUrl: String
     suspend fun signIn(email: String, password: String): User =
         enter(call { login(LoginRequest(email = email, password = password)) })
 
+    suspend fun signInWithGoogle(idToken: String): User =
+        enter(call { socialSignIn(SocialSignInRequest(provider = "google", idToken = idToken)) })
+
     suspend fun signUp(name: String, email: String, password: String): User =
         enter(call { register(RegisterRequest(name = name, email = email, password = password)) })
 

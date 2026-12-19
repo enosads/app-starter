@@ -33,6 +33,20 @@ struct SignInSheet: View {
         }
     }
 
+    /// As lojas pedem o aceite antes de a conta existir, e entrar com um provedor também a cria.
+    private var consent: some View {
+        Section {
+            Text("By creating an account you agree to the terms of use and the privacy policy.")
+            Link("Terms of use", destination: Config.termsURL)
+            Link("Privacy policy", destination: Config.privacyURL)
+        }
+    }
+
+    private var offersProviders: Bool {
+        guard mode == .signIn || mode == .signUp, let options = session.signInOptions else { return false }
+        return options.apple || options.googleIosClientId != nil
+    }
+
     var body: some View {
         NavigationStack {
             Form {
@@ -59,14 +73,7 @@ struct SignInSheet: View {
                     }
                     if let error { Text(error).foregroundStyle(Palette.errorText) }
                 }
-                if mode == .signUp {
-                    // As lojas pedem o aceite antes de a conta existir.
-                    Section {
-                        Text("By creating an account you agree to the terms of use and the privacy policy.")
-                        Link("Terms of use", destination: Config.termsURL)
-                        Link("Privacy policy", destination: Config.privacyURL)
-                    }
-                }
+                if mode == .signUp { consent }
                 Section {
                     Button(action) { Task { await submit() } }.disabled(sending)
                     switch mode {
@@ -76,6 +83,10 @@ struct SignInSheet: View {
                     case .signUp, .askCode, .useCode:
                         Button("I already have an account") { change(to: .signIn) }
                     }
+                }
+                if offersProviders {
+                    SocialButtons(signIn: enter).disabled(sending)
+                    if mode == .signIn { consent }
                 }
             }
             .navigationTitle(title)
@@ -91,6 +102,19 @@ struct SignInSheet: View {
     private func change(to next: Mode) {
         mode = next
         error = nil
+    }
+
+    private func enter(_ identity: () async throws -> SocialAuth.Identity) async {
+        sending = true
+        error = nil
+        defer { sending = false }
+        do {
+            try await session.signIn(with: identity())
+            dismiss()
+        } catch {
+            if SocialAuth.isCancellation(error) { return }
+            self.error = error.screenPhrase(fallback: String(localized: "Could not sign in. Try again."))
+        }
     }
 
     private func submit() async {

@@ -47,6 +47,8 @@ reaproveitado**: o test notebook cita estes números em `requirements:`, e um te
 
 - **RF-16 Administração.** Quem tem `admin` acha uma pessoa pelo nome ou e-mail, dá e tira permissões, e liga e desliga
   funções, no Perfil. Vale na hora. Ninguém tira o próprio `admin`.
+- **RF-17 Entrar com Google e Apple.** O botão aparece quando o servidor tem a credencial: Google nos dois apps, Apple no
+  iPhone. O e-mail que o provedor confirma leva à conta que já existe ([ADR 15](adr/15-social-sign-in.md)).
 
 ## Matriz de permissões
 

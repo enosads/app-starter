@@ -39,6 +39,10 @@ interface Api {
     suspend fun login(@Body body: LoginRequest): Session
 
     @OpenRoute
+    @POST("v1/auth/social")
+    suspend fun socialSignIn(@Body body: SocialSignInRequest): Session
+
+    @OpenRoute
     @POST("v1/auth/password/forgot")
     suspend fun forgotPassword(@Body body: EmailRequest): Response<Unit>
 

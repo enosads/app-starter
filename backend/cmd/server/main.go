@@ -200,8 +200,14 @@ func run(cfg config.Config) error {
 	server := api.NewServer(api.Deps{
 		Legal: legal,
 		Push:  pushes,
-		Auth: auth.NewService(queries, pool, mailer, log, cfg.JWTSecret,
-			cfg.AccessTokenTTL, cfg.RefreshTTL, cfg.ResetTTL),
+		Auth: auth.NewService(queries, pool, mailer, auth.NewOIDCVerifier(
+			[]string{cfg.GoogleIOSClientID, cfg.GoogleWebClientID}, []string{cfg.AppleClientID}, devMode,
+		), log, cfg.JWTSecret, cfg.AccessTokenTTL, cfg.RefreshTTL, cfg.ResetTTL),
+		SignIn: api.SignInOptions{
+			GoogleIOSClientID: cfg.GoogleIOSClientID,
+			GoogleWebClientID: cfg.GoogleWebClientID,
+			Apple:             cfg.AppleClientID != "",
+		},
 		Queries:        queries,
 		Pool:           pool,
 		Log:            log,

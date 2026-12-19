@@ -5,5 +5,10 @@
 	<!-- Notificações (ADR 14). O envio à loja troca por `production` sozinho. -->
 	<key>aps-environment</key>
 	<string>development</string>
+	<!-- Entrar com a Apple (ADR 15). O botão só aparece com APPLE_CLIENT_ID no servidor. -->
+	<key>com.apple.developer.applesignin</key>
+	<array>
+		<string>Default</string>
+	</array>
 </dict>
 </plist>

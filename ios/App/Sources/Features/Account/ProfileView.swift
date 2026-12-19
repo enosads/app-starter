@@ -4,6 +4,7 @@ struct ProfileView: View {
     @Environment(AuthSession.self) private var session
     @Environment(\.openURL) private var openURL
     @State private var signingIn = false
+    @State private var editing = false
     private let notifications = Notifications.shared
     @State private var notebookError: String?
 
@@ -26,6 +27,7 @@ struct ProfileView: View {
             }
             .navigationTitle("Profile")
             .sheet(isPresented: $signingIn) { SignInSheet() }
+            .sheet(isPresented: $editing) { EditProfileSheet() }
             .alert("Test notebook", isPresented: Binding(
                 get: { notebookError != nil }, set: { if !$0 { notebookError = nil } }
             )) {
@@ -39,10 +41,15 @@ struct ProfileView: View {
     @ViewBuilder
     private func account(_ user: User) -> some View {
         Section {
-            VStack(alignment: .leading) {
-                Text(user.name).font(.headline)
-                Text(user.email).foregroundStyle(Palette.supportingText)
+            HStack(spacing: 12) {
+                Avatar(url: user.photoUrl, name: user.name, size: 56)
+                VStack(alignment: .leading) {
+                    Text(user.name).font(.headline)
+                    Text(user.email).foregroundStyle(Palette.supportingText)
+                }
             }
+            .accessibilityElement(children: .combine)
+            Button("Edit profile") { editing = true }
             if !user.emailVerified {
                 NavigationLink("Confirm email") { ConfirmEmailView(email: user.email) }
             }

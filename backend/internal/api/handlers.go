@@ -149,6 +149,7 @@ type userJSON struct {
 	Email string    `json:"email" example:"maria@example.com"`
 	// O app mostra o convite a confirmar enquanto for falso (ADR 12).
 	EmailVerified bool      `json:"email_verified" doc:"Whether the person proved the email is theirs"`
+	PhotoURL      string    `json:"photo_url,omitempty" doc:"Missing for someone with no photo"`
 	Roles         []string  `json:"roles" doc:"The user's permissions. Empty for someone who has none — this is how the app decides to hide management actions"`
 	CreatedAt     time.Time `json:"created_at"`
 }
@@ -163,8 +164,15 @@ type sessionJSON struct {
 func (s *Server) userJSON(ctx context.Context, u sqlc.User) userJSON {
 	return userJSON{
 		ID: u.ID, Name: u.Name, Email: u.Email, EmailVerified: u.EmailVerifiedAt != nil,
-		Roles: s.userRoles(ctx, u), CreatedAt: u.CreatedAt,
+		PhotoURL: s.photoURL(u), Roles: s.userRoles(ctx, u), CreatedAt: u.CreatedAt,
 	}
+}
+
+func (s *Server) photoURL(u sqlc.User) string {
+	if u.PhotoKey == nil || s.media == nil {
+		return ""
+	}
+	return s.media.PublicURL(*u.PhotoKey)
 }
 
 // userRoles lista as permissões do usuário. Vai junto no /v1/me e na sessão:
@@ -368,6 +376,53 @@ func (s *Server) me(ctx context.Context, _ *struct{}) (*userOutput, error) {
 	return &userOutput{Body: s.userJSON(ctx, userIn(ctx))}, nil
 }
 
+type updateMeInput struct {
+	Body struct {
+		Name     *string `json:"name,omitempty" doc:"3 to 100 characters. Missing, it stays as it is"`
+		PhotoKey *string `json:"photo_key,omitempty" doc:"The key returned by the presign, with purpose avatar. Empty removes the photo; missing, it stays as it is"`
+	}
+}
+
+func (s *Server) updateMe(ctx context.Context, in *updateMeInput) (*userOutput, error) {
+	before := userIn(ctx)
+	name, photo := before.Name, before.PhotoKey
+	if in.Body.Name != nil {
+		name = strings.TrimSpace(*in.Body.Name)
+		if err := auth.CheckName(name); err != nil {
+			return nil, businessError(s.log, err)
+		}
+	}
+	if in.Body.PhotoKey != nil {
+		photo = nil
+		if *in.Body.PhotoKey != "" {
+			key, err := s.media.VerifyKey(*in.Body.PhotoKey, before.ID)
+			if err != nil || !media.HasPrefix(key, media.PrefixAvatars) {
+				return nil, validationError("the photo could not be used: send it again")
+			}
+			photo = &key
+		}
+	}
+	user, err := s.q.UpdateProfile(ctx, sqlc.UpdateProfileParams{ID: before.ID, Name: name, PhotoKey: photo})
+	if err != nil {
+		return nil, businessError(s.log, err)
+	}
+	if before.PhotoKey != nil && (photo == nil || *photo != *before.PhotoKey) {
+		s.deletePhoto(ctx, before)
+	}
+	return &userOutput{Body: s.userJSON(ctx, user)}, nil
+}
+
+// deletePhoto apaga o arquivo que o banco já não aponta. Falhar não desfaz o que a pessoa pediu: o
+// erro vai para o log, por onde o alarme enxerga.
+func (s *Server) deletePhoto(ctx context.Context, u sqlc.User) {
+	if u.PhotoKey == nil {
+		return
+	}
+	if err := s.media.Delete(context.WithoutCancel(ctx), *u.PhotoKey); err != nil {
+		s.log.Error("could not delete the profile photo", "user_id", u.ID, "err", err)
+	}
+}
+
 // sendEmailCode manda o código que confirma o e-mail. Como na redefinição de senha, sem mailer
 // de verdade o código iria para o log.
 func (s *Server) sendEmailCode(ctx context.Context, _ *struct{}) (*struct{}, error) {
@@ -423,5 +478,6 @@ func (s *Server) deleteMe(ctx context.Context, in *deleteMeInput) (*struct{}, er
 	if err := s.svc.DeleteAccount(ctx, userIn(ctx).ID, in.Body.Password); err != nil {
 		return nil, businessError(s.log, err)
 	}
+	s.deletePhoto(ctx, userIn(ctx))
 	return nil, nil
 }

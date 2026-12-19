@@ -5,6 +5,7 @@ import retrofit2.http.Body
 import retrofit2.http.DELETE
 import retrofit2.http.GET
 import retrofit2.http.HTTP
+import retrofit2.http.PATCH
 import retrofit2.http.POST
 import retrofit2.http.PUT
 import retrofit2.http.Path
@@ -50,6 +51,12 @@ interface Api {
 
     @GET("v1/me")
     suspend fun me(): User
+
+    @PATCH("v1/me")
+    suspend fun updateProfile(@Body body: ProfileRequest): User
+
+    @POST("v1/media/presign")
+    suspend fun presignUpload(@Body body: UploadRequest): UploadList
 
     /** Liga este aparelho à conta, para as notificações (ADR 14). */
     @PUT("v1/me/device")

@@ -6,7 +6,9 @@
     <string name="cancel">Cancel</string>
     <string name="change_password">Change password</string>
     <string name="change_password_and_sign_in">Change password and sign in</string>
+    <string name="choose_a_photo">Choose a photo</string>
     <string name="confirm_email">Confirm email</string>
+    <string name="could_not_open_this_photo">Could not open this photo. Choose another one.</string>
     <string name="create_account">Create account</string>
     <string name="current_password">Current password</string>
     <string name="delete">Delete</string>
@@ -15,6 +17,7 @@
     <string name="delete_the_account_for_good">Delete the account for good?</string>
     <string name="delete_this_note">Delete this note?</string>
     <string name="digit_6_digit_code">6-digit code</string>
+    <string name="edit_profile">Edit profile</string>
     <string name="email">Email</string>
     <string name="i_already_have_an_account">I already have an account</string>
     <string name="i_forgot_my_password">I forgot my password</string>
@@ -34,6 +37,8 @@
     <string name="publish">Publish</string>
     <string name="publish_note">Publish note</string>
     <string name="recover_password">Recover password</string>
+    <string name="remove_photo">Remove photo</string>
+    <string name="save">Save</string>
     <string name="send_another_code">Send another code</string>
     <string name="send_code">Send code</string>
     <string name="server_outdated">The server does not know part of this screen yet. Try again later.</string>

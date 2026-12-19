@@ -168,6 +168,7 @@ type User struct {
 	UpdatedAt       time.Time
 	DeletedAt       *time.Time
 	EmailVerifiedAt *time.Time
+	PhotoKey        *string
 }
 
 type UserRole struct {

@@ -113,6 +113,30 @@ final class AuthSession {
     /// Fechou a folha de sessão expirada sem entrar.
     func giveUp() async { await leave() }
 
+    /// O que muda no perfil. A foto sobe antes, e o servidor só recebe a chave dela.
+    enum PhotoChange: Equatable {
+        case keep, remove
+        case replace(Data)
+    }
+
+    func updateProfile(name: String, photo: PhotoChange) async throws {
+        let key: String? = switch photo {
+        case .keep: nil
+        case .remove: ""
+        case let .replace(jpeg): try await uploadAvatar(jpeg)
+        }
+        user = try await api.send("PATCH", "/v1/me", body: ProfileRequest(name: name, photoKey: key))
+    }
+
+    private func uploadAvatar(_ jpeg: Data) async throws -> String {
+        let list: UploadList = try await api.send("POST", "/v1/media/presign", body: UploadRequest(
+            purpose: "avatar", files: [UploadFile(contentType: "image/jpeg", size: jpeg.count)]
+        ))
+        guard let upload = list.uploads.first, let url = URL(string: upload.uploadUrl) else { throw APIError.network }
+        try await api.upload(jpeg, to: url, contentType: "image/jpeg")
+        return upload.key
+    }
+
     /// Confirmar o e-mail (ADR 12).
     func sendEmailCode() async throws {
         let _: APIClient.Empty = try await api.send("POST", "/v1/me/email/code")

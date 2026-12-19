@@ -7,6 +7,7 @@ paths:
   - "ios/App/Sources/Core/APIClient.swift"
   - "ios/App/Sources/Core/KeychainStore.swift"
   - "android/app/src/main/java/com/example/starter/ui/Account*.kt"
+  - "android/app/src/main/java/com/example/starter/ui/EditProfile*.kt"
   - "android/app/src/main/java/com/example/starter/data/AuthRepository.kt"
   - "android/app/src/main/java/com/example/starter/data/TokenStore.kt"
   - "android/app/src/main/java/com/example/starter/data/Api.kt"
@@ -72,6 +73,19 @@ cases:
     expected: >-
       The wrong code says "invalid or expired code" and the screen stays open. With the right one you go back to
       Profile, and Confirm email is no longer there.
+
+  - id: account.edit-profile
+    title: Change the name and the photo
+    platforms: [ios, android]
+    audience: everyone
+    requirements: [RF-15]
+    steps:
+      - Go to Profile → Edit profile, choose a photo, change the name and tap Save.
+      - Close the app and open it again.
+      - In Edit profile, tap Remove photo and save.
+    expected: >-
+      Profile shows the new name and photo, also after reopening. With the photo removed, the first letter of the name
+      takes its place.
 
   - id: account.legal
     title: Read the privacy policy and the terms

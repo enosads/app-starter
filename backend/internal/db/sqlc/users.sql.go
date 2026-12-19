@@ -16,6 +16,7 @@ UPDATE users
 SET name          = 'Deleted account',
     email         = 'deleted+' || id || '@deleted.invalid',
     password_hash = NULL,
+    photo_key     = NULL,
     email_verified_at = NULL,
     deleted_at    = now(),
     updated_at    = now()
@@ -32,7 +33,7 @@ func (q *Queries) AnonymizeUser(ctx context.Context, id uuid.UUID) error {
 const createUser = `-- name: CreateUser :one
 INSERT INTO users (name, email, password_hash)
 VALUES ($1, $2, $3)
-RETURNING id, name, email, password_hash, created_at, updated_at, deleted_at, email_verified_at
+RETURNING id, name, email, password_hash, created_at, updated_at, deleted_at, email_verified_at, photo_key
 `
 
 type CreateUserParams struct {
@@ -53,6 +54,7 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, e
 		&i.UpdatedAt,
 		&i.DeletedAt,
 		&i.EmailVerifiedAt,
+		&i.PhotoKey,
 	)
 	return i, err
 }
@@ -67,7 +69,7 @@ func (q *Queries) DeleteUserRoles(ctx context.Context, userID uuid.UUID) error {
 }
 
 const getUserByEmail = `-- name: GetUserByEmail :one
-SELECT id, name, email, password_hash, created_at, updated_at, deleted_at, email_verified_at FROM users
+SELECT id, name, email, password_hash, created_at, updated_at, deleted_at, email_verified_at, photo_key FROM users
 WHERE email = $1 AND deleted_at IS NULL
 `
 
@@ -83,12 +85,13 @@ func (q *Queries) GetUserByEmail(ctx context.Context, email string) (User, error
 		&i.UpdatedAt,
 		&i.DeletedAt,
 		&i.EmailVerifiedAt,
+		&i.PhotoKey,
 	)
 	return i, err
 }
 
 const getUserByID = `-- name: GetUserByID :one
-SELECT id, name, email, password_hash, created_at, updated_at, deleted_at, email_verified_at FROM users
+SELECT id, name, email, password_hash, created_at, updated_at, deleted_at, email_verified_at, photo_key FROM users
 WHERE id = $1 AND deleted_at IS NULL
 `
 
@@ -104,6 +107,7 @@ func (q *Queries) GetUserByID(ctx context.Context, id uuid.UUID) (User, error) {
 		&i.UpdatedAt,
 		&i.DeletedAt,
 		&i.EmailVerifiedAt,
+		&i.PhotoKey,
 	)
 	return i, err
 }
@@ -122,4 +126,34 @@ type UpdatePasswordParams struct {
 func (q *Queries) UpdatePassword(ctx context.Context, arg UpdatePasswordParams) error {
 	_, err := q.db.Exec(ctx, updatePassword, arg.ID, arg.PasswordHash)
 	return err
+}
+
+const updateProfile = `-- name: UpdateProfile :one
+UPDATE users
+SET name = $2, photo_key = $3, updated_at = now()
+WHERE id = $1 AND deleted_at IS NULL
+RETURNING id, name, email, password_hash, created_at, updated_at, deleted_at, email_verified_at, photo_key
+`
+
+type UpdateProfileParams struct {
+	ID       uuid.UUID
+	Name     string
+	PhotoKey *string
+}
+
+func (q *Queries) UpdateProfile(ctx context.Context, arg UpdateProfileParams) (User, error) {
+	row := q.db.QueryRow(ctx, updateProfile, arg.ID, arg.Name, arg.PhotoKey)
+	var i User
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Email,
+		&i.PasswordHash,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.DeletedAt,
+		&i.EmailVerifiedAt,
+		&i.PhotoKey,
+	)
+	return i, err
 }

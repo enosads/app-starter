@@ -10,6 +10,7 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
@@ -33,6 +34,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.platform.LocalAutofillManager
@@ -62,6 +64,8 @@ fun AccountScreen(
     modifier: Modifier = Modifier,
 ) {
     val browser = LocalUriHandler.current
+    var editing by rememberSaveable { mutableStateOf(false) }
+    if (editing) EditProfileSheet(model) { editing = false }
     FormColumn(modifier) {
         val user = model.user
         if (user == null) {
@@ -70,8 +74,14 @@ fun AccountScreen(
             LegalLinks()
             return@FormColumn
         }
-        Text(user.name, style = MaterialTheme.typography.titleLarge)
-        Text(user.email)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Avatar(user.photoUrl, user.name, 56.dp)
+            Column {
+                Text(user.name, style = MaterialTheme.typography.titleLarge)
+                Text(user.email)
+            }
+        }
+        OutlinedButton(onClick = { editing = true }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.edit_profile)) }
         if (!user.emailVerified) {
             OutlinedButton(onClick = onConfirmEmail, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.confirm_email)) }
         }
@@ -288,7 +298,7 @@ private fun LegalLinks() {
 }
 
 @Composable
-private fun FormColumn(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+internal fun FormColumn(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     Column(
         modifier = modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -327,6 +337,6 @@ internal fun ErrorLine(message: UiText?) {
 
 /** O erro é da tela que o mostrou: sair dela o apaga. */
 @Composable
-private fun ClearErrorOnLeave(model: AccountViewModel) {
+internal fun ClearErrorOnLeave(model: AccountViewModel) {
     DisposableEffect(Unit) { onDispose { model.error = null } }
 }

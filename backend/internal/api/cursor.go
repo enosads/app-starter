@@ -10,7 +10,7 @@ import (
 	"github.com/google/uuid"
 )
 
-// Paginação por cursor keyset das listagens (docs/02-arquitetura.md §3).
+// Paginação por cursor keyset das listagens (docs/02-architecture.md).
 //
 // A chave é o par (created_at, id): a data sozinha não é única, e o id desempata
 // de forma estável. O token

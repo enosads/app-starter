@@ -170,6 +170,17 @@ actor APIClient {
         }
     }
 
+    /// Os bytes vão direto para o armazenamento, com a URL que a API assinou. Sem o token: lá ele
+    /// não vale nada, e o endereço é de outra empresa.
+    func upload(_ data: Data, to url: URL, contentType: String) async throws {
+        var request = URLRequest(url: url)
+        request.httpMethod = "PUT"
+        request.setValue(contentType, forHTTPHeaderField: "Content-Type")
+        request.httpBody = data
+        let (answer, status) = try await perform(request)
+        guard (200 ..< 300).contains(status) else { throw Self.failure(status: status, data: answer) }
+    }
+
     private func makeRequest<B: Encodable>(
         _ method: String, _ path: String, query: [String: String], body: B?, auth: AuthMode
     ) throws -> URLRequest {

@@ -1,7 +1,7 @@
 // Package media cuida do armazenamento de fotos e vídeos (Cloudflare R2,
 // compatível com S3). A API nunca vê os bytes: ela assina uma URL, o app sobe o
 // arquivo direto para o bucket e devolve só a chave
-// (docs/02-arquitetura.md §4). Isso mantém o tráfego de upload fora da
+// (docs/02-architecture.md). Isso mantém o tráfego de upload fora da
 // instância, que é o motivo de existir do desenho.
 //
 // Dois drivers implementam Storage: R2 em produção e Dev em desenvolvimento.
@@ -92,6 +92,8 @@ const (
 	// O print do erro no test notebook (ADR 03). Prefixo próprio para o dia
 	// de limpar: rodada velha não precisa de foto.
 	PrefixTests = "tests"
+	// A foto do perfil.
+	PrefixAvatars = "avatars"
 )
 
 // Request é o pedido de uma URL assinada para um arquivo.

@@ -32,6 +32,7 @@ struct User: Codable, Equatable, Sendable, Identifiable {
     let email: String
     let emailVerified: Bool
     let roles: [String]
+    var photoUrl: String?
 
     enum CodingKeys: String, CodingKey {
         case id
@@ -39,6 +40,7 @@ struct User: Codable, Equatable, Sendable, Identifiable {
         case email
         case emailVerified = "email_verified"
         case roles
+        case photoUrl = "photo_url"
     }
 }
 
@@ -51,6 +53,20 @@ struct Session: Codable, Equatable, Sendable {
         case accessToken = "access_token"
         case refreshToken = "refresh_token"
         case user
+    }
+}
+
+struct UploadList: Codable, Equatable, Sendable {
+    let uploads: [Upload]
+}
+
+struct Upload: Codable, Equatable, Sendable {
+    let key: String
+    let uploadUrl: String
+
+    enum CodingKeys: String, CodingKey {
+        case key
+        case uploadUrl = "upload_url"
     }
 }
 
@@ -143,6 +159,31 @@ struct ChangePasswordRequest: Codable, Equatable, Sendable {
     enum CodingKeys: String, CodingKey {
         case newPassword = "new_password"
         case currentPassword = "current_password"
+    }
+}
+
+struct ProfileRequest: Codable, Equatable, Sendable {
+    var name: String?
+    var photoKey: String?
+
+    enum CodingKeys: String, CodingKey {
+        case name
+        case photoKey = "photo_key"
+    }
+}
+
+struct UploadRequest: Codable, Equatable, Sendable {
+    let purpose: String
+    let files: [UploadFile]
+}
+
+struct UploadFile: Codable, Equatable, Sendable {
+    let contentType: String
+    let size: Int
+
+    enum CodingKeys: String, CodingKey {
+        case contentType = "content_type"
+        case size
     }
 }
 

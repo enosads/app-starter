@@ -26,6 +26,8 @@ reaproveitado**: o test notebook cita estes números em `requirements:`, e um te
   ([ADR 13](adr/13-legal-pages.md)).
 - **RF-14 Notificações.** Quem liga no Perfil recebe uma notificação de cada aviso novo, menos dos que publicou. Tocar nela
   abre os avisos. Sair da conta cala o aparelho ([ADR 14](adr/14-push.md)).
+- **RF-15 Editar o perfil.** A pessoa troca o nome e põe, troca ou tira a foto. A foto antiga é apagada, e a conta excluída
+  leva a dela.
 
 ### Avisos (a fatia de exemplo)
 

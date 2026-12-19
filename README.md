@@ -75,6 +75,7 @@ Cada parte liga separada, e o que não foi ligado fica pulado no CI, sem erro.
 |---|---|
 | **Deploy do backend** (Fly.io) | variáveis `FLY_DEPLOY=1` e `FLY_APP`; secret `FLY_API_TOKEN` |
 | **TestFlight** | variáveis `TESTFLIGHT=1` e `APPLE_TEAM_ID`; secrets `APP_STORE_CONNECT_PRIVATE_KEY`, `APP_STORE_CONNECT_KEY_ID` e `APP_STORE_CONNECT_ISSUER_ID`; e a primeira tag, `app-v0.1.0` |
+| **Google Play** | variável `PLAY=1`; secrets `UPLOAD_KEYSTORE_BASE64`, `UPLOAD_STORE_PASSWORD`, `UPLOAD_KEY_ALIAS`, `UPLOAD_KEY_PASSWORD` e `PLAY_SERVICE_ACCOUNT_JSON`. O primeiro `.aab` sobe à mão no console ([ADR 01](docs/adr/01-pr-and-cicd.md)) |
 | **Erro do notebook vira PR** | secret `ANTHROPIC_API_KEY` (e `TEST_NOTEBOOK_PR_TOKEN`, para o CI rodar sozinho nesse PR); no backend, `GITHUB_DISPATCH_TOKEN` e `GITHUB_REPO` |
 | **Máquina própria no CI** | variáveis `LINUX_RUNNER` e `IOS_RUNNER`. Só em repositório **privado** |
 

@@ -28,7 +28,7 @@ minuto inteiro: um workflow por área faz um PR de docs pagar por vários jobs v
 | `lint` | golangci-lint em **zero**. "Não aumentar" é um teto que ninguém consegue ler |
 | `test-backend` | testes com race, schema, `sqlc-prepare`, o gate do deploy e a numeração das versões |
 | `smoke` | o servidor sobe de verdade contra um Postgres e responde de ponta a ponta |
-| `build` | os testes e o build do Android |
+| `build` | os testes e o build do Android, inclusive o `.aab` de release (sem assinatura) |
 | `test-ios` | os testes do iOS no simulador |
 | `check` | o typecheck da sonda |
 
@@ -73,6 +73,17 @@ comando.
 
 O TestFlight sai à mão ou uma vez por noite, se o iOS mudou, e não a cada merge: minuto de macOS custa 10×. O workflow
 **não** cancela envio em andamento, porque um envio pela metade queima o número do build na App Store Connect.
+
+O envio ao Google Play (`android-play.yml`) é sempre à mão, para a faixa escolhida, com a versão do último envio do iPhone
+e a contagem de commits como número do build. Três passos são do console, uma vez só: criar o app, subir o primeiro
+`.aab` (`./gradlew :app:bundleRelease`, com a chave de upload no `android/local.properties`) e convidar a conta de serviço.
+Cria-se a chave com:
+
+```bash
+keytool -genkeypair -keystore upload.jks -alias upload -keyalg RSA -keysize 2048 -validity 10000
+```
+
+Guarde uma cópia dela e das senhas num gerenciador de senhas, nunca no git (o `.gitignore` recusa `*.jks`).
 
 ## 7. Actions fixadas por SHA
 

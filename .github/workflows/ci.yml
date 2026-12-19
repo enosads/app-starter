@@ -281,6 +281,10 @@ jobs:
         run: ./gradlew :app:testDebugUnitTest
       - name: Build
         run: ./gradlew :app:assembleDebug
+      # O que vai para a loja, sem assinatura: o `release` tem recursos e regras próprios, e o
+      # `lintVital` dele só roda aqui.
+      - name: Release build
+        run: ./gradlew :app:bundleRelease
 
   # ── iOS ────────────────────────────────────────────────────────────────────
 

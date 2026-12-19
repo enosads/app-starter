@@ -45,10 +45,6 @@ SCREEN_NAME = [
     ("android/app/build.gradle.kts", '["appName"] = "Starter', f'["appName"] = "{display}'),
     ("backend/internal/api/legal.go", 'appName = "Starter"', f'appName = "{display}"'),
 ]
-for path, old, new in SCREEN_NAME:
-    text = open(path, encoding="utf-8").read()
-    open(path, "w", encoding="utf-8").write(text.replace(old, new))
-
 # Do mais específico para o mais geral.
 REPLACEMENTS = [
     ("github.com/enosads/app-starter", module),
@@ -58,6 +54,14 @@ REPLACEMENTS = [
     ("Starter", type_name),
     ("starter", slug),
 ]
+# Uma passada só: trocar em sequência mexeria de novo no nome novo quando ele contém "starter".
+PATTERN = re.compile("|".join(re.escape(old) for old, _ in REPLACEMENTS))
+
+
+def rename(text):
+    return PATTERN.sub(lambda found: dict(REPLACEMENTS)[found[0]], text)
+
+
 SKIP = {"scripts/rename-project.sh"}
 files = subprocess.run(["git", "ls-files", "-z"], capture_output=True, text=True, check=True).stdout
 for path in filter(None, files.split("\0")):
@@ -66,16 +70,14 @@ for path in filter(None, files.split("\0")):
             text = open(path, encoding="utf-8").read()
         except UnicodeDecodeError:
             continue
-        renamed = text
-        for old, new in REPLACEMENTS:
-            renamed = renamed.replace(old, new)
-        # O nome de exibição não passa duas vezes pela troca: devolve o que ela mudou.
-        if path in {p for p, _, _ in SCREEN_NAME}:
-            for _, _, shown in SCREEN_NAME:
-                changed = shown
-                for old, new in REPLACEMENTS:
-                    changed = changed.replace(old, new)
-                renamed = renamed.replace(changed, shown)
+        # O nome de exibição fica de fora da troca, atrás de uma marca, e volta inteiro no fim.
+        marked = text
+        for index, (file, old, _) in enumerate(SCREEN_NAME):
+            if file == path:
+                marked = marked.replace(old, f"\0{index}\0")
+        renamed = rename(marked)
+        for index, (_, _, new) in enumerate(SCREEN_NAME):
+            renamed = renamed.replace(f"\0{index}\0", new)
         if renamed != text:
             open(path, "w", encoding="utf-8").write(renamed)
     target = path.replace("com/example/starter", bundle.replace(".", "/"))

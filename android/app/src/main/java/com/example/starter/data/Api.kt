@@ -46,10 +46,14 @@ interface Api {
     suspend fun resetPassword(@Body body: ResetPasswordRequest): Response<Unit>
 
     @POST("v1/auth/logout")
-    suspend fun logout(@Body body: RefreshRequest): Response<Unit>
+    suspend fun logout(@Body body: SignOutRequest): Response<Unit>
 
     @GET("v1/me")
     suspend fun me(): User
+
+    /** Liga este aparelho à conta, para as notificações (ADR 14). */
+    @PUT("v1/me/device")
+    suspend fun registerDevice(@Body body: DeviceRequest): Response<Unit>
 
     @POST("v1/me/email/code")
     suspend fun sendEmailCode(): Response<Unit>

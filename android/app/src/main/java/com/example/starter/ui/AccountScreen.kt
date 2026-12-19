@@ -1,5 +1,11 @@
 package com.example.starter.ui
 
+import android.Manifest.permission.POST_NOTIFICATIONS
+import android.content.Intent
+import android.os.Build
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -28,13 +34,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleStartEffect
 import com.example.starter.BuildConfig
 import com.example.starter.R
+import com.example.starter.data.Notifications
 import com.example.starter.data.Role
 import com.example.starter.data.UiText
 import com.example.starter.data.can
@@ -62,6 +71,7 @@ fun AccountScreen(
         if (!user.emailVerified) {
             OutlinedButton(onClick = onConfirmEmail, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.confirm_email)) }
         }
+        NotificationsButton(model.pushOffered)
         if (user.can(Role.TESTS)) {
             OutlinedButton(
                 onClick = { model.openTestNotebook(browser::openUri) },
@@ -218,6 +228,34 @@ fun SignInSheet(model: AccountViewModel, onDismiss: () -> Unit) {
 }
 
 // --- as peças dos formulários ---
+
+/**
+ * Ligar as notificações (ADR 14). A permissão só se pede quando a pessoa toca: depois de duas
+ * recusas o Android não pergunta mais, e aí o botão leva aos ajustes.
+ */
+@Composable
+private fun NotificationsButton(offered: Boolean) {
+    val context = LocalContext.current
+    var allowed by remember { mutableStateOf(Notifications.allowed(context)) }
+    // Ao voltar dos ajustes.
+    LifecycleStartEffect(Unit) {
+        allowed = Notifications.allowed(context)
+        onStopOrDispose { }
+    }
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        allowed = granted
+        if (!granted) {
+            context.startActivity(
+                Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName),
+            )
+        }
+    }
+    if (!offered || allowed || !Notifications.available(context) || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+    OutlinedButton(onClick = { ask.launch(POST_NOTIFICATIONS) }, modifier = Modifier.fillMaxWidth()) {
+        Text(stringResource(R.string.turn_on_notifications))
+    }
+    Text(stringResource(R.string.you_are_told_when_there_is_a_new_note))
+}
 
 /** As páginas que as lojas pedem (ADR 13). */
 @Composable

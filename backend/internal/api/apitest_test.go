@@ -28,6 +28,7 @@ import (
 	"github.com/enosads/app-starter/backend/internal/db/sqlc"
 	"github.com/enosads/app-starter/backend/internal/i18n"
 	"github.com/enosads/app-starter/backend/internal/media"
+	"github.com/enosads/app-starter/backend/internal/push"
 )
 
 const testPassword = "test-password-123"
@@ -52,6 +53,9 @@ type testAPI struct {
 	url  string
 	pool *pgxpool.Pool
 	mail *outbox
+
+	push   *push.Service
+	phones *phones
 }
 
 func newAPI(t *testing.T) testAPI {
@@ -67,14 +71,16 @@ func newAPI(t *testing.T) testAPI {
 	secret := []byte("test-secret")
 	queries := sqlc.New(pool)
 	mailer := &outbox{}
+	devices := &phones{}
+	pushes := push.New(pool, log, map[string]push.Sender{push.IOS: devices, push.Android: devices})
 	server := httptest.NewServer(api.NewServer(api.Deps{
 		Auth:    auth.NewService(queries, pool, mailer, log, secret, time.Hour, time.Hour, time.Hour),
 		Queries: queries, Pool: pool, Log: log, Mailer: mailer,
 		Media: media.NewDev("http://media.test", secret), MediaEnabled: true,
-		RelaxLimits: true, EmailCodesEnabled: true, SessionSecret: secret,
+		RelaxLimits: true, EmailCodesEnabled: true, SessionSecret: secret, Push: pushes,
 	}).Router())
 	t.Cleanup(server.Close)
-	return testAPI{t: t, url: server.URL, pool: pool, mail: mailer}
+	return testAPI{t: t, url: server.URL, pool: pool, mail: mailer, push: pushes, phones: devices}
 }
 
 // outbox guarda o que a API mandou por e-mail, e falha quando `broken`.

@@ -13,6 +13,7 @@ import com.example.starter.data.ChangePasswordRequest
 import com.example.starter.data.EmailCodeRequest
 import com.example.starter.data.EmailRequest
 import com.example.starter.data.FeatureFlags
+import com.example.starter.data.Notifications
 import com.example.starter.data.PasswordRequest
 import com.example.starter.data.ReadCache
 import com.example.starter.data.ResetPasswordRequest
@@ -34,6 +35,10 @@ class AccountViewModel(private val repository: AuthRepository, private val cache
     var requiredUpdate by mutableStateOf<AppRelease?>(null)
         private set
 
+    /** O servidor tem como enviar para Android (ADR 14). */
+    var pushOffered by mutableStateOf(false)
+        private set
+
     var busy by mutableStateOf(false)
         private set
     var error by mutableStateOf<UiText?>(null)
@@ -50,10 +55,14 @@ class AccountViewModel(private val repository: AuthRepository, private val cache
         viewModelScope.launch {
             runCatching { repository.call { app() } }.onSuccess { info ->
                 FeatureFlags.apply(info.features)
+                pushOffered = "android" in info.pushPlatforms
                 requiredUpdate = info.android?.takeIf { isBelow(BuildConfig.VERSION_NAME, it.minVersion) }
             }
             if (repository.hasSession) {
-                runCatching { repository.call { me() } }.onSuccess { user = it }
+                runCatching { repository.call { me() } }.onSuccess {
+                    user = it
+                    registerDevice()
+                }
             }
         }
     }
@@ -79,6 +88,16 @@ class AccountViewModel(private val repository: AuthRepository, private val cache
         cache.clear()
         user = entered
         expired = false
+        registerDevice()
+    }
+
+    private fun registerDevice() {
+        Notifications.deviceToken?.let { viewModelScope.launch { repository.registerDevice(it) } }
+    }
+
+    /** O token chegou. Com conta, liga o aparelho a ela; sem conta, espera alguém entrar. */
+    fun deviceTokenArrived() {
+        if (user != null) registerDevice()
     }
 
     private fun leave() {

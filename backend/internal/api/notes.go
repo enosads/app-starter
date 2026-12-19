@@ -16,6 +16,7 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/enosads/app-starter/backend/internal/authz"
 	"github.com/enosads/app-starter/backend/internal/db/sqlc"
+	"github.com/enosads/app-starter/backend/internal/push"
 )
 
 const notesPageSize = 20
@@ -105,6 +106,9 @@ func (s *Server) createNote(ctx context.Context, in *createNoteInput) (*noteOutp
 	n, err := s.q.CreateNote(ctx, sqlc.CreateNoteParams{AuthorID: &author, Title: title, Body: body})
 	if err != nil {
 		return nil, businessError(s.log, err)
+	}
+	if s.push != nil {
+		s.push.QueueForEveryone(ctx, s.q, author, push.Message{Title: n.Title, Body: n.Body, Screen: "notes"})
 	}
 	return &noteOutput{Body: noteToJSON(n)}, nil
 }

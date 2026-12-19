@@ -4,8 +4,16 @@ import Foundation
 
 struct AppInfo: Codable, Equatable, Sendable {
     let features: [String: Bool]
+    let pushPlatforms: [String]
     var android: AppRelease?
     var ios: AppRelease?
+
+    enum CodingKeys: String, CodingKey {
+        case features
+        case pushPlatforms = "push_platforms"
+        case android
+        case ios
+    }
 }
 
 struct AppRelease: Codable, Equatable, Sendable {
@@ -106,6 +114,21 @@ struct ResetPasswordRequest: Codable, Equatable, Sendable {
         case email
         case code
         case newPassword = "new_password"
+    }
+}
+
+struct DeviceRequest: Codable, Equatable, Sendable {
+    let token: String
+    let platform: String
+}
+
+struct SignOutRequest: Codable, Equatable, Sendable {
+    let refreshToken: String
+    var deviceToken: String?
+
+    enum CodingKeys: String, CodingKey {
+        case refreshToken = "refresh_token"
+        case deviceToken = "device_token"
     }
 }
 

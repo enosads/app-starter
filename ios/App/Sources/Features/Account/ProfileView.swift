@@ -4,6 +4,7 @@ struct ProfileView: View {
     @Environment(AuthSession.self) private var session
     @Environment(\.openURL) private var openURL
     @State private var signingIn = false
+    private let notifications = Notifications.shared
     @State private var notebookError: String?
 
     var body: some View {
@@ -44,6 +45,15 @@ struct ProfileView: View {
             }
             if !user.emailVerified {
                 NavigationLink("Confirm email") { ConfirmEmailView(email: user.email) }
+            }
+        }
+        if notifications.offered, let permission = notifications.permission, permission != .allowed {
+            Section {
+                Button("Turn on notifications", systemImage: "bell") { Task { await notifications.turnOn() } }
+            } footer: {
+                Text(permission == .denied
+                    ? "They are blocked for this app. The button opens the system settings."
+                    : "You are told when there is a new note.")
             }
         }
         if user.can(.tests) {

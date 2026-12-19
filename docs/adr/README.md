@@ -18,3 +18,4 @@ Uma ADR por decisão que tem **alternativa descartada e custo para voltar atrás
 | 11 | [Os textos moram fora do código](11-translations.md) |
 | 12 | [Confirmar o e-mail](12-email-confirmation.md) |
 | 13 | [Privacidade e termos](13-legal-pages.md) |
+| 14 | [Notificações push](14-push.md) |

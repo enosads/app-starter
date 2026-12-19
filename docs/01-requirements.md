@@ -24,6 +24,8 @@ reaproveitado**: o test notebook cita estes números em `requirements:`, e um te
 
 - **RF-13 Privacidade e termos.** Os dois se leem no Perfil, com e sem conta, e antes de criar a conta
   ([ADR 13](adr/13-legal-pages.md)).
+- **RF-14 Notificações.** Quem liga no Perfil recebe uma notificação de cada aviso novo, menos dos que publicou. Tocar nela
+  abre os avisos. Sair da conta cala o aparelho ([ADR 14](adr/14-push.md)).
 
 ### Avisos (a fatia de exemplo)
 

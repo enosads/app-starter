@@ -5,6 +5,7 @@ struct NotesView: View {
     @State private var model = NotesModel()
     @State private var composing = false
     @State private var deleting: Note?
+    private let notifications = Notifications.shared
 
     private var canPublish: Bool { session.user?.can(.publish) == true }
 
@@ -40,7 +41,7 @@ struct NotesView: View {
                 }
             }
             .refreshable { await model.load() }
-            .task { await model.load() }
+            .task(id: notifications.taps) { await model.load() }
             .sheet(isPresented: $composing) {
                 NoteEditorSheet(publish: model.publish)
             }

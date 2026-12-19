@@ -10,6 +10,7 @@ O desenho geral. O porquê das escolhas está nas [ADRs](adr/).
 | Banco | Postgres 18, migrado pelo próprio binário no boot | um cluster por ambiente |
 | iOS | SwiftUI, projeto gerado pelo XcodeGen | TestFlight e App Store |
 | Android | Compose, Retrofit, kotlinx.serialization | Play |
+| Notificações | direto na Apple (APNs) e no Google (FCM), por uma fila no Postgres | — |
 | Mídia | Cloudflare R2, com envio direto do aparelho por URL assinada | — |
 | Sonda de fora | Cloudflare Worker | fora do Fly, de propósito |
 

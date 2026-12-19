@@ -12,6 +12,8 @@
   "RefreshInputBody": { "name": "RefreshRequest" },
   "ForgotPasswordInputBody": { "name": "EmailRequest" },
   "ResetPasswordInputBody": { "name": "ResetPasswordRequest" },
+  "RegisterDeviceInputBody": { "name": "DeviceRequest" },
+  "LogoutInputBody": { "name": "SignOutRequest" },
   "ConfirmEmailInputBody": { "name": "EmailCodeRequest" },
   "ChangePasswordInputBody": { "name": "ChangePasswordRequest" },
   "DeleteMeInputBody": { "name": "PasswordRequest" },

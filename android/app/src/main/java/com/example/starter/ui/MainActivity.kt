@@ -1,5 +1,6 @@
 package com.example.starter.ui
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -21,12 +22,14 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -38,20 +41,32 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.example.starter.R
 import com.example.starter.StarterApplication
+import com.example.starter.data.Notifications
 import com.example.starter.data.Role
 import com.example.starter.data.can
 
 class MainActivity : ComponentActivity() {
+    /** A tela que a notificação tocada pede (ADR 14). */
+    private var screenToOpen by mutableStateOf<String?>(null)
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        screenToOpen = intent.getStringExtra(Notifications.SCREEN)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        if (savedInstanceState == null) screenToOpen = intent.getStringExtra(Notifications.SCREEN)
         val app = application as StarterApplication
         val factory = viewModelFactory {
             initializer { AccountViewModel(app.repository, app.cache) }
             initializer { NotesViewModel(app.repository, app.cache) }
         }
         setContent {
-            StarterTheme { Root(viewModel(factory = factory), viewModel(factory = factory)) }
+            StarterTheme {
+                Root(viewModel(factory = factory), viewModel(factory = factory), screenToOpen) { screenToOpen = null }
+            }
         }
     }
 }
@@ -66,7 +81,7 @@ private enum class Screen(@StringRes val title: Int, val icon: ImageVector? = nu
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun Root(account: AccountViewModel, notes: NotesViewModel) {
+private fun Root(account: AccountViewModel, notes: NotesViewModel, screenToOpen: String?, onOpened: () -> Unit) {
     val navigation = rememberNavController()
     val entry by navigation.currentBackStackEntryAsState()
     val screen = Screen.entries.find { it.name == entry?.destination?.route } ?: Screen.NOTES
@@ -76,8 +91,10 @@ private fun Root(account: AccountViewModel, notes: NotesViewModel) {
 
     // Ao abrir e a cada volta do segundo plano: é assim que uma bandeira ligada agora chega
     // a quem já está com o app aberto.
+    val context = LocalContext.current
     LifecycleStartEffect(Unit) {
         account.refresh()
+        Notifications.fetchToken(context) { account.deviceTokenArrived() }
         onStopOrDispose { }
     }
 
@@ -140,6 +157,15 @@ private fun Root(account: AccountViewModel, notes: NotesViewModel) {
             composable(Screen.CHANGE_PASSWORD.name) { ChangePasswordScreen(account, { navigation.popBackStack() }) }
             composable(Screen.DELETE_ACCOUNT.name) { DeleteAccountScreen(account, { navigation.popBackStack() }) }
         }
+    }
+
+    // Tela nova que se abra por notificação entra aqui; nome que este app não conhece só abre o app.
+    LaunchedEffect(screenToOpen) {
+        if (screenToOpen == "notes") {
+            navigation.popBackStack(Screen.NOTES.name, inclusive = false)
+            notes.load()
+        }
+        if (screenToOpen != null) onOpened()
     }
 
     if (composing) NoteEditorSheet(notes) { composing = false }

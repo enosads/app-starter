@@ -130,13 +130,16 @@ jobs:
             CURRENT_PROJECT_VERSION=${{ steps.number.outputs.build }} \
             archive
 
-      # ATENÇÃO, quando o app ganhar permissões (push, Sign in with Apple): o arquivo sem
-      # assinatura não carrega permissão **nenhuma**, e o exportar só repassa as que encontra
-      # nele, sem erro em lugar nenhum. Grave-as aqui, entre arquivar e exportar:
-      #
-      #   codesign --force --sign - --generate-entitlement-der \
-      #     --entitlements App/Starter.entitlements \
-      #     "$RUNNER_TEMP/Starter.xcarchive/Products/Applications/Starter.app"
+      # O arquivo sem assinatura não carrega permissão **nenhuma**, e o exportar só repassa as
+      # que encontra nele, sem erro em lugar nenhum: o app sairia sem push. Por isso elas se
+      # gravam aqui, entre arquivar e exportar, e se conferem.
+      - name: Write the entitlements
+        run: |
+          app="$RUNNER_TEMP/Starter.xcarchive/Products/Applications/Starter.app"
+          codesign --force --sign - --generate-entitlement-der \
+            --entitlements App/Starter.entitlements "$app"
+          codesign -d --entitlements - --xml "$app" | grep -q '<key>aps-environment</key>' \
+            || { echo "::error::the app would go out without notifications"; exit 1; }
 
       # `destination: upload` faz o próprio `-exportArchive` enviar, sem `altool`
       # no meio. `manageAppVersionAndBuildNumber: false` impede o Xcode de

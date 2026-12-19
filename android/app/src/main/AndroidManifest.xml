@@ -9,6 +9,7 @@
     <application
         android:name=".StarterApplication"
         android:allowBackup="false"
+        android:icon="@mipmap/ic_launcher"
         android:label="${appName}"
         android:supportsRtl="true"
         android:theme="@android:style/Theme.Material.Light.NoActionBar"

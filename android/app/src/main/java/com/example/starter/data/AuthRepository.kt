@@ -7,14 +7,17 @@ import java.net.NoRouteToHostException
 import java.net.UnknownHostException
 import java.util.Locale
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import okhttp3.Authenticator
 import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 import okhttp3.Route
 import retrofit2.HttpException
@@ -37,6 +40,13 @@ class ApiException(
  * `null` ali entregaria ao chamador o 401 original, e falta de sinal viraria logout.
  */
 class OfflineException(cause: Throwable) : IOException("the session renewal never left the device", cause)
+
+/** O que muda na foto do perfil. */
+sealed interface PhotoChange {
+    data object Keep : PhotoChange
+    data object Remove : PhotoChange
+    class Replace(val jpeg: ByteArray) : PhotoChange
+}
 
 /** Anda pela cadeia de causas porque o OkHttp embrulha. */
 internal fun Throwable.isOffline(): Boolean = generateSequence(this) { it.cause }.take(5).any {
@@ -177,6 +187,37 @@ class AuthRepository(private val tokens: TokenVault, private val baseUrl: String
         }
         return session.user
     }
+
+    suspend fun updateProfile(name: String, photo: PhotoChange): User {
+        val key = when (photo) {
+            PhotoChange.Keep -> null
+            PhotoChange.Remove -> ""
+            is PhotoChange.Replace -> uploadAvatar(photo.jpeg)
+        }
+        return call { updateProfile(ProfileRequest(name = name, photoKey = key)) }
+    }
+
+    /**
+     * Os bytes vão direto para o armazenamento, com a URL que a API assinou, e por um cliente
+     * **sem o interceptor do token**: lá ele não vale nada, e o endereço é de outra empresa.
+     */
+    private suspend fun uploadAvatar(jpeg: ByteArray): String {
+        val file = UploadFile(contentType = "image/jpeg", size = jpeg.size.toLong())
+        val upload = call { presignUpload(UploadRequest(purpose = "avatar", files = listOf(file))) }.uploads.first()
+        val request = Request.Builder().url(upload.uploadUrl)
+            .put(jpeg.toRequestBody("image/jpeg".toMediaType())).build()
+        try {
+            withContext(Dispatchers.IO) {
+                storage.newCall(request).execute().use { if (!it.isSuccessful) throw IOException("storage: ${it.code}") }
+            }
+        } catch (e: IOException) {
+            val text = if (e.isOffline()) R.string.no_internet_connection else R.string.server_unreachable
+            throw ApiException("upload", UiText.Resource(text), offline = e.isOffline())
+        }
+        return upload.key
+    }
+
+    private val storage = OkHttpClient()
 
     /** Avisar o servidor é gentileza: sem rede, sai do mesmo jeito. */
     suspend fun signOut() {

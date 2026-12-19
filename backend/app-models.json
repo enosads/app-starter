@@ -3,6 +3,8 @@
   "AppRelease": { "name": "AppRelease" },
   "UserJSON": { "name": "User", "omit": ["created_at"] },
   "SessionJSON": { "name": "Session", "omit": ["access_expires_at"] },
+  "PresignOutputBody": { "name": "UploadList" },
+  "Upload": { "name": "Upload", "omit": ["public_url", "expires_at"] },
   "NoteJSON": { "name": "Note" },
   "ListNotesOutputBody": { "name": "NotePage" },
   "TestSignInCodeOutputBody": { "name": "TestNotebookSignInCode", "omit": ["expires_at"] },
@@ -16,6 +18,9 @@
   "LogoutInputBody": { "name": "SignOutRequest" },
   "ConfirmEmailInputBody": { "name": "EmailCodeRequest" },
   "ChangePasswordInputBody": { "name": "ChangePasswordRequest" },
+  "UpdateMeInputBody": { "name": "ProfileRequest" },
+  "PresignInputBody": { "name": "UploadRequest" },
+  "PresignFile": { "name": "UploadFile" },
   "DeleteMeInputBody": { "name": "PasswordRequest" },
   "CreateNoteInputBody": { "name": "NoteRequest" }
 }

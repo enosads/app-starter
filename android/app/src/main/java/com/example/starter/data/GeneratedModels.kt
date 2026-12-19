@@ -30,6 +30,8 @@ data class User(
     @SerialName("email_verified")
     val emailVerified: Boolean,
     val roles: List<String>,
+    @SerialName("photo_url")
+    val photoUrl: String? = null,
 )
 
 @Serializable
@@ -39,6 +41,18 @@ data class Session(
     @SerialName("refresh_token")
     val refreshToken: String,
     val user: User,
+)
+
+@Serializable
+data class UploadList(
+    val uploads: List<Upload>,
+)
+
+@Serializable
+data class Upload(
+    val key: String,
+    @SerialName("upload_url")
+    val uploadUrl: String,
 )
 
 @Serializable
@@ -120,6 +134,26 @@ data class ChangePasswordRequest(
     val newPassword: String,
     @SerialName("current_password")
     val currentPassword: String? = null,
+)
+
+@Serializable
+data class ProfileRequest(
+    val name: String? = null,
+    @SerialName("photo_key")
+    val photoKey: String? = null,
+)
+
+@Serializable
+data class UploadRequest(
+    val purpose: String,
+    val files: List<UploadFile>,
+)
+
+@Serializable
+data class UploadFile(
+    @SerialName("content_type")
+    val contentType: String,
+    val size: Long,
 )
 
 @Serializable

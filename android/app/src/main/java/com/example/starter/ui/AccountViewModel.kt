@@ -15,6 +15,7 @@ import com.example.starter.data.EmailRequest
 import com.example.starter.data.FeatureFlags
 import com.example.starter.data.Notifications
 import com.example.starter.data.PasswordRequest
+import com.example.starter.data.PhotoChange
 import com.example.starter.data.ReadCache
 import com.example.starter.data.ResetPasswordRequest
 import com.example.starter.data.UiText
@@ -120,6 +121,9 @@ class AccountViewModel(private val repository: AuthRepository, private val cache
         repository.call { resetPassword(ResetPasswordRequest(email = email.trim(), code = code.trim(), newPassword = password)) }
         enter(repository.signIn(email.trim(), password))
     }
+
+    fun updateProfile(name: String, photo: PhotoChange, onDone: () -> Unit) =
+        submit(onDone) { user = repository.updateProfile(name.trim(), photo) }
 
     /** Confirmar o e-mail (ADR 12). */
     fun sendEmailCode(onDone: () -> Unit) = submit(onDone) { repository.call { sendEmailCode() } }

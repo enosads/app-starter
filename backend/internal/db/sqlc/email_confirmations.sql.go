@@ -37,7 +37,7 @@ const markEmailVerified = `-- name: MarkEmailVerified :one
 UPDATE users
 SET email_verified_at = coalesce(email_verified_at, now()), updated_at = now()
 WHERE id = $1 AND deleted_at IS NULL
-RETURNING id, name, email, password_hash, created_at, updated_at, deleted_at, email_verified_at
+RETURNING id, name, email, password_hash, created_at, updated_at, deleted_at, email_verified_at, photo_key
 `
 
 // Quem já provou mantém a data da primeira vez.
@@ -53,6 +53,7 @@ func (q *Queries) MarkEmailVerified(ctx context.Context, id uuid.UUID) (User, er
 		&i.UpdatedAt,
 		&i.DeletedAt,
 		&i.EmailVerifiedAt,
+		&i.PhotoKey,
 	)
 	return i, err
 }

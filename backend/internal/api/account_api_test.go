@@ -6,6 +6,8 @@ import (
 	"strings"
 	"sync"
 	"testing"
+
+	"github.com/enosads/app-starter/backend/internal/media"
 )
 
 func TestSignUpRefusesBadData(t *testing.T) {
@@ -166,4 +168,88 @@ func TestErrorsAreTranslated(t *testing.T) {
 			t.Errorf("%s was translated for someone who reads English", want)
 		}
 	}
+}
+
+func (a testAPI) uploadKey(purpose, token string) string {
+	a.t.Helper()
+	r := a.want(http.StatusOK, "POST", "/v1/media/presign",
+		obj{"purpose": purpose, "files": []obj{{"content_type": "image/jpeg", "size": 1000}}}, token)
+	return decode[struct {
+		Uploads []struct {
+			Key string `json:"key"`
+		} `json:"uploads"`
+	}](a.t, r).Uploads[0].Key
+}
+
+func TestEditProfile(t *testing.T) {
+	a := newAPI(t)
+	me, other := a.signUp("ana", "tests"), a.signUp("bia")
+	type profile struct {
+		Name     string `json:"name"`
+		PhotoURL string `json:"photo_url"`
+	}
+	patch := func(body obj) profile {
+		return decode[profile](t, a.want(http.StatusOK, "PATCH", "/v1/me", body, me.AccessToken))
+	}
+
+	if p := patch(obj{"name": "  New Name  "}); p.Name != "New Name" || p.PhotoURL != "" {
+		t.Errorf("after the name: %+v", p)
+	}
+	key := a.uploadKey("avatar", me.AccessToken)
+	first := patch(obj{"photo_key": key})
+	if first.Name != "New Name" || !strings.Contains(first.PhotoURL, "/avatars/") {
+		t.Errorf("after the photo: %+v", first)
+	}
+	// O que não foi mandado fica.
+	if p := patch(obj{"name": "Other Name"}); p.PhotoURL != first.PhotoURL {
+		t.Errorf("the photo was lost with the name: %+v", p)
+	}
+	if p := patch(obj{"photo_key": ""}); p.PhotoURL != "" {
+		t.Errorf("the photo was not removed: %+v", p)
+	}
+
+	a.want(http.StatusUnprocessableEntity, "PATCH", "/v1/me", obj{"name": "ab"}, me.AccessToken)
+	a.want(http.StatusUnauthorized, "PATCH", "/v1/me", obj{"name": "No One"}, "")
+	// A chave é de quem subiu, e da finalidade para que subiu.
+	a.want(http.StatusUnprocessableEntity, "PATCH", "/v1/me", obj{"photo_key": key}, other.AccessToken)
+	a.want(http.StatusUnprocessableEntity, "PATCH", "/v1/me",
+		obj{"photo_key": a.uploadKey("tests", me.AccessToken)}, me.AccessToken)
+	a.want(http.StatusForbidden, "POST", "/v1/media/presign",
+		obj{"purpose": "tests", "files": []obj{{"content_type": "image/jpeg", "size": 1000}}}, other.AccessToken)
+}
+
+// Trocar a foto, tirá-la ou excluir a conta apaga o arquivo: a política de privacidade promete.
+func TestTheOldPhotoIsErased(t *testing.T) {
+	a := newAPI(t)
+	s := a.signUp("ana")
+	storage := media.NewDev("http://media.test", nil)
+	setPhoto := func() string {
+		r := a.want(http.StatusOK, "PATCH", "/v1/me", obj{"photo_key": a.uploadKey("avatar", s.AccessToken)}, s.AccessToken)
+		url := decode[struct {
+			PhotoURL string `json:"photo_url"`
+		}](t, r).PhotoURL
+		key, ok := storage.KeyFromURL(url)
+		if !ok {
+			t.Fatalf("photo_url = %q", url)
+		}
+		if err := storage.Save(key, "image/jpeg", strings.NewReader("jpeg"), 100); err != nil {
+			t.Fatal(err)
+		}
+		return key
+	}
+	gone := func(when, key string) {
+		t.Helper()
+		if f, _, err := storage.Open(key); err == nil {
+			_ = f.Close()
+			t.Errorf("the photo is still there after %s", when)
+		}
+	}
+	first := setPhoto()
+	second := setPhoto()
+	gone("replacing it", first)
+	a.want(http.StatusOK, "PATCH", "/v1/me", obj{"photo_key": ""}, s.AccessToken)
+	gone("removing it", second)
+	third := setPhoto()
+	a.want(http.StatusNoContent, "DELETE", "/v1/me", obj{"password": testPassword}, s.AccessToken)
+	gone("deleting the account", third)
 }

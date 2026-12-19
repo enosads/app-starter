@@ -20,7 +20,7 @@ type presignInput struct {
 	Body struct {
 		// A finalidade decide a permissão exigida e o prefixo da chave. Separar
 		// os prefixos é o que impede mandar a chave de uma finalidade em outra.
-		Purpose string        `json:"purpose" enum:"tests"`
+		Purpose string        `json:"purpose" enum:"tests,avatar"`
 		Files   []presignFile `json:"files"`
 	}
 }
@@ -36,13 +36,24 @@ func (s *Server) presignMedia(ctx context.Context, in *presignInput) (*presignOu
 		return nil, errorf(http.StatusServiceUnavailable, "media_unavailable",
 			"photo upload is unavailable at the moment")
 	}
-	// Hoje só o print do notebook sobe arquivo. Finalidade nova é um `case` a
-	// mais: prefixo, permissão e quantidade próprios.
-	if _, err := s.requireTests(ctx); err != nil {
-		return nil, err
-	}
-	if len(in.Body.Files) == 0 || len(in.Body.Files) > maxTestPhotos {
-		return nil, validationError("send one to three files")
+	// Finalidade nova é um `case` a mais: prefixo, permissão e quantidade próprios.
+	var prefix string
+	switch in.Body.Purpose {
+	case "tests":
+		if _, err := s.requireTests(ctx); err != nil {
+			return nil, err
+		}
+		if len(in.Body.Files) == 0 || len(in.Body.Files) > maxTestPhotos {
+			return nil, validationError("send one to three files")
+		}
+		prefix = media.PrefixTests
+	case "avatar":
+		if len(in.Body.Files) != 1 {
+			return nil, validationError("send one file")
+		}
+		prefix = media.PrefixAvatars
+	default:
+		return nil, validationError("unknown purpose")
 	}
 	out := &presignOutput{}
 	for _, f := range in.Body.Files {
@@ -53,7 +64,7 @@ func (s *Server) presignMedia(ctx context.Context, in *presignInput) (*presignOu
 			return nil, validationError("each photo can be up to 10 MB")
 		}
 		up, err := s.media.Presign(ctx, media.Request{
-			Prefix: media.PrefixTests, ContentType: f.ContentType, Size: f.Size, UserID: userIn(ctx).ID,
+			Prefix: prefix, ContentType: f.ContentType, Size: f.Size, UserID: userIn(ctx).ID,
 		})
 		if err != nil {
 			return nil, businessError(s.log, err)

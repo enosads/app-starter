@@ -105,6 +105,7 @@ type Querier interface {
 	// Conta a tentativa e devolve o código na mesma consulta: tentativas simultâneas não furam o teto.
 	TryEmailConfirmation(ctx context.Context, arg TryEmailConfirmationParams) ([]byte, error)
 	UpdatePassword(ctx context.Context, arg UpdatePasswordParams) error
+	UpdateProfile(ctx context.Context, arg UpdateProfileParams) (User, error)
 	UpsertFeatureFlag(ctx context.Context, arg UpsertFeatureFlagParams) (FeatureFlag, error)
 	// A rodada aberta entra no WHERE do INSERT ... SELECT: marcar numa rodada que
 	// fechou entre a leitura e a escrita não passa, e nenhuma linha volta.

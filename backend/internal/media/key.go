@@ -14,8 +14,7 @@ import (
 )
 
 // Sem assinatura, a chave devolvida pelo presign seria só um caminho: bastaria
-// mandar a chave de outra pessoa no POST /v1/posts para publicar a foto dela
-// como sua — ou mandar "avatars/<vítima>.jpg" para dentro de um post público.
+// mandar a chave de outra pessoa no PATCH /v1/me para usar a foto dela como sua.
 //
 // Conferir só o prefixo não resolve (não impede o roubo entre pares), e dar HEAD
 // no objeto também não (prova que existe, não quem subiu). Então a chave sai
@@ -24,7 +23,7 @@ import (
 // cursor de paginação.
 //
 // A alternativa era uma tabela media_uploads, que daria a mesma garantia e ainda
-// serviria ao job de órfãos (docs/02-arquitetura.md §4). Fica para quando esse
+// serviria ao job de órfãos. Fica para quando esse
 // job existir: por ora isto não custa tabela nem ida ao banco.
 
 var (
@@ -92,8 +91,8 @@ func (s Signer) Verify(signed string, userID uuid.UUID, now time.Time) (string, 
 	return key, nil
 }
 
-// HasPrefix confere a finalidade da chave: a do post não pode ser a de um
-// avatar, nem o contrário.
+// HasPrefix confere a finalidade da chave: a foto do test notebook não pode virar
+// a do perfil, nem o contrário.
 func HasPrefix(key, prefix string) bool {
 	return strings.HasPrefix(key, prefix+"/")
 }
@@ -101,8 +100,7 @@ func HasPrefix(key, prefix string) bool {
 func (s Signer) mac(key string, userID uuid.UUID, exp string) []byte {
 	m := hmac.New(sha256.New, s.Secret)
 	// Separador que não ocorre nos campos, para "ab|c" e "a|bc" não colidirem.
-	// Erro descartado à vista: `hash.Hash.Write` nunca falha (é o mesmo que
-	// `macState`, em `api/apple.go`, faz pelo mesmo motivo).
+	// Erro descartado à vista: `hash.Hash.Write` nunca falha.
 	_, _ = fmt.Fprintf(m, "%s|%s|%s", key, userID, exp)
 	return m.Sum(nil)
 }

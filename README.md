@@ -11,7 +11,7 @@ exemplo (um mural de avisos) feita nos três lados, para você copiar o formato 
 
 | Área | O que tem |
 |---|---|
-| **Backend** (Go, chi, Huma, pgx, sqlc, Postgres 18) | cadastro, login, sessão renovável, recuperar e trocar senha, excluir conta, permissões, bandeiras, envio de mídia, OpenAPI em `/docs`, vigia com alarme |
+| **Backend** (Go, chi, Huma, pgx, sqlc, Postgres 18) | cadastro, login, sessão renovável, recuperar e trocar senha, editar o perfil com foto, excluir conta, permissões, bandeiras, envio de mídia, OpenAPI em `/docs`, vigia com alarme |
 | **iOS** (SwiftUI, XcodeGen) e **Android** (Compose) | as mesmas telas nos dois: avisos, entrar, perfil, sessão expirada, leitura sem internet |
 | **Test notebook** | os casos em YAML no repositório, a página que qualquer pessoa usa no celular, as marcas no banco, e o erro marcado virando PR em rascunho |
 | **Testes** | unidade, paridade entre os três lados, schema, smoke de ponta a ponta, gate do deploy |
@@ -67,7 +67,7 @@ make smoke
 ```
 
 Os apps de depuração já apontam para ele: `localhost:8080` no simulador do iOS e `10.0.2.2:8080` no emulador
-do Android. `make ios-gen` cria o projeto do Xcode; o Android abre direto pela pasta `android/`. `make help`
+do Android (nele, para a foto do perfil subir, rode antes `adb reverse tcp:8080 tcp:8080`). `make ios-gen` cria o projeto do Xcode; o Android abre direto pela pasta `android/`. `make help`
 lista o resto.
 
 Se a porta 5433 já for de outro projeto, escolha outra: `POSTGRES_PORT=5544 make compose-up`.

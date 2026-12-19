@@ -86,6 +86,17 @@ func (s *Server) profileRoutes(api huma.API, limits routeLimits) {
 	}, s.me)
 
 	huma.Register(api, huma.Operation{
+		OperationID: "update-me",
+		Method:      http.MethodPatch,
+		Path:        "/v1/me",
+		Summary:     "Change the name or the photo",
+		Description: "Only what is sent changes. The photo goes up first, with `POST /v1/media/presign` and the purpose `avatar`.",
+		Tags:        []string{tagProfile},
+		Security:    requiresAuth,
+		Middlewares: huma.Middlewares{asHumaMiddleware(s.authenticated)},
+	}, s.updateMe)
+
+	huma.Register(api, huma.Operation{
 		OperationID:   "send-email-code",
 		Method:        http.MethodPost,
 		Path:          "/v1/me/email/code",

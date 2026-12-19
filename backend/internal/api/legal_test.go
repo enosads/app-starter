@@ -44,9 +44,10 @@ func TestLegalPagesNameWhoAnswersForTheApp(t *testing.T) {
 // manifesto reprova aqui até a política falar dele.
 func TestPrivacyPolicyCoversTheAppleManifest(t *testing.T) {
 	phrases := map[string]string{
-		"Name":         "your name",
-		"EmailAddress": "email address",
-		"DeviceID":     "notification address of your device",
+		"Name":           "your name",
+		"PhotosorVideos": "your photo",
+		"EmailAddress":   "email address",
+		"DeviceID":       "notification address of your device",
 	}
 	manifest, err := os.ReadFile("../../../ios/App/Resources/PrivacyInfo.xcprivacy")
 	if err != nil {

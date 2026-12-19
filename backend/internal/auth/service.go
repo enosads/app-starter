@@ -69,12 +69,21 @@ type RegisterInput struct {
 
 var emailRegex = regexp.MustCompile(`^[^\s@]+@[^\s@]+\.[^\s@]+$`)
 
+// CheckName é a regra do nome, no cadastro e na edição do perfil.
+func CheckName(name string) error {
+	if n := len([]rune(name)); n < 3 || n > 100 {
+		return ValidationError{"enter your full name"}
+	}
+	return nil
+}
+
 func (s *Service) Register(ctx context.Context, in RegisterInput) (Session, error) {
 	in.Name = strings.TrimSpace(in.Name)
 	in.Email = strings.ToLower(strings.TrimSpace(in.Email))
+	if err := CheckName(in.Name); err != nil {
+		return Session{}, err
+	}
 	switch {
-	case len([]rune(in.Name)) < 3:
-		return Session{}, ValidationError{"enter your full name"}
 	case !emailRegex.MatchString(in.Email):
 		return Session{}, ValidationError{"invalid email"}
 	case len(in.Password) < 8:

@@ -34,9 +34,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.autofill.ContentType
+import androidx.compose.ui.platform.LocalAutofillManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentType
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -112,13 +116,18 @@ fun ChangePasswordScreen(model: AccountViewModel, onDone: () -> Unit, modifier: 
     var current by remember { mutableStateOf("") }
     var new by remember { mutableStateOf("") }
     ClearErrorOnLeave(model)
+    val autofill = LocalAutofillManager.current
+    val changed = {
+        autofill?.commit()
+        onDone()
+    }
     FormColumn(modifier) {
-        PasswordField(stringResource(R.string.current_password), current) { current = it }
-        PasswordField(stringResource(R.string.new_password), new) { new = it }
+        PasswordField(stringResource(R.string.current_password), current, ContentType.Password) { current = it }
+        PasswordField(stringResource(R.string.new_password), new, ContentType.NewPassword) { new = it }
         Text(stringResource(R.string.the_other_devices_you_signed_in_on))
         ErrorLine(model.error)
         Button(
-            onClick = { model.changePassword(current, new, onDone) },
+            onClick = { model.changePassword(current, new, changed) },
             enabled = current.isNotEmpty() && new.isNotEmpty() && !model.busy,
             modifier = Modifier.fillMaxWidth(),
         ) { Text(stringResource(R.string.change_password)) }
@@ -133,7 +142,7 @@ fun DeleteAccountScreen(model: AccountViewModel, onDone: () -> Unit, modifier: M
     ClearErrorOnLeave(model)
     FormColumn(modifier) {
         Text(stringResource(R.string.the_account_and_your_data_are_deleted))
-        PasswordField(stringResource(R.string.password), password) { password = it }
+        PasswordField(stringResource(R.string.password), password, ContentType.Password) { password = it }
         ErrorLine(model.error)
         Button(
             onClick = { confirming = true },
@@ -182,22 +191,32 @@ fun SignInSheet(model: AccountViewModel, onDismiss: () -> Unit) {
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
     ) {
+        // Só depois de o servidor aceitar: é quando o Android oferece guardar a senha.
+        val autofill = LocalAutofillManager.current
+        val entered = {
+            autofill?.commit()
+            onDismiss()
+        }
         FormColumn(Modifier.imePadding()) {
             Text(stringResource(mode.title), style = MaterialTheme.typography.titleLarge)
             if (model.expired) Text(stringResource(R.string.your_session_expired_sign_in_again_to))
             if (mode == SignInMode.SIGN_UP) {
-                OutlinedTextField(name, { name = it }, label = { Text(stringResource(R.string.name)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(name, { name = it }, label = { Text(stringResource(R.string.name)) }, singleLine = true, modifier = Modifier.fillMaxWidth().semantics { contentType = ContentType.PersonFullName })
             }
             OutlinedTextField(
                 email, { email = it },
                 label = { Text(stringResource(R.string.email)) },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().semantics { contentType = ContentType.Username + ContentType.EmailAddress },
             )
             if (mode == SignInMode.USE_CODE) CodeField(code) { code = it }
             if (mode != SignInMode.ASK_CODE) {
-                PasswordField(stringResource(if (mode == SignInMode.USE_CODE) R.string.new_password else R.string.password), password) { password = it }
+                PasswordField(
+                    stringResource(if (mode == SignInMode.USE_CODE) R.string.new_password else R.string.password),
+                    password,
+                    if (mode == SignInMode.SIGN_IN) ContentType.Password else ContentType.NewPassword,
+                ) { password = it }
             }
             if (mode == SignInMode.SIGN_UP) {
                 // As lojas pedem o aceite antes de a conta existir.
@@ -208,10 +227,10 @@ fun SignInSheet(model: AccountViewModel, onDismiss: () -> Unit) {
             Button(
                 onClick = {
                     when (mode) {
-                        SignInMode.SIGN_IN -> model.signIn(email, password, onDismiss)
-                        SignInMode.SIGN_UP -> model.signUp(name, email, password, onDismiss)
+                        SignInMode.SIGN_IN -> model.signIn(email, password, entered)
+                        SignInMode.SIGN_UP -> model.signUp(name, email, password, entered)
                         SignInMode.ASK_CODE -> model.requestPasswordCode(email) { change(SignInMode.USE_CODE) }
-                        SignInMode.USE_CODE -> model.resetPassword(email, code, password, onDismiss)
+                        SignInMode.USE_CODE -> model.resetPassword(email, code, password, entered)
                     }
                 },
                 enabled = !model.busy,
@@ -288,15 +307,16 @@ private fun CodeField(value: String, onChange: (String) -> Unit) {
     )
 }
 
+/** O [type] diz ao gerenciador de senhas se é a senha guardada ou uma nova, que ele pode sugerir. */
 @Composable
-private fun PasswordField(label: String, value: String, onChange: (String) -> Unit) {
+private fun PasswordField(label: String, value: String, type: ContentType, onChange: (String) -> Unit) {
     OutlinedTextField(
         value, onChange,
         label = { Text(label) },
         singleLine = true,
         visualTransformation = PasswordVisualTransformation(),
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().semantics { contentType = type },
     )
 }
 

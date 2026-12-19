@@ -87,7 +87,11 @@ android {
             buildConfigField("String", "API_BASE_URL", "\"https://starter-api.fly.dev\"")
             manifestPlaceholders["cleartext"] = "false"
             manifestPlaceholders["appName"] = "Starter"
-            isMinifyEnabled = false
+            // O R8 tira o que ninguém usa. As bibliotecas trazem as próprias regras; as deste app
+            // estão no `proguard-rules.pro`.
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             if (hasUploadKey) signingConfig = signingConfigs.getByName("upload")
         }
     }

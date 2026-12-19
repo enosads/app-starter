@@ -4,4 +4,7 @@
 
 # A pilha de uma falha com o arquivo e a linha, e não só o método.
 -keepattributes SourceFile,LineNumberTable
--renamesourcefileattribute SourceFile
+
+# Encolhe, e não troca os nomes: a pilha de uma falha chega legível sem precisar do mapa de cada
+# versão. Custa algumas centenas de KB.
+-dontobfuscate

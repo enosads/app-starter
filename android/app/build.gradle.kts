@@ -87,9 +87,8 @@ android {
             buildConfigField("String", "API_BASE_URL", "\"https://starter-api.fly.dev\"")
             manifestPlaceholders["cleartext"] = "false"
             manifestPlaceholders["appName"] = "Starter"
-            // O R8 tira o que ninguém usa e troca os nomes. As bibliotecas trazem as próprias
-            // regras; as deste app estão no `proguard-rules.pro`. O mapa dos nomes vai dentro do
-            // `.aab`, e o Play o usa para mostrar a pilha legível.
+            // O R8 tira o que ninguém usa. As bibliotecas trazem as próprias regras; as deste app
+            // estão no `proguard-rules.pro`.
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")

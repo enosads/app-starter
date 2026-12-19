@@ -14,6 +14,7 @@ para onde mora o detalhe. É **reescrito** a cada fatia, nunca acrescentado.
 
 | o quê | onde | quando ler |
 |---|---|---|
+| Colocar no ar: servidor, Apple, limites | [`going-live.md`](going-live.md) | no primeiro deploy e no primeiro envio |
 | Pendências, uma por arquivo | [`pending/README.md`](pending/README.md) | ao pegar uma pendência: só o arquivo dela |
 | Convenções | [`conventions.md`](conventions.md) | quando o assunto aparecer |
 | O que só o aparelho responde | o test notebook, em `backend/testnotebook/cases/` | fatia nova acrescenta casos **lá** |

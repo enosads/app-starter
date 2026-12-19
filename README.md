@@ -36,7 +36,7 @@ exemplo (um mural de avisos) feita nos três lados, para você copiar o formato 
    make compose-up be-test
    ```
 
-4. Reescreva este README, troque o [`docs/01-requirements.md`](docs/01-requirements.md) pelos requisitos do seu app, escreva a
+4. Reescreva este README, troque ou apague o [`LICENSE`](LICENSE) (seu app não precisa ser aberto), troque o [`docs/01-requirements.md`](docs/01-requirements.md) pelos requisitos do seu app, escreva a
    primeira fatia a partir do [modelo](docs/slices/TEMPLATE.md) e aponte para ela no
    [`docs/04-current-slice.md`](docs/04-current-slice.md).
 5. Quando a sua primeira fatia estiver no ar, apague a de exemplo. Os arquivos dela estão
@@ -111,3 +111,7 @@ nas [ADRs](docs/adr/).
   comparadas entre os três lados.
 - **O PR diz o que retestar.** O notebook mostra a lista a quem testa.
 - **Código todo em inglês, comentário em português**: nome, valor, texto de tela e mensagem, cobrado no CI.
+
+## Licença
+
+[MIT](LICENSE): use, mude e venda à vontade. Ela pede só que o aviso de direitos acompanhe as cópias do código.

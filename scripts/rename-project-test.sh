@@ -33,7 +33,7 @@ fail() { echo "FAILED: $*" >&2; exit 1; }
   [ -d android/app/src/main/java/br/com/acme/starter ] || fail "the Android folder was renamed twice"
 )
 
-left=$(git grep -lE 'Starter|starter|com\.example\.' -- ':!*.lock' ':!*package-lock.json' ':!*.jar' || true)
+left=$(git grep -lE 'Starter|starter|com\\?\.example\\?\.' -- ':!*.lock' ':!*package-lock.json' ':!*.jar' || true)
 [ -z "$left" ] || fail "the old name is still in: $left"
 [ ! -e scripts/rename-project.sh ] || fail "the rename script is still there"
 ./scripts/check-docs-links.sh || fail "docs-check"

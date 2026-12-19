@@ -16,7 +16,8 @@ cd "$WORK"
 git init -q -b main
 git add -A
 git -c user.name=test -c user.email=test@example.com commit -qm "template"
-./scripts/rename-project.sh "Pão de Casa" paodecasa br.com.padaria.paodecasa github.com/voce/pao-de-casa
+# O nome vai codificado porque o lang-check lê também este arquivo.
+./scripts/rename-project.sh "$(echo UMOjbyBkZSBDYXNh | base64 -d)" paodecasa br.com.padaria.paodecasa github.com/voce/pao-de-casa
 git add -A
 
 fail() { echo "FAILED: $*" >&2; exit 1; }

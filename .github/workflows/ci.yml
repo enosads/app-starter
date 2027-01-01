@@ -136,7 +136,7 @@ jobs:
           go-version-file: backend/go.mod
           cache-dependency-path: backend/go.sum
           cache: ${{ runner.environment == 'github-hosted' }}
-      - uses: golangci/golangci-lint-action@v9
+      - uses: golangci/golangci-lint-action@v10
         with:
           # A mesma versão que roda na máquina, e a mesma que o
           # `backend/.golangci.yml` diz no cabeçalho. Versão flutuante aqui
